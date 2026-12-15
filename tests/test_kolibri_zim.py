@@ -211,6 +211,7 @@ class FetchKindTest(unittest.TestCase):
     def run_job(self, entry):
         jobs = fetch.entry_jobs(entry, self.net(), self.tmp / "store")
         self.assertEqual([j.name for j in jobs], ["khan_household_2026-01-23.zim"])
+        self.assertEqual(jobs[0].watch, self.tmp / "work" / "kolibri")      # progress: its work folder grows
         part = self.tmp / "store" / "out.part"
         old = dict(os.environ)
         os.environ.update(self.env)
