@@ -16,6 +16,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 4. On a spinning build disk, step 4's background index runs 2 at a time (`ionice -c3`, `nice`) and make-stick
    prints the `bfq` switch command when the disk uses another scheduler. Suggested: A4 - yes, keep it if the next
    run's log shows the copy well above 10 MB/s also without switching to bfq.
+5. The fake-drive check (`usb/probe_drive.py`) puts back what it wrote, runs as root before the downloads, and is
+   not run again on a drive already written. Suggested: A5 - yes, as built.
 
 ## Build (make-stick)
 
@@ -48,6 +50,15 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   far). The old "[GUESS: about 30 MB/s to 100 MB/s]" text is gone. Reason: DEV saw only one "hashing X" line per
   big file and could not tell how far the check had got. Rejected: a line per file (too many on usb512). PR: this
   thread's checksum-progress PR.
+- **[DEV + GUESS]** 2026-12-15 (from DEV A33 2026-12-13, picked now): fake-drive check. Right after the drive's
+  name is typed, `usb/probe_drive.py` writes and reads back marked data at about 30 spots of 1 MiB (first and last
+  MiB, every 1/16 of the drive, every power of two from 1 GiB) and stops the run at step 6 if any comes back wrong,
+  so a fake drive is caught before the downloads and build instead of at step 10's read-back. Reason: a fake stick
+  would silently waste a 9-hour build. [GUESS: it puts back what was on every spot, so it changes nothing on the
+  drive (DEV's A33 only said "write and read back"); the power-of-two spots catch the common wrap-around fakes; it
+  runs as root (or as you with `--container`) before the downloads, the one root command before step 5; it is
+  not run again on a drive already written.] Rejected: f3probe (a new tool to install, minutes not seconds);
+  filling the whole drive (hours). PR: this thread's fake-stick PR.
 
 
 ## Look (boot splash, home page, browser)
