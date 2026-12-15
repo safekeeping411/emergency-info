@@ -179,6 +179,7 @@ while read -r link; do
     if [ "$code" = 200 ]; then pass "home page link $link"; else fail "home page link $link gave $code"; fi
 done < <(curl -fsS "$URL" | grep -o 'href="/[^"]*"' | sed 's/^href="//; s/"$//' | sort -u)
 expect "topic page: medical" /medical.html "Back to home"
+expect "Kids page" /kids.html "Back to home"
 expect "PDF shelf" /pdfs.html ".pdf"
 pdf_path=$(curl -fsS "$URL"pdfs.html | grep -o 'href="/files/[^"]*\.pdf"' | head -n1 | sed 's/^href="//; s/"$//')
 if [ -n "$pdf_path" ]; then

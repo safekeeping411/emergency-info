@@ -84,7 +84,7 @@ Inside the Mint system image (`chroot-setup.sh` runs in it; never run it on your
 | File in the image | Job |
 |---|---|
 | `usr/local/lib/emergency-info/start.sh` | At boot: waits for `info_partition`, mounts it **read-only** at `/srv/info`, runs the page builder. |
-| `usr/local/lib/emergency-info/build_pages.py` | Writes the home page, topic pages, PDF shelf, search page and Kiwix library into memory (`/run/emergency-info/`). Also `help.html` (the emergency cards). Missing folders show as "Not on this drive." |
+| `usr/local/lib/emergency-info/build_pages.py` | Writes the home page, topic pages, PDF shelf, search page and Kiwix library into memory (`/run/emergency-info/`). Also `help.html` (the emergency cards) and `kids.html` (the children's books on usb512/usb1tb, from the home page's Kids card). Missing folders show as "Not on this drive." |
 | `usr/local/lib/emergency-info/search.js` | The search results page's script (see "Search" below). |
 | `usr/local/lib/emergency-info/ask.js`, `ask-data.json` | The "Ask a question" page's script and its word lists and emergency cards (see "Ask a question" below). |
 | `usr/local/lib/emergency-info/embed-start.sh` | Starts the Ask page's small meaning model (llama.cpp `llama-server`, localhost port 8081), picking the program for the processor. |
