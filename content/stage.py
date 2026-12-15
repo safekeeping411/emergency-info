@@ -1775,6 +1775,80 @@ def index_maps(content, args, profile, street_search, cache):
     return 0
 
 
+VERIFY_EVERY = 30          # seconds between whole-job progress lines while verify_folder hashes (DEV 2026-12-15)
+
+
+class VerifyProgress:
+    """Whole-job progress while verify_folder hashes (DEV 2026-12-15): every VERIFY_EVERY seconds one line on
+    the terminal and in the progress log with files done of total, GB done of total with a percent, the speed
+    over the last interval, the time so far and an estimate of the time left (from the average speed so far).
+    Bytes count finished files plus how far each file being read has got (HASHED)."""
+
+    def __init__(self, files, total, out=True, every=None):
+        self.files, self.total, self.out = files, total, out
+        self.every = VERIFY_EVERY if every is None else every
+        self.done_files = self.done_bytes = 0
+        self.lock = threading.Lock()
+        self.start = self.last_time = time.monotonic()
+        self.last_bytes = 0
+        self.stop_event = threading.Event()
+        self.thread = None
+
+    def file_done(self, size):
+        with self.lock:
+            self.done_files += 1
+            self.done_bytes += size
+
+    def bytes_read(self):
+        with self.lock:
+            done = self.done_bytes
+        return min(self.total, done + sum(got for got, _ in list(HASHED.values())))
+
+    def line(self, now=None, final=False):
+        now = time.monotonic() if now is None else now
+        got = self.total if final else self.bytes_read()
+        took = now - self.start
+        share = 100 * got / self.total if self.total else 100
+        text = (f"progress: {self.done_files} of {self.files} files, {progress_log.size(got)} of "
+                f"{progress_log.size(self.total)} ({share:.0f}%)")
+        if final:
+            rate = got / took if took > 0 else 0
+            return text + f", {progress_log.size(rate)}/s on average, took {progress_log.elapsed(took)}"
+        span = now - self.last_time
+        rate_now = (got - self.last_bytes) / span if span > 0 else 0
+        self.last_time, self.last_bytes = now, got
+        text += f", {progress_log.size(rate_now)}/s now, {progress_log.elapsed(took)} so far"
+        average = got / took if took > 0 else 0
+        if average > 0 and got < self.total:
+            text += f", about {progress_log.elapsed((self.total - got) / average)} left"
+        return text
+
+    def say(self, text):
+        if self.out:
+            print(f"  {text}", flush=True)
+        progress_log.log("stage.py", f"  checksums {text}")
+
+    def _run(self):
+        while not self.stop_event.wait(self.every):
+            try:
+                self.say(self.line())
+            except Exception as e:             # pylint: disable=broad-except  # progress must never stop a check
+                progress_log.log("stage.py", f"  (checksum progress failed: {e})")
+
+    def __enter__(self):
+        self.say(f"{self.files} files, {progress_log.size(self.total)} to read; a progress line every "
+                 f"{self.every:g} seconds (files, GB, speed, time so far and left)")
+        self.thread = threading.Thread(target=self._run, name="verify-progress", daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop_event.set()
+        self.thread.join(timeout=5)
+        if exc[0] is None:
+            self.say(self.line(final=True))
+
+
 def verify_folder(root, progress=True, only=None, jobs=None):
     """Re-hash every file listed in root/CHECKSUMS.sha256 (no cache; follows symlinks). Read-only.
 
@@ -1783,6 +1857,8 @@ def verify_folder(root, progress=True, only=None, jobs=None):
     With only (a set of relative paths), every listed file must still be there, but only those in
     the set are re-hashed (make-stick --practice on a kept image: the files rsync copied).
     jobs: files hashed at once (default every processor core, DEV A1 2026-12-13; 1 = one by one).
+    progress: print a whole-job progress line every VERIFY_EVERY seconds (VerifyProgress); the progress log
+    gets the lines either way when it is on.
     Used by `verify` here and by usb/self_test.py.
     """
     listing = root / CHECKSUMS
@@ -1791,21 +1867,28 @@ def verify_folder(root, progress=True, only=None, jobs=None):
     jobs = DEFAULT_JOBS if jobs is None else max(1, jobs)
     to_hash = [(n, entry[1]) for n, entry in enumerate(entries, 1) if len(entry) == 2
                and (only is None or entry[1] in only) and (root / entry[1]).is_file()]
+    sizes = {}
+    for n, rel in to_hash:
+        try:
+            sizes[n] = (root / rel).stat().st_size
+        except OSError:
+            sizes[n] = 0
     digests = {}
-    done = 0
 
     def one(task):
         try:
             return task[0], sha256_file(root / task[1])
         except OSError as err:
             return task[0], err
+    meter = VerifyProgress(len(to_hash), sum(sizes.values()), out=progress)
     pool = ThreadPoolExecutor(max_workers=min(jobs, len(to_hash))) if jobs > 1 and len(to_hash) > 1 else None
     try:
-        for n, digest in (pool.map(one, to_hash) if pool else map(one, to_hash)):
-            digests[n] = digest
-            done += 1
-            if progress and done % 25 == 0:
-                print(f"  {done}/{len(to_hash)} checked", flush=True)
+        with meter:
+            # as_completed, not map: a finished file counts at once, even behind a big one still being read
+            for n, digest in (f.result() for f in as_completed([pool.submit(one, t) for t in to_hash])) \
+                    if pool else map(one, to_hash):
+                digests[n] = digest
+                meter.file_done(sizes[n])
     finally:
         if pool:
             pool.shutdown(wait=True, cancel_futures=True)

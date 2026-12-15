@@ -42,6 +42,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   10.7 to 72 MB/s. So make-stick prints the one-line bfq switch when a spinning build disk has bfq available but
   not in use; it never changes the setting itself. [GUESS: the 2-job limit alone helps without bfq.] Rejected:
   tuning exfat-fuse (already 128 KiB writes). PR #10.
+- **[DEV]** 2026-12-15: the checksum check (`stage.py verify`, `self_test.py`, make-stick step 9) shows progress
+  against the whole job: every 30 s a line on the screen and in the progress log with files and GB done of the
+  total, the percent, the speed over the last 30 s, the time so far and the time left (from the average speed so
+  far). The old "[GUESS: about 30 MB/s to 100 MB/s]" text is gone. Reason: DEV saw only one "hashing X" line per
+  big file and could not tell how far the check had got. Rejected: a line per file (too many on usb512). PR: this
+  thread's checksum-progress PR.
 
 
 ## Look (boot splash, home page, browser)

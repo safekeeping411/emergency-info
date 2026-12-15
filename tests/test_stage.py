@@ -1300,6 +1300,64 @@ class Peak:
                 self.now -= 1
 
 
+class VerifyProgressLines(unittest.TestCase):
+    """verify_folder shows progress against the whole job (DEV 2026-12-15): files and GB done of total with a
+    percent, the speed now, time so far and time left; before, only a "hashing X" line per big file."""
+
+    def test_line_counts_finished_and_partly_read_files(self):
+        meter = stage.VerifyProgress(10, 10 * 10**9, out=False, every=30)
+        meter.start = meter.last_time = 1000.0
+        meter.file_done(2 * 10**9)
+        meter.file_done(2 * 10**9)
+        with mock.patch.dict(stage.HASHED, {1: (10**9, 3 * 10**9)}, clear=True):
+            line = meter.line(now=1100.0)            # 5 GB in 100 s: 50 MB/s, 5 GB left: about 100 s
+        self.assertEqual(line, "progress: 2 of 10 files, 5.00 GB of 10.00 GB (50%), 50.0 MB/s now, "
+                               "1:40 so far, about 1:40 left")
+        with mock.patch.dict(stage.HASHED, {1: (2 * 10**9, 3 * 10**9)}, clear=True):
+            line = meter.line(now=1110.0)            # 1 GB more in the last 10 s
+        self.assertIn("6.00 GB of 10.00 GB (60%), 100.0 MB/s now, 1:50 so far", line)
+        self.assertEqual(meter.line(now=1200.0, final=True),
+                         "progress: 2 of 10 files, 10.00 GB of 10.00 GB (100%), 50.0 MB/s on average, took 3:20")
+
+    def test_verify_prints_whole_job_lines_and_logs_them(self):
+        tmp = Path(tempfile.mkdtemp(prefix="stage-vprog-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        root = tmp / "info_partition"
+        root.mkdir()
+        lines = []
+        for n in range(3):
+            data = bytes(1000 * (n + 1))
+            (root / f"f{n}.bin").write_bytes(data)
+            lines.append(f"{hashlib.sha256(data).hexdigest()}  f{n}.bin\n")
+        (root / stage.CHECKSUMS).write_text("".join(lines))
+        slow = stage.sha256_file
+
+        def sha(path):
+            time.sleep(0.15)
+            return slow(path)
+        log = tmp / "progress.log"
+        out = io.StringIO()
+        with mock.patch.object(stage, "VERIFY_EVERY", 0.05), mock.patch.object(stage, "sha256_file", sha), \
+                mock.patch.dict(os.environ, {stage.progress_log.ENV: str(log)}), contextlib.redirect_stdout(out):
+            self.assertEqual(stage.verify_folder(root, jobs=1), (3, [], []))
+        text = out.getvalue()
+        self.assertIn("3 files, 6.0 kB to read", text)
+        self.assertRegex(text, r"progress: \d of 3 files, [\d.]+ kB of 6.0 kB \(\d+%\), [\d.]+ k?B/s now, "
+                               r"0:00 so far")
+        self.assertIn("progress: 3 of 3 files, 6.0 kB of 6.0 kB (100%)", text)
+        self.assertIn("checksums progress: 3 of 3 files", log.read_text())
+
+    def test_quiet_verify_prints_nothing(self):
+        tmp = Path(tempfile.mkdtemp(prefix="stage-vprog-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        (tmp / "a.txt").write_text("a")
+        (tmp / stage.CHECKSUMS).write_text(f"{hashlib.sha256(b'a').hexdigest()}  a.txt\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {stage.progress_log.ENV: ""}):
+            self.assertEqual(stage.verify_folder(tmp, progress=False), (1, [], []))
+        self.assertEqual(out.getvalue(), "")
+
+
 class ParallelHashing(unittest.TestCase):
     """verify_folder and write_checksums hash several files at once (DEV A1 2026-12-13: every core)."""
 
