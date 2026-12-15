@@ -11,6 +11,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    shows as planned on the booted stick. Suggested: A1 - yes, checked in the "New look" boot test in TODO.md.
 2. The Mac shows the drive icon (`.VolumeIcon.icns`) on the exFAT drive. Suggested: A2 - it does not; fine,
    Windows is what matters.
+3. The practice image is made at the stick's exact size with `--practice --size /dev/sdX`, and the real run on that
+   stick writes it. Suggested: A3 - yes, keep `--size`.
 
 ## Build (make-stick)
 
@@ -21,6 +23,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 - **[DEV]** 2026-12-15: approved making `make-stick.py --container` (rootless) the default and removing the sudo
   ticket keeper, once DEV's real-stick `--container` test passes (`--practice --container` already passed).
   PR #5.
+- **[DEV + GUESS]** 2026-12-15: the finished practice image is what the real run writes to the stick (DEV picked
+  this TODO idea). [GUESS: done with `make-stick.py --practice --size /dev/sdX` (or a byte count), which makes the
+  practice image the stick's exact size; a real run on a stick of exactly that size uses the practice image at
+  step 6 (step 8 rewrites the boot system, which also undoes `--boot`'s pretend-WiFi boot menu). Rejected:
+  growing a nominal-size practice image to the stick (a stick smaller than the nominal size could not take it,
+  and the boot partitions must sit at the drive's end).] PR: this thread's practice-to-stick PR.
 
 
 ## Look (boot splash, home page, browser)

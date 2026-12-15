@@ -1150,6 +1150,75 @@ class KeptPracticeImage(Base):
         self.assertNotIn("truncate -s", out)
 
 
+class PracticeAtStickSize(Base):
+    """--practice --size: the practice image at the stick's exact size, which the real run then writes without
+    copying everything again (DEV 2026-12-15: practice image, iterate, then one real stick)."""
+
+    SIZE = 123600000000                          # a "128 GB" stick that is not 128,000,000,000 bytes
+
+    def setUp(self):
+        super().setUp()
+        ms.write_config(self.root)
+        self.img = self.root / "work" / "make-stick" / "practice-usb128.img"
+
+    def go(self, argv, drives=(), answers="", fail=None):
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=list(drives), fail=fail)
+        with mock.patch.object(ms.Build, "mount_p1", lambda self, dev, readonly=False: "/mnt/x"):
+            rc, out = self.build(["--profile", "usb128", *argv], r, answers=answers)
+        return rc, out, r
+
+    def test_practice_at_the_sticks_size_then_the_real_run_writes_that_image(self):
+        stick = disk("sdb", self.SIZE / GB)
+        rc, out, r = self.go(["--practice", "--size", "/dev/sdb"], drives=[stick])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.img.stat().st_size, self.SIZE)                   # to the byte
+        self.assertIn(f"exactly the size of sdb ({self.SIZE:,} bytes; nothing is written to it)", out)
+        self.assertFalse(any("/dev/sdb" in c for c in r.cmds if not c.startswith("lsblk")), r.cmds)
+        rc, out, r = self.go(["--practice"])                                   # size kept without --size
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c for c in r.cmds if "make-usb.sh" in c], [], r.cmds)
+        self.assertIn("the kept practice image's size", out)
+        self.assertIn(f"practice run or usb128 drive of exactly {self.SIZE:,} bytes", out)
+        rc, out, r = self.go([], drives=[stick], answers="sdb\n")             # the real stick
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c for c in r.cmds if "make-usb.sh" in c], [], r.cmds)   # nothing formatted or recopied
+        self.assertIn("It is your practice image", out)
+        self.assertTrue(any(f"write_image.py --yes {self.img} /dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertTrue(any("write-tail.sh" in c and "--replace" in c for c in r.cmds), r.cmds)  # undoes --boot's menu
+        self.assertFalse((self.root / "images").exists())
+        self.assertEqual(json.loads(self.img.with_suffix(".json").read_text())["written_to"], ["S1"])
+
+    def test_size_in_bytes_and_resume_command_keeps_it(self):
+        rc, out, r = self.go(["--practice", "--size", str(self.SIZE)], fail={"self_test.py": 1})
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.img.stat().st_size, self.SIZE)
+        self.assertIn(f"--practice --size {self.SIZE}", out)
+
+    def test_real_stick_of_another_size_gets_a_new_image_and_says_why(self):
+        self.go(["--practice"])                                                # nominal 128 GB
+        rc, out, r = self.go([], drives=[disk("sdb", self.SIZE / GB)], answers="sdb\n")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len([c for c in r.cmds if "make-usb.sh" in c]), 1, r.cmds)
+        self.assertIn(f"is {128 * GB:,} bytes, not this drive's {self.SIZE:,}", out)
+        self.assertIn("--practice --size /dev/sdX", out)
+        self.assertTrue((self.root / "images" / f"usb128-{self.SIZE}.img").exists())
+
+    def test_refusals(self):
+        rc, out, r = self.go(["--practice", "--size", "/dev/sdz"], drives=[disk("sdb", 128)])
+        self.assertEqual(rc, 1)
+        self.assertIn("--size /dev/sdz: no such drive", out)
+        self.assertIn("--practice --size /dev/sdX", out)
+        self.assertFalse(self.img.exists())
+        rc, out, r = self.go(["--practice", "--size", str(50 * GB)])
+        self.assertEqual(rc, 1)
+        self.assertIn("the usb128 profile cannot use it", out)
+        for argv in (["--size", "/dev/sdb"], ["--practice", "--size", "big"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                ms.parse_args(["--profile", "usb128", *argv])
+
+
 def img_log(root):
     return root / "work" / "make-stick" / "practice-usb64.copied.log"
 

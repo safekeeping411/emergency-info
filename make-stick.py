@@ -59,6 +59,9 @@ Steps (it stops at the first one that fails, and prints the one command that car
      already proved every byte matches the checked image) and phase2/write-tail.sh --check. PASS or FAIL.
 With --practice, steps 6 to 9 use an image of the profile's nominal size (practice-<profile>.img, kept for the
 next practice run; --fresh-image starts over) and steps 10 and 11 are left out: no real drive is written.
+--practice --size /dev/sdX (or a number of bytes) makes the practice image exactly that stick's size instead
+(the stick is only measured). A real run on a stick of exactly that size then uses the practice image at step 6,
+so after a good practice run the real run copies only what changed and goes on to write it (DEV 2026-12-15).
 
 Nothing is erased unless every earlier step passed. Steps that finished are skipped when you run the
 same command again after a failure (a drive that was already written only gets step 11). After a PASS the
@@ -110,6 +113,7 @@ def run_logged(cmd, shown, **kw):
     return res
 VENV = REPO / "venv"
 PROFILES = ("usb64", "usb128", "usb256", "usb512", "usb1tb")   # as in content/manifest.yaml (a test checks)
+NOMINAL_GB = {"usb64": 64, "usb128": 128, "usb256": 256, "usb512": 512, "usb1tb": 1000}   # --practice default size
 DEFAULT_ROOT = "~/emergency-info-data"
 GB = 1000 ** 3
 MIB = 1024 ** 2
@@ -640,7 +644,7 @@ class Build:
     def skip(self, n, key):
         self.header(n, " (done on " + self.state["done"][key] + ", skipped)")
 
-    def resume_cmd(self):
+    def resume_cmd(self, size=None):
         cmd = ["./make-stick.py", "--profile", self.profile]
         if self.args.root:
             cmd += ["--root", str(self.root)]
@@ -648,6 +652,8 @@ class Build:
             cmd += ["--out", str(self.out)]
         if self.args.practice:
             cmd.append("--practice")
+            if size or self.args.size:
+                cmd += ["--size", size or self.args.size]
         if self.args.full_check:
             cmd.append("--full-check")
         if self.args.boot:
@@ -1123,8 +1129,8 @@ class Build:
         self.header(6, " (asked now, so the rest needs nobody at the keyboard)" if early else "")
         need = self.need_bytes()
         if self.args.practice:
-            size_gb = {"usb64": 64, "usb128": 128, "usb256": 256, "usb512": 512, "usb1tb": 1000}[self.profile]
-            self.prepare_image(size_gb * GB, need, f"a pretend {size_gb} GB drive")
+            size, what = self.practice_size(need)
+            self.prepare_image(size, need, what)
             return self.drive
         self.chosen_early = early
         stick = self.state.get("stick")
@@ -1220,11 +1226,51 @@ class Build:
 
     # ---- the drive image (steps 6 to 9) ----
 
+    def practice_image(self):
+        return self.out / "work" / "make-stick" / f"practice-{self.profile}.img"
+
     def image_path(self, size):
-        """practice: work/make-stick/practice-<profile>.img; a real drive: images/<profile>-<bytes>.img."""
+        """practice: work/make-stick/practice-<profile>.img; a real drive: images/<profile>-<bytes>.img, or the
+        practice image when it is exactly this drive's size and images/ has no kept image for it (DEV
+        2026-12-15: practice first, then the real stick, without copying everything again)."""
         if self.args.practice:
-            return self.out / "work" / "make-stick" / f"practice-{self.profile}.img"
-        return self.out / "images" / f"{self.profile}-{size}.img"
+            return self.practice_image()
+        own = self.out / "images" / f"{self.profile}-{size}.img"
+        if isinstance(size, int) and not self.image_reusable(own, size) \
+                and self.image_reusable(self.practice_image(), size):
+            return self.practice_image()
+        return own
+
+    def practice_size(self, need):
+        """--practice: (bytes, description). --size BYTES or --size /dev/sdX (the stick's size is read with lsblk;
+        nothing is written to it), else the size of the kept practice image, else the profile's nominal size.
+        A practice image of the stick's exact size is the one the real run then writes to that stick."""
+        nominal = NOMINAL_GB[self.profile]
+        arg = self.args.size
+        if arg:
+            if arg.startswith("/dev/"):
+                found = [d for d in list_drives(self.run) if arg in (d["dev"], "/dev/" + d["name"])]
+                if not found:
+                    raise Failed(f"--size {arg}: no such drive on this computer (lsblk does not list it). Plug the "
+                                 "stick in and find its name with  lsblk -d -o NAME,SIZE,TRAN,MODEL  then run "
+                                 f"again:  {self.resume_cmd(size='/dev/sdX')}", step=6)
+                d = found[0]
+                what = f"exactly the size of {d['name']} ({d['size']:,} bytes; nothing is written to it)"
+            else:
+                d = {"dev": arg, "name": arg, "size": int(arg), "usb": True, "removable": True, "mounts": [],
+                     "model": ""}
+                what = f"a pretend drive of exactly {d['size']:,} bytes (--size)"
+            _good, skipped = candidates([d], need, self.protected_mounts())
+            if skipped:
+                raise Failed(f"--size {arg}: the {self.profile} profile cannot use it: {skipped[0][1]}. Pick another "
+                             f"stick, or another profile, and run again:  {self.resume_cmd(size='/dev/sdX')}", step=6)
+            return d["size"], what
+        kept = self.practice_image()
+        if kept.exists() and self.image_reusable(kept, kept.stat().st_size) \
+                and kept.stat().st_size != nominal * GB:
+            size = kept.stat().st_size
+            return size, f"the kept practice image's size, {size:,} bytes (set by an earlier --size)"
+        return nominal * GB, f"a pretend {nominal} GB drive"
 
     def image_marker(self):
         """Written next to the image once make-usb.sh has made it; it says the image can be reused."""
@@ -1289,6 +1335,16 @@ class Build:
         if reuse:
             print("It is kept from an earlier run, so only files that changed are copied and files gone")
             print("from the staging folder are deleted. Add --fresh-image to start a new image instead.")
+            if not self.args.practice and img == self.practice_image():
+                print("It is your practice image (made at this drive's exact size), so this run copies only what "
+                      "changed since your last practice run.")
+        elif not self.args.practice and isinstance(size, int) and self.practice_image().exists():
+            psize = self.practice_image().stat().st_size
+            if psize != size:
+                print(f"Your practice image {self.practice_image().name} is {psize:,} bytes, not this drive's "
+                      f"{size:,}, so it cannot be written to this drive and a new image is made (everything is "
+                      "copied again). Next time, make the practice image at the drive's size with "
+                      "--practice --size /dev/sdX (the stick plugged in) or --practice --size BYTES.")
         elif img.exists():
             why = "--fresh-image" if self.args.fresh_image else "the last run did not finish making it"
             print(f"The image from an earlier run is replaced by a new one ({why}).")
@@ -1670,6 +1726,8 @@ class Build:
         img = self.image
         if img and img.exists():
             nxt = "practice run" if self.args.practice else f"{self.profile} drive of exactly this size"
+            if img == self.practice_image() and img.stat().st_size != NOMINAL_GB[self.profile] * GB:
+                nxt = f"practice run or {self.profile} drive of exactly {img.stat().st_size:,} bytes"
             print(f"Drive image kept for the next {nxt} (only changes are copied then): {img}")
             print(f"  It uses {human(img.stat().st_blocks * 512)} of disk space. Delete it (and "
                   f"{self.image_marker().name}, {self.copied_log().name}) to free that; --fresh-image makes "
@@ -1815,6 +1873,10 @@ def parse_args(argv):
                                                            "change nothing")
     ap.add_argument("--practice", action="store_true", help="steps 1 to 9 only, on an image of the profile's "
                                                             "nominal size; no real USB drive is written")
+    ap.add_argument("--size", metavar="BYTES|/dev/sdX", help="with --practice: make the practice image exactly this "
+                    "size (a number of bytes, or a plugged-in stick whose size is read; nothing is written to it), so "
+                    "the real run for a stick of that size writes this image and copies only what changed. Kept "
+                    "for the next practice runs (default: the kept image's size, else the profile's nominal size)")
     ap.add_argument("--fresh-image", action="store_true", help="make a new drive image from scratch (format, "
                     "copy everything) instead of keeping the one from the last run of the same size")
     ap.add_argument("--full-check", action="store_true", help="step 9 reads every file's checksum, also on a "
@@ -1833,6 +1895,10 @@ def parse_args(argv):
         ap.error("--boot goes with --practice (it starts the practice image in a virtual machine, which changes "
                  "its boot menu for the pretend WiFi chip, so a real drive's image is never booted; a real "
                  "drive is booted on a laptop)")
+    if args.size and not args.practice:
+        ap.error("--size goes with --practice (a real run makes the image at the size of the drive you pick)")
+    if args.size and not (args.size.isdigit() or args.size.startswith("/dev/")):
+        ap.error(f"--size {args.size}: give a number of bytes (lsblk -bdno SIZE /dev/sdX) or a drive like /dev/sdb")
     if args.firmware and not args.boot:
         ap.error("--firmware goes with --boot")
     args.firmware = args.firmware or "uefi"
