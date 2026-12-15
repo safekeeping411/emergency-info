@@ -1,0 +1,22 @@
+# emergency-info boot splash (Plymouth "script" theme). Shows one picture, scaled to fill the screen:
+#   splash.png    while starting ("Starting up. Please wait...")
+#   shutdown.png  while shutting down or restarting (the same picture without that line)
+# Both are copied in by phase2/build-mint.sh from phase2/branding/ (edit emergency-info.svg there).
+# No text is drawn here, so the splash needs no fonts in the initrd.
+
+Window.SetBackgroundTopColor(0.05, 0.29, 0.54);     # #0d4a8a, the top of the picture
+Window.SetBackgroundBottomColor(0.02, 0.14, 0.28);  # #062447, the bottom
+
+if (Plymouth.GetMode() == "boot")
+    picture = Image("splash.png");
+else
+    picture = Image("shutdown.png");
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+scale = Math.Max(screen_w / picture.GetWidth(), screen_h / picture.GetHeight());
+scaled = picture.Scale(Math.Int(picture.GetWidth() * scale), Math.Int(picture.GetHeight() * scale));
+sprite = Sprite(scaled);
+sprite.SetX(Window.GetX() + Math.Int((screen_w - scaled.GetWidth()) / 2));
+sprite.SetY(Window.GetY() + Math.Int((screen_h - scaled.GetHeight()) / 2));
+sprite.SetZ(-10);

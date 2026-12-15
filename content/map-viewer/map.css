@@ -1,0 +1,108 @@
+/* Offline street map page: big, plain controls for the laptop and for phones.
+   Colours, Day / Night, Text size and the top bar come from /pages.css (written by the laptop at every boot,
+   build_pages.py), so the map page looks like the other pages (DEV 2026-12-13, second pass). The values below,
+   under :where(html), are the Day colours for when that file is missing (the drive opened on another computer);
+   they never win over pages.css. */
+:where(html) { --page: #f6f5f0; --card: #ffffff; --subtle: #edeae2; --hover: #e4e0d6; --text: #182026;
+               --text2: #43505c; --muted: #5d6b79; --line: #e2e0d8; --line2: #c5c1b5;
+               --accent: #1d4e89; --accent-hover: #153a66; --accent-soft: #eaf1fb; --accent-line: #bfdbfe;
+               --on-accent: #fff; --red: #b91c1c; --red-soft: #fef2f2; --red-line: #fca5a5;
+               --amber-soft: #fffbeb; --amber-line: #fcd34d; --shadow: 0 1px 2px rgba(24, 32, 38, 0.06);
+               --shadow2: 0 4px 14px rgba(24, 32, 38, 0.10); --focus: #f5b400; }
+html, body { height: 100%; }
+body.mappage { margin: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--text);
+               background: var(--page); font-family: "DejaVu Sans", Verdana, sans-serif; }
+:where(body.mappage) { font-size: 18px; }
+.mappage .topbar { position: static; flex: none; }
+/* Plain Home link, only when the top bar is missing */
+#topbar { flex: none; padding: 0.4em 0.6em; background: var(--card); border-bottom: 1px solid var(--line); }
+#topbar .home { display: inline-block; font-weight: bold; padding: 0.35em 0.8em; border-radius: 10px;
+                background: var(--accent); color: var(--on-accent); text-decoration: none; }
+
+/* The search box: the same box as the other pages' (class "search" in pages.css), on a card strip */
+.mapsearch { flex: none; padding: 0.5em 0.6em; background: var(--page); border-bottom: 1px solid var(--line); }
+.mapsearch .search { max-width: 62em; margin: 0 auto; display: flex; gap: 0.4em; }
+.mapsearch #q { flex: 1; min-width: 0; font: inherit; font-size: 1em; padding: 0.4em 0.6em; border: 2px solid var(--line2);
+                border-radius: 10px; background: var(--card); color: var(--text); }
+.mapsearch #q:focus { border-color: var(--accent); }
+.mapsearch #go { font: inherit; font-size: 1em; font-weight: bold; padding: 0.4em 1em; border: 1px solid transparent;
+                 border-radius: 10px; background: var(--accent); color: var(--on-accent); cursor: pointer; min-height: 2.4em; }
+.mapsearch #go:hover { background: var(--accent-hover); }
+#go:disabled, #q:disabled { opacity: 0.6; cursor: default; }
+
+#mapwrap { flex: 1; min-height: 0; position: relative; }
+#map { position: absolute; inset: 0; }
+#status:empty { display: none; }
+#status { flex: none; padding: 0.5em 0.8em; background: var(--amber-soft); border-bottom: 1px solid var(--amber-line); }
+#status.error { background: var(--red-soft); border-color: var(--red-line); color: var(--text); font-weight: bold; }
+
+/* Search results: a card over the map, like the cards of the other pages */
+#results { position: absolute; z-index: 5; top: 0.6em; left: 0.6em; width: 26em; max-width: calc(100% - 1.2em);
+           max-height: calc(100% - 1.2em); overflow-y: auto; background: var(--card); color: var(--text);
+           border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow2); }
+#results[hidden] { display: none; }
+.results-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5em;
+                padding: 0.55em 0.8em; background: var(--subtle); border-bottom: 1px solid var(--line);
+                font-weight: bold; position: sticky; top: 0; }
+.results-head .close { font: inherit; font-size: 0.85em; font-weight: bold; min-height: 2.2em; padding: 0.2em 0.8em;
+                       border: 1px solid var(--line2); border-radius: 8px; background: var(--card); color: var(--text);
+                       cursor: pointer; }
+.results-head .close:hover { background: var(--hover); }
+#results ol { list-style: none; margin: 0; padding: 0; }
+#results li button { display: block; width: 100%; text-align: left; font: inherit; font-size: 1em; padding: 0.55em 0.8em;
+                     border: 0; border-bottom: 1px solid var(--line); background: var(--card); color: var(--text);
+                     cursor: pointer; }
+#results li:last-child button { border-bottom: 0; }
+#results li button:hover, #results li button:focus { background: var(--accent-soft); }
+#results li strong { display: block; color: var(--accent); }
+#results li span { display: block; font-size: 0.85em; color: var(--text2); }
+#results .none { padding: 0.7em 0.8em; margin: 0; }
+#results .note { padding: 0.6em 0.8em; margin: 0; background: var(--amber-soft); border-bottom: 1px solid var(--amber-line); }
+
+/* MapLibre's own buttons, credit line and pop-up, in the page colours (Day and Night) */
+.maplibregl-ctrl-group { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow2) !important; }
+.maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+.maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--hover); }
+.maplibregl-ctrl-group button { width: 44px; height: 44px; }
+.maplibregl-ctrl-attrib { font-size: 12px; }
+.maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--card); color: var(--text2); opacity: 0.9; }
+.maplibregl-ctrl-attrib a { color: var(--text2); }
+.maplibregl-ctrl-scale { background: var(--card); color: var(--text); border-color: var(--text2); }
+.maplibregl-popup-content { font-size: 16px; background: var(--card); color: var(--text); border-radius: 10px;
+                            box-shadow: var(--shadow2); }
+.maplibregl-popup-content strong { color: var(--text); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--card); }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--card); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--card); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--card); }
+.maplibregl-popup-close-button { color: var(--text); font-size: 20px; width: 28px; height: 28px; }
+/* The zoom and compass icons are dark drawings: light at Night */
+:root[data-theme="dark"] .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); }
+.noscript { padding: 1em; }
+
+/* Background map buttons (Street / Terrain / Night) under the zoom buttons. */
+.maplibregl-ctrl-group.basemap button { width: auto; min-width: 5.2em; height: 40px; padding: 0 0.6em;
+                                        font: bold 15px "DejaVu Sans", Verdana, sans-serif;
+                                        color: var(--text); display: block; }
+.maplibregl-ctrl-group.basemap button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.maplibregl-ctrl-group.basemap button[aria-pressed="true"]:hover { background: var(--accent-hover); }
+
+@media (max-width: 40em) {
+  :where(body.mappage) { font-size: 17px; }
+  /* Phones: a shorter top bar (the shield without the name, every button still in sight, wrapping onto a second
+     line), so the map keeps most of the screen. */
+  .mappage .topbar .in { flex-wrap: nowrap; align-items: flex-start; padding: 0.3em 0.5em; gap: 0.4em; }
+  .mappage .brand { margin-right: 0; flex: none; }
+  .mappage .brand .name { display: none; }
+  .mappage .brand .mark { width: 2.1em; height: 2.1em; }
+  .mappage .nav { flex: 1; width: auto; min-width: 0; }
+  .mappage .nav a, .mappage .nav button { padding: 0.15em 0.4em; }
+  .mappage .nav .textsize > span:not(.tsz) { display: none; }   /* the three A's alone; its label still says "Text size" */
+  .mapsearch { padding: 0.4em 0.5em; }
+  #go { padding: 0.4em 0.7em; }
+  #results { top: 0.3em; left: 0.3em; right: 0.3em; width: auto; max-height: 60%; }
+  /* The credit line (OpenStreetMap, house numbers) takes two lines on a phone: the scale bar goes above it. */
+  .maplibregl-ctrl-bottom-left { bottom: 40px; }
+}

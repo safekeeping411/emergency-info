@@ -1,0 +1,59 @@
+# Test container for the emergency-info laptop software (Phase 2), built by phase2/test-container.sh.
+#
+# Runs what the laptop runs after boot: the boot-time page builder (home page, topic pages, PDF shelf,
+# Kiwix library), kiwix-serve and nginx, with the same files as the live system (phase2/rootfs/) and the
+# same pinned Kiwix tools (phase2/build-mint.sh). The content folder is mounted read-only at /srv/info,
+# as the laptop mounts info_partition. Not tested here: booting, partitions, the desktop, Firefox
+# autostart, the WiFi hotspot hardware (use phase2/vm-test.sh for those). With HOTSPOT=1 the hotspot's
+# nginx server runs on 127.0.0.2, as hotspot.sh writes it, so its redirects can be tested here.
+#
+# Ubuntu 24.04 is the base Linux Mint 22.3 is built on, so nginx and Python match the laptop.
+FROM docker.io/library/ubuntu:24.04
+
+# Filled in by phase2/test-container.sh from phase2/build-mint.sh, so both use the same Kiwix build.
+# The script downloads the tar.gz on the host (cached, SHA-256 checked) and hands it in as the extra
+# build context "kiwix".
+ARG KIWIX_TAR
+ARG KIWIX_SHA256
+
+# nginx, PDF.js (libjs-pdf), Python and kiwix-serve as on the laptop; zim-tools (zimwriterfs) only to make the sample ZIMs.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       nginx libjs-pdf python3 zim-tools util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=kiwix ${KIWIX_TAR} /tmp/kiwix.tar.gz
+RUN test -n "$KIWIX_SHA256" \
+    && echo "$KIWIX_SHA256  /tmp/kiwix.tar.gz" | sha256sum -c - \
+    && mkdir -p /opt/kiwix \
+    && tar -xzf /tmp/kiwix.tar.gz -C /opt/kiwix --strip-components=1 --no-same-owner \
+    && rm /tmp/kiwix.tar.gz \
+    && /opt/kiwix/kiwix-serve --version
+
+# The laptop's own files, unchanged.
+COPY phase2/rootfs/usr/local/lib/emergency-info/ /usr/local/lib/emergency-info/
+COPY phase2/rootfs/etc/emergency-info/ /etc/emergency-info/
+COPY phase2/rootfs/etc/nginx/sites-available/emergency-info /etc/nginx/sites-available/emergency-info
+COPY phase2/rootfs/etc/nginx/snippets/emergency-info-site.conf /etc/nginx/snippets/emergency-info-site.conf
+COPY phase2/rootfs/etc/nginx/conf.d/emergency-info-pdf.conf /etc/nginx/conf.d/emergency-info-pdf.conf
+
+# Container-only changes, made on the copy: nginx listens on every address of the container (the
+# laptop listens on 127.0.0.1 only), so podman can publish it; the stock default site is dropped as on
+# the laptop. grep fails the build if the laptop's listen line ever changes and this no longer applies.
+RUN grep -q 'listen 127.0.0.1:80 default_server;' /etc/nginx/sites-available/emergency-info \
+    && sed 's/listen 127.0.0.1:80 default_server;/listen 80 default_server;/' \
+       /etc/nginx/sites-available/emergency-info > /etc/nginx/sites-enabled/emergency-info \
+    && rm -f /etc/nginx/sites-enabled/default \
+    && nginx -t
+
+COPY phase2/container/entrypoint.sh /usr/local/lib/emergency-info-container/entrypoint.sh
+COPY phase2/container/make_sample.py /usr/local/lib/emergency-info-container/make_sample.py
+# The sample's street map: made-up map files, the map page and its search index (make_sample.py).
+COPY content/map_search.py /usr/local/lib/emergency-info-container/map_search.py
+COPY content/map_sample.py /usr/local/lib/emergency-info-container/map_sample.py
+COPY content/address_index.py /usr/local/lib/emergency-info-container/address_index.py
+COPY content/map-viewer/ /usr/local/lib/emergency-info-container/map-viewer/
+
+EXPOSE 80
+ENTRYPOINT ["/usr/local/lib/emergency-info-container/entrypoint.sh"]
+CMD ["serve"]

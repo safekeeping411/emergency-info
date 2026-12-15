@@ -1,0 +1,6 @@
+# emergency-info live system: keep the desktop from mounting the drive's partitions read-write.
+# info_partition is mounted read-only at /srv/info by emergency-info-pages.service instead.
+ENV{ID_PART_ENTRY_NAME}=="info_partition", ENV{UDISKS_IGNORE}="1"
+ENV{ID_PART_ENTRY_NAME}=="prepper_boot", ENV{UDISKS_IGNORE}="1"
+ENV{ID_PART_ENTRY_NAME}=="prepper_live", ENV{UDISKS_IGNORE}="1"
+ENV{ID_PART_ENTRY_NAME}=="prepper_bios", ENV{UDISKS_IGNORE}="1"

@@ -1,0 +1,58 @@
+# Packages the laptop system must keep. chroot-setup.sh marks them as wanted before removing
+# phase2/packages-remove.txt, and stops if the removal would take any of them.
+# One name per line; "#" starts a comment.
+
+# Booting the live system
+casper
+mint-live-session
+linux-firmware
+plymouth
+systemd
+udev
+sudo
+# Desktop
+xserver-xorg-core
+xserver-xorg
+lightdm
+slick-greeter
+xfce4-session
+xfwm4
+xfdesktop4
+xfce4-panel
+xfce4-settings
+xfce4-power-manager
+xfce4-notifyd
+xfce4-pulseaudio-plugin
+xfce4-whiskermenu-plugin
+xfconf
+thunar
+gvfs
+policykit-1-gnome
+network-manager
+network-manager-gnome
+pipewire-pulse
+wireplumber
+mint-themes
+mint-y-icons
+mint-artwork
+# Reading the information
+firefox
+xreader
+xviewer
+gnome-calculator
+xed
+xfce4-terminal
+python3
+curl
+nginx
+wmctrl
+libjs-pdf
+dnsmasq-base
+nftables
+libavcodec60
+# Accessibility
+onboard
+orca
+# Bluetooth mice, keyboards and headphones
+bluez
+blueman

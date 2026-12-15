@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Emergency information home page
+Exec=/usr/local/lib/emergency-info/open-home.sh
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

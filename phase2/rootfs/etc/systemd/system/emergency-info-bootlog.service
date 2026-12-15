@@ -1,0 +1,14 @@
+[Unit]
+Description=emergency-info: start-up timing log (only from the boot menu's "start-up timing log" entry)
+# A normal start skips this. The boot menu entry adds the kernel option emergency-info.bootlog.
+ConditionKernelCommandLine=emergency-info.bootlog
+# Nothing waits for it (Type=simple, nothing is ordered after it): it must not hold up the start-up it measures.
+
+[Service]
+ExecStart=/usr/local/lib/emergency-info/bootlog.sh watch
+Nice=5
+# Up to 10 minutes per waiting step, plus collecting.
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,54 @@
+# Builder image for the rootless make-stick run (docs/rootless-build.md, DEV 2026-12-13: build it).
+#
+# Every tool that make-stick.py steps 2 to 9 use (downloads, staging, PDF index, the Mint build, the drive
+# image and its checks), so the workstation needs only podman. Built by phase2/builder/build.sh, which tags
+# it with a hash of this file, the exFAT patch and requirements.txt, so a change rebuilds it and nothing
+# else does. The container runs as its own (fake) root in a user namespace: it cannot touch the host's
+# disks or any folder except the build folder, the output folder and the repo it is given.
+#
+# Debian 13 (trixie), pinned by digest: it has Chromium as a normal package (Ubuntu's is a snap, which does
+# not run in a container). The Mint build itself still uses Mint's own packages inside its chroot.
+ARG BASE=docker.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+
+# --- exfat-fuse 1.4.0 with our patch: mounts as plain FUSE (no fuseblk, which a user namespace may not
+# mount) and takes offset=/size= so partition 1 of a drive image mounts in place, without a loop device.
+FROM ${BASE} AS exfat
+# Only set by build.sh when INFO_PREPPER_BUILD_CA names a CA file (a network with a TLS-inspecting proxy).
+ARG CURL_CA_BUNDLE
+ARG EXFAT_URL=https://github.com/relan/exfat/releases/download/v1.4.0/fuse-exfat-1.4.0.tar.gz
+ARG EXFAT_SHA256=a1cfedc55e0e7a12c184605aa0f0bf44b24a3fb272449b20b2c8bbe6edb3001e
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates curl gcc make pkg-config libfuse3-dev patch \
+    && rm -rf /var/lib/apt/lists/*
+COPY phase2/builder/exfat-fuse.patch /tmp/exfat-fuse.patch
+RUN curl -fsSL -o /tmp/exfat.tar.gz "$EXFAT_URL" \
+    && echo "$EXFAT_SHA256  /tmp/exfat.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/exfat && tar -xzf /tmp/exfat.tar.gz -C /tmp/exfat --strip-components=1 \
+    && cd /tmp/exfat && patch -p1 < /tmp/exfat-fuse.patch \
+    && ./configure --prefix=/usr/local CFLAGS="-O2 -Wall" \
+    && make && make -C fuse install
+
+# --- the builder
+FROM ${BASE}
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates curl aria2 rsync git gnupg python3 python3-venv \
+       gdisk exfatprogs dosfstools e2fsprogs mtools util-linux mount fdisk fuse3 \
+       xorriso squashfs-tools cmake g++ make \
+       poppler-utils tesseract-ocr zim-tools pandoc weasyprint fonts-dejavu-core chromium \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=exfat /usr/local/sbin/mount.exfat-fuse /usr/local/sbin/mount.exfat-fuse
+RUN ln -s mount.exfat-fuse /usr/local/sbin/mount.exfat \
+    && mount.exfat-fuse -V | head -1
+
+# Chromium runs as the container's root: its own sandbox needs --no-sandbox there (the container is the
+# sandbox; it sees only the build and output folders and the repo).
+RUN echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/emergency-info-no-sandbox
+
+# The pinned Python packages (requirements.txt), in a venv first on PATH, as on the workstation.
+ARG PIP_CERT
+COPY requirements.txt /opt/emergency-info/requirements.txt
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r /opt/emergency-info/requirements.txt
+ENV PATH=/opt/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    INFO_PREPPER_CONTAINER=1

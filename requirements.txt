@@ -1,0 +1,12 @@
+# Python packages for the staging workstation and CI (pip, inside a venv).
+# Set up once from the repo root:
+#   sudo apt install python3-venv
+#   python3 -m venv venv
+#   venv/bin/pip install -r requirements.txt
+# Then either run `. venv/bin/activate` (so `python3` is the venv's) or call
+# venv/bin/python directly. With sudo, always use venv/bin/python, because sudo
+# resets PATH and would pick the system python3.
+#
+# Pin exact versions. tests/test_requirements.py fails if a script imports a
+# third-party module that is not pinned here.
+PyYAML==6.0.4

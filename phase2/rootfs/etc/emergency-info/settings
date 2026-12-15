@@ -1,0 +1,24 @@
+# emergency-info live system settings (shell syntax). Read by /usr/local/lib/emergency-info/start.sh and
+# hotspot.sh. Every value has a default in those scripts, so a missing line is fine.
+
+# Phase 3: the open WiFi (no password) the laptop makes for the family's phones. "on" starts it at boot
+# when the laptop's WiFi can make a hotspot; "off" never starts it. [GUESS: on]
+HOTSPOT="on"
+
+# The WiFi name phones see, 1 to 32 letters. Shown on the home page and the phone card only while the
+# hotspot runs. (DEV confirmed 2026-12-08.)
+HOTSPOT_SSID="Emergency-Info"
+
+# WiFi channel, 1 to 11 (2.4 GHz, which every phone and laptop chip can use). [GUESS: 6]
+HOTSPOT_CHANNEL="6"
+
+# The laptop's address on the hotspot, and the short name phones can type. Every other name also leads
+# to the laptop while the hotspot runs. [GUESS: 10.42.0.1, NetworkManager's usual hotspot address]
+HOTSPOT_ADDRESS="10.42.0.1"
+HOTSPOT_NAME="info.lan"
+
+# What phones see when they check for Internet after joining:
+#   portal  the phone says "Sign in to network" and opens the home page by itself  [GUESS: default]
+#   online  answer the phone's check as if there were Internet, so it stays on the WiFi quietly
+# Needs a test with real phones (TODO.md).
+HOTSPOT_PHONE_CHECK="portal"

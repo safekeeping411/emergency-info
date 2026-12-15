@@ -1,0 +1,25 @@
+# The Python venv every CI job uses (from requirements.txt, same as the workstation), plus the apt packages
+# the job names. Used by .github/workflows/ci.yml.
+name: venv and apt packages
+description: Builds venv/ from requirements.txt, puts it on PATH, and installs the apt packages given.
+inputs:
+  apt:
+    description: Space-separated apt packages the job needs (may be empty).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        APT_PACKAGES: ${{ inputs.apt }}
+      run: |
+        sudo apt-get update -qq
+        # shellcheck disable=SC2086  # a list of package names
+        sudo apt-get install -y -qq python3-venv $APT_PACKAGES >/dev/null
+        python3 -m venv venv
+        venv/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+        venv/bin/python --version
+        venv/bin/pip freeze
+        # Later steps run plain `python3`, which is now the venv's.
+        echo "$PWD/venv/bin" >> "$GITHUB_PATH"

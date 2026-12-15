@@ -1,0 +1,12 @@
+[Unit]
+Description=emergency-info: Kiwix server for the ZIM files (localhost only)
+After=emergency-info-pages.service
+Requires=emergency-info-pages.service
+
+[Service]
+ExecStart=/usr/local/lib/emergency-info/kiwix-start.sh
+DynamicUser=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Save boot logs
+Comment=Copy the start-up timing log to a USB stick you plug in
+Exec=/usr/local/lib/emergency-info/save-boot-logs.sh
+Icon=document-save
+Terminal=false

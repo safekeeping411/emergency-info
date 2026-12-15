@@ -1,0 +1,18 @@
+[Unit]
+Description=emergency-info: open WiFi hotspot for phones (Phase 3)
+# The pages and nginx must be up first: the hotspot adds a server to nginx and rebuilds the home page
+# with the phone strip. NetworkManager makes the hotspot.
+After=NetworkManager.service emergency-info-pages.service nginx.service
+Wants=NetworkManager.service
+Requires=emergency-info-pages.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/emergency-info/hotspot.sh start
+ExecStop=/usr/local/lib/emergency-info/hotspot.sh stop
+# Waiting for the WiFi chip and bringing the hotspot up can take a while on slow laptops.
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

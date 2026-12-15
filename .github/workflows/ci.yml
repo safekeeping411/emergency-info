@@ -1,0 +1,194 @@
+# Basic checks for every pull request into claude-project or main.
+# Fast, offline (no external link fetching), and passes when there is
+# nothing to check yet. The job name "checks" is stable so it can be made
+# a required status check if branch rules ever become available (auto-merge
+# was skipped: private repo on GitHub's free plan; DEV merges every PR).
+# The checks run as six jobs at the same time (DEV A1 2026-12-13: about 7.5 min
+# one after another before; the sixth, rootless, came with docs/rootless-build.md 4b); the job "checks" waits for all of them and fails if any
+# of them failed, so its name and meaning stay the same. Each job sets up its own
+# venv and apt packages (.github/actions/setup).
+name: CI
+
+on:
+  pull_request:
+    branches: [claude-project, main]
+  push:
+    branches: [claude-project, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint and quick script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          apt: poppler-utils nginx-core nftables gdisk dosfstools mtools
+
+      - name: Shell scripts (shellcheck)
+        run: |
+          # All *.sh files plus any tracked file with a sh/bash shebang.
+          mapfile -t files < <(
+            { git ls-files '*.sh'
+              git ls-files | while read -r f; do
+                [ -f "$f" ] && head -c 64 "$f" | head -n1 | grep -qE '^#!.*\b(ba)?sh\b' && echo "$f"
+              done
+            } | sort -u)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No shell scripts found. Nothing to check."
+            exit 0
+          fi
+          printf 'Checking: %s\n' "${files[@]}"
+          shellcheck --version | head -2
+          shellcheck --severity=warning "${files[@]}"
+
+      - name: Podman test container script (fake podman, nothing downloaded)
+        run: bash tests/test_podman_container.sh
+
+      - name: Rootless builder image script (fake podman, nothing downloaded)
+        run: bash tests/test_builder.sh
+
+      - name: Phase 3 hotspot script (fake nmcli; real nginx -t and nft -c)
+        run: |
+          bash tests/test_hotspot.sh
+          sudo bash tests/test_hotspot.sh
+
+      - name: VM test script, interactive and --image parts (fake QEMU, no root)
+        run: bash tests/test_vm_test.sh
+
+      - name: Start-up timing log tests (fake systemd tools, sparse files; no root)
+        run: bash tests/test_bootlog.sh
+
+      - name: Workstation setup script tests (fake apt, sudo and curl; installs nothing)
+        run: bash tests/test_setup_dev.sh
+
+      - name: Markdown relative links
+        run: python3 .github/scripts/check_md_links.py
+
+      - name: YAML and CSV syntax
+        run: |
+          python3 .github/scripts/check_data_files.py
+
+      - name: Content manifest (fields, categories, profile totals)
+        run: python3 content/totals.py
+
+      - name: PROFILES.pdf up to date with the manifest (rebuild with python3 usb/build_profiles.py)
+        run: python3 usb/build_profiles.py --check
+
+  usb:
+    name: USB and Phase 2 build scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          apt: gdisk exfatprogs fdisk poppler-utils rsync zim-tools tesseract-ocr aria2 xorriso squashfs-tools
+
+      - name: USB script tests (sparse image on a loop device, never a real disk)
+        run: |
+          bash tests/test_make_usb.sh
+          sudo bash tests/test_make_usb.sh
+          # self_test.py drive-layout checks (loop devices, root only). sudo resets PATH,
+          # so call the venv's python directly (as documented for the workstation).
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_self_test.py' -v
+
+      - name: Phase 2 build script tests (fake miniature Mint ISO, nothing downloaded)
+        run: |
+          bash tests/test_build_mint.sh
+          sudo bash tests/test_build_mint.sh
+
+  write-tail:
+    name: Phase 2 tail write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          # qemu, ovmf and the GRUB binaries: the test stick is booted with SeaBIOS and OVMF (legacy BIOS and UEFI).
+          apt: gdisk exfatprogs dosfstools mtools e2fsprogs qemu-system-x86 ovmf grub-pc-bin grub-efi-amd64-bin
+
+      - name: Phase 2 tail write script tests (fake build, sparse images on loop devices)
+        run: |
+          bash tests/test_write_tail.sh
+          sudo bash tests/test_write_tail.sh
+
+  make-stick:
+    name: make-stick and write_image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          apt: gdisk exfatprogs exfat-fuse fdisk dosfstools mtools e2fsprogs rsync poppler-utils
+
+      - name: make-stick.py practice and real-drive flows (sparse images on loop devices, never a real disk)
+        run: |
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_make_stick.py' -v
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_write_image.py' -v
+
+  rootless:
+    name: rootless make-stick (podman, no sudo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          apt: podman uidmap gdisk exfatprogs util-linux
+
+      # docs/rootless-build.md 4b. Ubuntu 24.04 limits unprivileged user namespaces through AppArmor; rootless
+      # podman needs them (a workstation setting DEV's Mint does not have; CI runner only).
+      - name: Allow user namespaces (CI runner only)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      # Builds the builder image (Debian packages and the pinned Python packages: build inputs, not drive
+      # content), then make-stick.py --practice --container as the runner user; a fake sudo fails the test
+      # if anything calls it. Sparse 64 GB image file, no loop device, never a real disk.
+      - name: make-stick.py --practice --container as a plain user
+        env:
+          INFO_PREPPER_PODMAN_TEST: "1"
+        run: python3 -m unittest tests.test_make_stick.ContainerPracticeReal -v
+
+  unittest:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          # The same tools the one-job CI had installed by the time this step ran.
+          apt: >-
+            gdisk exfatprogs exfat-fuse fdisk poppler-utils rsync zim-tools tesseract-ocr aria2
+            xorriso squashfs-tools dosfstools mtools e2fsprogs nginx-core nftables
+
+      - name: Staging script tests (offline, local web server)
+        run: python3 -m unittest discover -s tests -v
+
+  checks:
+    name: checks
+    needs: [lint, usb, write-tail, make-stick, rootless, unittest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every check job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "A check job did not pass ($r)."; exit 1; }
+          done

@@ -1,0 +1,88 @@
+# Packages removed from the Linux Mint XFCE live system (DEV A1 2026-12-04: strip everything the family
+# does not need, for a smaller system that boots faster and has less to confuse people).
+# One name or shell pattern per line; "#" starts a comment. Patterns that match nothing are skipped.
+# After removing these, chroot-setup.sh runs "apt-get autoremove" for the libraries only they used,
+# and stops if that would remove anything in phase2/packages-keep.txt.
+
+# The installer and tools that change disks: nobody must be able to install over or format a disk.
+ubiquity*
+gparted*
+gnome-disk-utility
+mintstick
+timeshift
+mintbackup
+
+# Need the Internet or an installed system: software, updates, drivers, sources, reports.
+mintinstall
+mintupdate
+mint-upgrade-info
+mintdrivers
+mintsources
+mintreport
+mintwelcome
+mintchat
+flatpak
+webapp-manager
+warpinator
+gnome-online-accounts*
+gnome-calendar
+xfce4-weather-plugin
+xfce4-mailwatch-plugin
+thunderbird*
+transmission-*
+hypnotix
+
+# Office, media, graphics and other programs not needed to read the information.
+libreoffice-*
+rhythmbox*
+celluloid
+pix
+pix-*
+drawing
+simple-scan
+sane-*
+thingy
+sticky
+seahorse
+gucharmap
+gnome-font-viewer
+baobab
+catfish
+fingwit
+xfce4-dict
+yelp
+yelp-xsl
+*-dbg
+
+# Printing and Windows file sharing (no printer or network to share with in a disaster). [GUESS:
+# delete these lines to keep printing.]
+cups*
+printer-driver-*
+hplip*
+system-config-printer*
+bluez-cups
+smbclient
+samba-*
+
+# Languages other than English.
+language-pack-de*
+language-pack-es*
+language-pack-fr*
+language-pack-it*
+language-pack-nl*
+language-pack-pt*
+language-pack-ru*
+language-pack-gnome-de*
+language-pack-gnome-es*
+language-pack-gnome-fr*
+language-pack-gnome-it*
+language-pack-gnome-nl*
+language-pack-gnome-pt*
+language-pack-gnome-ru*
+firefox-locale-de
+firefox-locale-es
+firefox-locale-fr
+firefox-locale-it
+firefox-locale-nl
+firefox-locale-pt
+firefox-locale-ru

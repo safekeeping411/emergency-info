@@ -1,0 +1,1810 @@
+#!/usr/bin/env python3
+"""make-stick.py: make a finished emergency-info USB drive with one command.
+
+    ./make-stick.py --profile usb128               # the whole build, then a real USB drive
+    ./make-stick.py --profile usb128 --dry-run     # print every step and the drive it would erase
+    ./make-stick.py --profile usb64 --practice     # the whole flow on a disk image, not a real drive
+    ./make-stick.py --profile usb64 --practice --boot   # ... then start that image in a virtual machine
+    ./make-stick.py --profile usb64 --practice --fresh-image   # practice on a new image, not the kept one
+
+Steps (it stops at the first one that fails, and prints the one command that carries on):
+  1. Build folder: print the one in use (INFO_PREPPER_ROOT). The first run asks for it and saves it in
+     ~/.config/emergency-info/config (content/stage.py and the phase2 scripts read it too, as their last
+     fallback; only this command writes it). Also prints the output folder (INFO_PREPPER_OUT, --out): where the
+     boot system build (phase2/out, work, layers) and the drive images go. Default: the build
+     folder; give another disk to keep them apart from the downloads and staging folders.
+  2. Workstation check: bash setup-dev.sh (changes nothing; prints the install command if a tool is missing).
+  3. Downloads: shows the size and a time estimate, asks "Continue? y/n", then downloads the profile's
+     content (content/stage.py download) as you, without sudo. It resumes where it stopped.
+     Before the downloads start, a real run asks everything else it needs, so it can run overnight
+     (DEV A1 2026-12-11): the drive to erase (step 6, asked early; with --practice there is no question)
+     and the sudo password, once. sudo's ticket is then renewed every minute until the run ends, and
+     forgotten (sudo -k) when it ends, fails or is stopped. No sudo setting is changed.
+  4. Staging: content/stage.py link (writes CHECKSUMS.sha256), then index (searchable PDFs and street
+     map search), which runs in the background (messages in <root>/work/make-stick/index-<profile>.log)
+     while steps 5 to 7 go on (DEV A1 2026-12-13). The downloads are not all read again here: step 9 checks
+     every copied file against CHECKSUMS.sha256 anyway (DEV A1 2026-12-11; `stage.py verify` still does
+     the full re-read when you want it).
+  5. Boot system: phase2/build-mint.sh (as root; it also downloads the Linux Mint ISO and Kiwix tools the
+     first time), started in the background (sudo -n, with the ticket asked for at the start; its messages
+     go to <out>/work/make-stick/build-mint.log, a folder of yours: build-mint.sh empties phase2/work as
+     root) so it runs while the drive is checked and the content is
+     copied into the image (steps 6 and 7); step 8 waits for it (DEV A1 2026-12-11). It keeps its earlier
+     work (phase2/layers/) and redoes only what changed, so on later drives it usually finishes at once.
+  6. Drive: lists removable USB drives big enough for the profile (never internal disks); you pick one
+     and type its name to confirm. A drive that is already an EMERGENCY drive gets a special warning.
+     A real run asks this before the downloads (step 3); here the drive is checked again (same serial
+     number and size, still allowed) before its image is made. Its exact size in bytes
+     sets the size of its drive image: a sparse file <out>/images/<profile>-<bytes>.img (it only uses disk
+     space for what is copied into it), attached as a loop device. An image of the same profile and size
+     kept from an earlier drive is reused: nothing is formatted again and only changes are copied.
+     --fresh-image makes a new one. (DEV A1 2026-12-11: one image, written to the drive in one go.)
+  7. Make the image: usb/make-usb.sh partitions and formats it exactly as it would the drive (GPT, exFAT
+     info_partition filling it up to the 8/32/64 GB tail, backup GPT at the drive's real end), then rsync
+     copies the staging folder into it (only what changed on a kept image). While step 4's index still
+     runs, the first copy leaves out what index writes (the PDF text ZIMs, the street map search and
+     CHECKSUMS.sha256); then it waits for index and copies again with the same full rsync as before, which
+     brings the image exactly in line with the staging folder (DEV A1 2026-12-13).
+  8. Write the boot system into the image's tail (phase2/write-tail.sh).
+  9. Check the image: usb/self_test.py (every file's checksum on a new image; on a kept one only the files
+     copied since its last full check, unless --full-check) and phase2/write-tail.sh --check. The drive is
+     still untouched.
+ 10. Write the image to the drive (usb/write_image.py): only the parts that hold data (free space in
+     info_partition and the empty part of the tail are skipped), with a progress line, then every written
+     byte is read back from the drive and compared. This is the only step that erases the drive. A drive
+     that this image was written to before (same serial number) gets --compare: each piece is read
+     first and only pieces that differ are written and read back (DEV A1 2026-12-11), so a re-test after a
+     small change rewrites minutes, not hours.
+ 11. Check the drive: usb/self_test.py --quick (layout, folders, PDFs, checksum list, free space; step 10
+     already proved every byte matches the checked image) and phase2/write-tail.sh --check. PASS or FAIL.
+With --practice, steps 6 to 9 use an image of the profile's nominal size (practice-<profile>.img, kept for the
+next practice run; --fresh-image starts over) and steps 10 and 11 are left out: no real drive is written.
+
+Nothing is erased unless every earlier step passed. Steps that finished are skipped when you run the
+same command again after a failure (a drive that was already written only gets step 11). After a PASS the
+next run starts from step 2 again, so new content versions go on every drive; downloads, staging, the boot
+system build and the kept image reuse what is already there and redo only what changed.
+With --practice --boot, a practice drive that passed step 9 is then started in a virtual machine
+(phase2/vm-test.sh --image ... --interactive --wifi): a window, or a VNC screen on a computer without a desktop,
+showing what a laptop booted from the drive shows, with working mouse and keyboard. Close it (Shut down
+on its desktop) to finish; the practice image is kept for the next practice run. Needs QEMU
+(and OVMF for UEFI).
+Run it as yourself, not with sudo: it asks for your password once, before the downloads, for the steps
+that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root.
+"""
+import argparse
+import fcntl
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+REPO = Path(__file__).resolve().parent
+sys.path.insert(0, str(REPO / "content"))
+import progress_log  # noqa: E402  pylint: disable=wrong-import-position
+
+# What runs now, for the progress log's "still running" lines (DEV 2026-12-14): set by Build.header and the runners.
+NOW = {"step": "starting", "step_start": time.monotonic(), "cmd": None, "cmd_start": None}
+
+
+def run_logged(cmd, shown, **kw):
+    """subprocess.run with a start and an end line in the progress log (command, exit code, how long)."""
+    NOW["cmd"], NOW["cmd_start"] = shown, time.monotonic()
+    progress_log.log("make-stick", f"  run: {shown}")
+    try:
+        res = subprocess.run(cmd, **kw)
+    finally:
+        took = progress_log.elapsed(time.monotonic() - NOW["cmd_start"])
+        NOW["cmd"] = None
+    progress_log.log("make-stick", f"  end: exit code {res.returncode} after {took}: {shown[:160]}")
+    return res
+VENV = REPO / "venv"
+PROFILES = ("usb64", "usb128", "usb256", "usb512", "usb1tb")   # as in content/manifest.yaml (a test checks)
+DEFAULT_ROOT = "~/emergency-info-data"
+GB = 1000 ** 3
+MIB = 1024 ** 2
+MIN_GB, MAX_GB = 58, 2200            # drives make-usb.sh accepts (MIN_GB, MAX_GB there)
+MINT_ISO_GB = 3.0                    # build-mint.sh: "about 3 GB"
+SPEEDS_MBIT = (50, 200)              # [GUESS] typical home connections, for the time estimate
+OVMF_CODE = "/usr/share/OVMF/OVMF_CODE_4M.fd"   # UEFI firmware for --boot (as phase2/vm-test.sh)
+KEEPALIVE_SECONDS = 60              # sudo's ticket lasts 15 minutes by default; renew well before that
+SYSTEM_PATHS = ("/", "/boot", "/boot/efi", "/home", "/usr", "/var")
+# rsync to the drive: the flags of content/stage.py RSYNC, with a progress line instead of a file list.
+INFO_NAME = "info_partition"         # GPT name of partition 1 (usb/make-usb.sh)
+# What `stage.py index` (step 4) writes into staging: left out of step 7's first copy while it still runs
+# (DEV A1 2026-12-13); the last copy is the full rsync. Leading / = from the top of info_partition.
+INDEX_EXCLUDES = ["--exclude=/CHECKSUMS.sha256", "--exclude=/*/pdf-text-*.zim", "--exclude=/02-maps/search/",
+                  "--exclude=/02-maps/search.new/"]
+RSYNC = ["rsync", "-rtL", "--delete", "--modify-window=1", "--info=progress2"]
+STEP_TITLES = {
+    1: "Build folder", 2: "Workstation check", 3: "Downloads", 4: "Staging", 5: "Boot system",
+    6: "Choose the USB drive", 7: "Make the drive image", 8: "Write the boot system into the image",
+    9: "Check the image", 10: "Write the image to the drive", 11: "Check the drive",
+}
+WITH_P1 = REPO / "phase2" / "builder" / "with-p1.sh"   # --container: run a command with partition 1 mounted
+BOOT_SYSTEM_BYTES = 3 * GB           # room for the boot system in the image (squashfs ~2.1 GB, EFI files ~0.1 GB)
+NO_SPARSE_FS = {"vfat", "msdos", "exfat", "fuseblk", "ntfs", "ntfs3"}   # image there = the drive's full size
+
+
+
+class Failed(Exception):
+    """A step failed; the message says what to do. step: the step that failed, when it is not the one
+    running (a background step that another step waited for)."""
+
+    def __init__(self, msg, step=None):
+        super().__init__(msg)
+        self.step = step
+
+
+# ------------------------------------------------------------------------------------------------
+# Small helpers
+
+
+def config_file():
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "emergency-info" / "config"
+
+
+def read_config():
+    out = {}
+    try:
+        for line in config_file().read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return out
+
+
+def write_config(root, out=None):
+    f = config_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    text = ("# emergency-info settings, written by make-stick.py. Edit to move the build folder.\n"
+            f"INFO_PREPPER_ROOT={root}\n"
+            "# Output folder for the boot system build and practice images (default: the build folder):\n")
+    text += f"INFO_PREPPER_OUT={out}\n" if out and out != root else "# INFO_PREPPER_OUT=/other/disk/emergency-info-out\n"
+    f.write_text(text)
+
+
+def save_out(out):
+    """Set INFO_PREPPER_OUT in the config file (DEV A2 2026-12-09: a new --out replaces the saved one)."""
+    f = config_file()
+    lines = f.read_text().splitlines() if f.exists() else []
+    lines = [ln for ln in lines if not re.match(r"\s*#?\s*INFO_PREPPER_OUT=", ln)]
+    lines.append(f"INFO_PREPPER_OUT={out}")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("\n".join(lines) + "\n")
+
+
+def ask(prompt):
+    print(prompt, end="", flush=True)
+    line = sys.stdin.readline()
+    if not line:
+        raise Failed("no answer (input closed). Nothing was changed.")
+    return line.strip()
+
+
+def human(n):
+    return f"{n / GB:.1f} GB" if n >= GB else f"{n / 1e6:.0f} MB"
+
+
+def hours(nbytes, mbit):
+    h = nbytes * 8 / (mbit * 1e6) / 3600
+    return f"{h * 60:.0f} min" if h < 1 else f"{h:.1f} h"
+
+
+def tree_bytes(top):
+    """Bytes of every file under top, following symlinks (the staging folder is links into the store)."""
+    total = 0
+    for dirpath, _dirs, files in os.walk(top, followlinks=True):
+        for name in files:
+            try:
+                total += os.stat(os.path.join(dirpath, name)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def reserve_gb(size_gb):
+    """The tail usb/make-usb.sh leaves for Phase 2 (content/stage.py phase2_reserve_gb)."""
+    if size_gb < 115:
+        return 8
+    return 32 if size_gb < 400 else 64
+
+
+def fs_type(path):
+    """File system type of the mount holding path (from /proc/self/mounts), or "" if unknown."""
+    best, kind = "", ""
+    real = os.path.realpath(path)
+    try:
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                fields = line.split()
+                mnt = fields[1].replace("\\040", " ")
+                if (real == mnt or real.startswith(mnt.rstrip("/") + "/")) and len(mnt) >= len(best):
+                    best, kind = mnt, fields[2]
+    except OSError:
+        pass
+    return kind
+
+
+def part_path(dev, n):
+    return f"{dev}p{n}" if dev[-1].isdigit() else f"{dev}{n}"
+
+
+def ms_default_manifest():
+    return str(REPO / "content" / "manifest.yaml")
+
+
+class Runner:
+    """Runs the steps' commands, printing each one first. Tests replace `call`."""
+
+    def __init__(self):
+        self.root_user = os.geteuid() == 0
+        self.keepalive = None
+        self.keepalive_stop = None
+
+    def sudo(self):
+        return [] if self.root_user else ["sudo"]
+
+    def start_sudo(self, why="Some steps need root."):
+        """Ask for the sudo password once, then keep sudo's ticket fresh until stop_sudo (DEV A1 2026-12-11).
+
+        Nothing is changed in the system's sudo settings: the ticket is sudo's own, timed one. A thread runs
+        `sudo -n -v` every KEEPALIVE_SECONDS (-n: it never asks, so it cannot hang or pop up); stop_sudo
+        stops it and runs `sudo -k`, so no ticket is left behind when the run ends, fails or is stopped."""
+        if self.root_user or self.keepalive:
+            return
+        print(f"{why} sudo asks for your password now, once; it is kept until this run ends, so you can walk away.",
+              flush=True)
+        if subprocess.run(["sudo", "-v"], check=False).returncode != 0:
+            raise Failed("sudo did not work. The drive steps need root (sudo).")
+        stop = threading.Event()
+
+        def refresh():
+            warned = False
+            while not stop.wait(KEEPALIVE_SECONDS):
+                rc = subprocess.run(["sudo", "-n", "-v"], check=False, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                if rc != 0 and not warned:
+                    warned = True
+                    print("WARNING: sudo could not renew its password ticket; a later step may ask for the "
+                          "password again.", file=sys.stderr, flush=True)
+        self.keepalive = threading.Thread(target=refresh, name="sudo-keepalive", daemon=True)
+        self.keepalive_stop = stop
+        self.keepalive.start()
+
+    def stop_sudo(self):
+        """Stop renewing the ticket and forget it (sudo -k): nothing stays able to run as root."""
+        if not self.keepalive:
+            return
+        self.keepalive_stop.set()
+        self.keepalive.join(timeout=10)
+        self.keepalive = None
+        subprocess.run(["sudo", "-k"], check=False, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def call(self, cmd, root=False, input_text=None, capture=False, host=False):
+        """Run cmd (as root with root=True). Returns (exit code, output if capture else ""). host: only
+        meaningful for ContainerRunner (run it on the host, not in the builder container)."""
+        if root:
+            self.start_sudo()
+            cmd = self.sudo() + cmd
+        print("  $ " + shlex.join(cmd), flush=True)
+        res = run_logged(cmd, shlex.join(cmd), input=input_text, text=True, check=False,
+                         stdout=subprocess.PIPE if capture else None,
+                         stderr=subprocess.STDOUT if capture else None)
+        return res.returncode, (res.stdout or "")
+
+    def start(self, cmd, log, root=False):
+        """Start cmd in the background (as root with root=True: sudo -n, so it never asks for a password;
+        start_sudo asked first), its output going to the file log. Returns an object with wait() and
+        terminate() (subprocess.Popen)."""
+        if root:
+            self.start_sudo()
+            cmd = ([] if self.root_user else ["sudo", "-n"]) + cmd
+        print("  $ " + shlex.join(cmd) + f"   (in the background; messages go to {log})", flush=True)
+        progress_log.log("make-stick", f"  background start: {shlex.join(cmd)}  (messages: {log})")
+        try:
+            Path(log).parent.mkdir(parents=True, exist_ok=True)
+            f = open(log, "w")
+        except PermissionError as e:
+            raise Failed(f"cannot write the log {log} ({e.strerror}). Its folder probably belongs to root from "
+                         f"an earlier run. Give it back to you with:\n  sudo chown -R \"$USER:\" "
+                         f"{shlex.quote(str(Path(log).parent))}\nthen run this command again.") from None
+        with f:
+            return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+
+    def query(self, cmd):
+        """A read-only look-up (not printed). Returns stdout, or "" if it failed."""
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        return res.stdout if res.returncode == 0 else ""
+
+
+LABEL_RUN = "emergency-info.run"          # podman label: which make-stick run started the container
+LABEL_ROOT = "emergency-info.root"        # podman label: its build folder
+BUILDER_IMAGE = "localhost/emergency-info-builder"
+
+
+class ContainerRunner(Runner):
+    """--container (docs/rootless-build.md, DEV 2026-12-13): every command a step runs goes into the rootless
+    builder container (phase2/builder/), so no sudo password is asked and nothing runs as the real root. The
+    container's root is you on the host (a user namespace): it sees only the repo (read-only), the build
+    folder and the output folder, and gets /dev/fuse for the patched exfat-fuse. Commands marked host=True
+    (the browser guide, the virtual machine) and the read-only look-ups (query: lsblk, findmnt) stay on the
+    host. Tests replace `podman` with a fake."""
+
+    def __init__(self, podman="podman"):
+        super().__init__()
+        self.root_user = True            # nothing is wrapped in sudo
+        self.podman = podman
+        self.image = None                # set by Build.step_tools (phase2/builder/build.sh)
+        self.folders = []                # host folders the container sees, at the same paths
+        self.env = {}
+        self.devices = []                # drives the container sees (step 11: only the picked stick, read-only use)
+        # Every container this run starts is named and labelled, so Ctrl+C, a failure or the end of the run can
+        # remove it, and the next run can find one that was left (DEV 2026-12-14: Ctrl+C stopped make-stick
+        # but not its container, whose curl went on writing the iFixit .part next to the new run's).
+        self.run_id = f"{os.getpid()}-{int(time.time())}"
+        self.root_label = ""             # the build folder (Build.step_root)
+        self.count = 0
+
+    def start_sudo(self, why=""):
+        return None
+
+    def stop_sudo(self):
+        return None
+
+    def new_name(self):
+        self.count += 1
+        return f"emergency-info-{self.run_id}-{self.count}"
+
+    def wrap(self, cmd, interactive=False, name=None):
+        if not self.image:
+            raise Failed("the builder image is not ready (step 2 builds it).")
+        # No --cpus, --cpuset-cpus or --cpu-quota: the container uses every processor of this computer, so
+        # stage.py's and build-mint.sh's "all cores" defaults count the same cores as on the host (DEV 2026-12-13).
+        pod = [self.podman, "run", "--rm", "--cap-add", "SYS_ADMIN", "--device", "/dev/fuse",
+               "--security-opt", "label=disable", "-v", f"{REPO}:{REPO}:ro"]
+        if interactive:
+            pod.append("-i")
+        if name:
+            pod += ["--name", name]
+        pod += ["--label", f"{LABEL_RUN}={self.run_id}", "--label", f"{LABEL_ROOT}={self.root_label}"]
+        for f in dict.fromkeys(str(x) for x in self.folders):
+            pod += ["-v", f"{f}:{f}"]
+        pmtiles = shutil.which("pmtiles")             # a single program DEV downloads by hand (setup-dev.sh)
+        if pmtiles:
+            pod += ["-v", f"{os.path.realpath(pmtiles)}:/usr/local/bin/pmtiles:ro"]
+        for d in self.devices:
+            pod += ["--device", f"{d}:{d}"]
+        for k, v in self.env.items():
+            pod += ["-e", f"{k}={v}"]
+        return pod + ["-w", str(REPO), self.image] + self.inner(cmd)
+
+    @staticmethod
+    def inner(cmd):
+        """The host's Python (venv) is not in the container; its own python3 has the same pinned packages."""
+        return ["python3" if str(c) == sys.executable else str(c) for c in cmd]
+
+    def call(self, cmd, root=False, input_text=None, capture=False, host=False):
+        if host:
+            return super().call(cmd, input_text=input_text, capture=capture)
+        name = self.new_name()
+        full = self.wrap(cmd, interactive=input_text is not None, name=name)
+        print("  $ " + shlex.join(self.inner(cmd)) + "   (in the builder container)", flush=True)
+        try:
+            res = run_logged(full, shlex.join(self.inner(cmd)) + "  (in the builder container)", input=input_text,
+                             text=True, check=False, stdout=subprocess.PIPE if capture else None,
+                             stderr=subprocess.STDOUT if capture else None)
+        except BaseException:
+            # Ctrl+C kills only podman's client here; the container (and its curl) would go on without this
+            self.remove([name])
+            raise
+        return res.returncode, (res.stdout or "")
+
+    def remove(self, names):
+        """Stop and remove containers (by name or id) at once; they get 10 s to stop cleanly."""
+        names = [n for n in names if n]
+        if not names:
+            return
+        progress_log.log("make-stick", f"  removing builder container(s): {' '.join(names)}")
+        subprocess.run([self.podman, "rm", "-f", "-t", "10", "--ignore", *names], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=False)
+
+    def running(self, *filters):
+        """(id, name, image, running for) of running containers matching podman ps filters."""
+        cmd = [self.podman, "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.RunningFor}}"]
+        for f in filters:
+            cmd += ["--filter", f]
+        rows = []
+        for line in self.query(cmd).splitlines():
+            parts = line.split("\t")
+            if len(parts) == 4:
+                rows.append(tuple(parts))
+        return rows
+
+    def remove_all(self):
+        """End of the run, whatever happened: remove every container this run started that still exists."""
+        self.remove([r[0] for r in self.running(f"label={LABEL_RUN}={self.run_id}")])
+
+    def leftovers(self):
+        """Builder containers still running from an earlier run: (this build folder's, unlabelled ones made
+        before 2026-12-14). Containers labelled with another build folder belong to another run: left alone."""
+        mine = self.running(f"label={LABEL_ROOT}={self.root_label}")
+        labelled = {r[0] for r in self.running(f"label={LABEL_ROOT}")}
+        old = [r for r in self.running() if r[2].startswith(BUILDER_IMAGE) and r[0] not in labelled]
+        return mine, old
+
+    def start(self, cmd, log, root=False):
+        print("  $ " + shlex.join(self.inner(cmd)) + f"   (in the builder container, in the background; "
+              f"messages go to {log})", flush=True)
+        progress_log.log("make-stick", f"  background start: {shlex.join(self.inner(cmd))}  (in the builder "
+                         f"container; messages: {log})")
+        Path(log).parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "w") as f:
+            return subprocess.Popen(self.wrap(cmd, name=self.new_name()), stdin=subprocess.DEVNULL, stdout=f,
+                                    stderr=subprocess.STDOUT)
+
+
+# ------------------------------------------------------------------------------------------------
+# Drives
+
+
+def list_drives(runner):
+    """Whole disks from lsblk, as dicts: dev, name, size, model, serial, removable, usb, labels, mounts."""
+    out = runner.query(["lsblk", "-J", "-b", "-o",
+                        "NAME,PATH,SIZE,TYPE,TRAN,RM,VENDOR,MODEL,SERIAL,LABEL,PARTLABEL,MOUNTPOINT,LOG-SEC"])
+    try:
+        devices = json.loads(out or "{}").get("blockdevices", [])
+    except ValueError:
+        devices = []
+    drives = []
+    test_loop = os.environ.get("INFO_PREPPER_TEST_LOOP_DRIVE", "")   # tests only: a loop device as a USB drive
+    for d in devices:
+        is_test = bool(test_loop) and test_loop.startswith("/dev/loop") and d.get("path") == test_loop
+        if d.get("type") != "disk" and not is_test:
+            continue
+        kids, stack = [], list(d.get("children") or [])
+        while stack:
+            k = stack.pop()
+            kids.append(k)
+            stack.extend(k.get("children") or [])
+        rm = d.get("rm")
+        drives.append({
+            "dev": d.get("path") or f"/dev/{d['name']}",
+            "name": d["name"],
+            "size": int(d.get("size") or 0),
+            "model": " ".join(x for x in ((d.get("vendor") or "").strip(), (d.get("model") or "").strip()) if x),
+            "serial": (d.get("serial") or "").strip(),
+            "removable": rm in (True, 1, "1", "true"),
+            "usb": (d.get("tran") or "") == "usb" or is_test,
+            "sector": int(d.get("log-sec") or 512),
+            "labels": [k.get("label") for k in kids if k.get("label")],
+            "partlabels": [k.get("partlabel") for k in kids if k.get("partlabel")],
+            "mounts": [m for m in [d.get("mountpoint")] + [k.get("mountpoint") for k in kids] if m],
+        })
+    return drives
+
+
+def is_emergency(drive):
+    return "EMERGENCY" in drive["labels"] or "info_partition" in drive["partlabels"]
+
+
+def candidates(drives, need_bytes, protected):
+    """(drives offered, [(drive, why not)]). Only USB or removable disks; never one holding a system
+    folder or the build folder; only drives the profile fits on."""
+    good, skipped = [], []
+    for d in drives:
+        if not (d["usb"] or d["removable"]):
+            continue                                   # internal disks are never offered or listed
+        size_gb = d["size"] // GB
+        usable = d["size"] - reserve_gb(size_gb) * GB - MIB
+        held = [m for m in d["mounts"] if m in protected]
+        if held:
+            skipped.append((d, f"holds {held[0]}"))
+        elif size_gb < MIN_GB:
+            skipped.append((d, f"only {size_gb} GB; emergency-info needs 64 GB or bigger"))
+        elif size_gb > MAX_GB:
+            skipped.append((d, f"{size_gb} GB is bigger than any expected USB stick"))
+        elif usable < need_bytes:
+            skipped.append((d, f"too small for this profile ({human(usable)} usable, needs {human(need_bytes)})"))
+        else:
+            good.append(d)
+    return good, skipped
+
+
+def describe(d):
+    tag = "  ** already an EMERGENCY drive **" if is_emergency(d) else ""
+    return f"{d['name']:<8} {d['size'] / GB:>6.0f} GB  {d['model'] or 'unknown model'}{tag}"
+
+
+# ------------------------------------------------------------------------------------------------
+# The build
+
+
+class Build:
+    def __init__(self, args, runner):
+        self.args = args
+        self.run = runner
+        self.profile = args.profile
+        self.root = None
+        self.out = None                 # output folder: phase2/out, work, layers, vm, practice image
+        self.state = {"done": {}}
+        self.image = None               # the drive image file (steps 6 to 10)
+        self.image_loop = None          # its loop device while attached
+        self.image_reuse = False        # kept from an earlier run: not formatted again, rsync copies only changes
+        self.target = None              # the image's loop device, as a drive dict (steps 7 to 9)
+        self.mounted_by_us = None
+        self.drive = None
+        self.build_job = None           # the background boot system build (step 5), until step 8 waits for it
+        self.build_key = None
+        self.index_job = None           # `stage.py index` (step 4) in the background, until step 7's last copy
+        self.index_key = None
+        self.chosen_early = False       # the drive was picked before the downloads (questions_first)
+        self.container = getattr(args, "container", False)   # --container: rootless, in the builder container
+        self.heartbeat = None           # the progress log's "still running" lines (DEV 2026-12-14)
+
+    # ---- bookkeeping ----
+
+    @property
+    def state_file(self):
+        return self.root / "work" / "make-stick" / "state.json"
+
+    def load_state(self):
+        try:
+            self.state = json.loads(self.state_file.read_text())
+        except (OSError, ValueError):
+            self.state = {"done": {}}
+        self.state.setdefault("done", {})
+
+    def save_state(self):
+        if self.args.dry_run:
+            return
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        self.state_file.write_text(json.dumps(self.state, indent=2) + "\n")
+
+    def is_done(self, key):
+        return key in self.state["done"]
+
+    def mark(self, key):
+        self.state["done"][key] = time.strftime("%Y-%m-%d %H:%M")
+        self.save_state()
+
+    def header(self, n, extra=""):
+        print(f"\n=== Step {n} of {len(STEP_TITLES)}: {STEP_TITLES[n]}{extra} ===", flush=True)
+        if NOW["step"] != "starting":
+            progress_log.log("make-stick", f"--- end of {NOW['step']} after "
+                             f"{progress_log.elapsed(time.monotonic() - NOW['step_start'])}")
+        NOW["step"], NOW["step_start"] = f"step {n} of {len(STEP_TITLES)} ({STEP_TITLES[n]})", time.monotonic()
+        progress_log.log("make-stick", f"=== {NOW['step']}{extra}")
+
+    def skip(self, n, key):
+        self.header(n, " (done on " + self.state["done"][key] + ", skipped)")
+
+    def resume_cmd(self):
+        cmd = ["./make-stick.py", "--profile", self.profile]
+        if self.args.root:
+            cmd += ["--root", str(self.root)]
+        if self.args.out:
+            cmd += ["--out", str(self.out)]
+        if self.args.practice:
+            cmd.append("--practice")
+        if self.args.full_check:
+            cmd.append("--full-check")
+        if self.args.boot:
+            cmd += ["--boot", "--firmware", self.args.firmware]
+        if self.container:
+            cmd.append("--container")
+        return shlex.join(cmd)
+
+    def stage_cmd(self, *rest):
+        manifest = [] if self.args.manifest == ms_default_manifest() else ["--manifest", self.args.manifest]
+        return [sys.executable, str(REPO / "content" / "stage.py"), *manifest, "--root", str(self.root), *rest]
+
+    def out_args(self):
+        """--out for the phase2 scripts, only when the output folder is not the build folder."""
+        return [] if self.out == self.root else ["--out", str(self.out)]
+
+    def must(self, cmd, what, **kw):
+        rc, out = self.run.call(cmd, **kw)
+        if rc != 0:
+            raise Failed(f"{what} failed (exit code {rc}). Read its messages above.")
+        return out
+
+    # ---- step 1 ----
+
+    def step_root(self):
+        self.header(1)
+        if self.args.root:
+            root, source = self.args.root, "--root"
+        elif os.environ.get("INFO_PREPPER_ROOT"):
+            root, source = os.environ["INFO_PREPPER_ROOT"], "INFO_PREPPER_ROOT"
+        elif read_config().get("INFO_PREPPER_ROOT"):
+            root, source = read_config()["INFO_PREPPER_ROOT"], str(config_file())
+        else:
+            print("First run: where should the build folder go? It holds every download (up to about 1 TB")
+            print("for usb1tb, about 100 GB for usb128) and the boot system build.")
+            root = ask(f"Build folder [{DEFAULT_ROOT}]: ") or DEFAULT_ROOT
+            source = "your answer"
+        self.root = Path(root).expanduser().resolve()
+        if self.root == Path("/"):
+            raise Failed("the build folder cannot be /.")
+        if self.args.out:
+            out, out_source = self.args.out, "--out"
+        elif os.environ.get("INFO_PREPPER_OUT"):
+            out, out_source = os.environ["INFO_PREPPER_OUT"], "INFO_PREPPER_OUT"
+        elif read_config().get("INFO_PREPPER_OUT"):
+            out, out_source = read_config()["INFO_PREPPER_OUT"], str(config_file())
+        else:
+            out, out_source = str(self.root), "same as the build folder"
+        self.out = Path(out).expanduser().resolve()
+        if self.out == Path("/"):
+            raise Failed("the output folder cannot be /.")
+        if not config_file().exists():
+            if self.args.dry_run:
+                print(f"(Dry run: not saving it in {config_file()}.)")
+            else:
+                write_config(self.root, self.out)
+                source += f", saved in {config_file()}"
+                if self.out != self.root:
+                    out_source += f", saved in {config_file()}"
+        elif self.args.out and read_config().get("INFO_PREPPER_OUT") != str(self.out):
+            # DEV A2 2026-12-09: --out is saved the first time it is given, and a new --out replaces it.
+            if self.args.dry_run:
+                print(f"(Dry run: not saving the output folder in {config_file()}.)")
+            else:
+                save_out(self.out)
+                out_source += f", saved in {config_file()}"
+        print(f"Build folder in use (INFO_PREPPER_ROOT): {self.root}   (from {source})")
+        print(f"Output folder in use (INFO_PREPPER_OUT): {self.out}   (from {out_source})")
+        os.environ["INFO_PREPPER_ROOT"] = str(self.root)
+        os.environ["INFO_PREPPER_OUT"] = str(self.out)
+        if not self.args.dry_run:
+            self.root.mkdir(parents=True, exist_ok=True)
+            self.out.mkdir(parents=True, exist_ok=True)
+            self.lock_folders()
+            self.start_progress_log()
+        if self.container:
+            self.run.root_label = str(self.root)
+            if not self.args.dry_run:
+                self.stop_leftovers()
+            self.run.folders = [self.root, self.out]
+            self.run.env = {"INFO_PREPPER_ROOT": str(self.root), "INFO_PREPPER_OUT": str(self.out)}
+            if progress_log.path():
+                self.run.env[progress_log.ENV] = progress_log.path()
+                self.run.env[progress_log.START_ENV] = os.environ[progress_log.START_ENV]
+            self.check_not_root_owned()
+        self.load_state()
+
+    def lock_folders(self):
+        """One make-stick run per build folder and output folder at a time (DEV 2026-12-14: two runs, one left
+        over, wrote the same download). The lock goes with this process, however it ends."""
+        self.locks = getattr(self, "locks", [])
+        for folder in dict.fromkeys([self.root, self.out]):
+            path = folder / "work" / "make-stick" / "run.lock"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                who = os.pread(fd, 200, 0).decode("utf-8", "replace").strip() or "unknown"
+                os.close(fd)
+                raise Failed(f"another make-stick run is using {folder} ({who}). Wait for it to finish, or stop "
+                             "it (Ctrl+C in its terminal), then run this again.", step=1) from None
+            os.ftruncate(fd, 0)
+            os.pwrite(fd, f"process {os.getpid()}, started {time.strftime('%Y-%m-%d %H:%M')}\n".encode(), 0)
+            self.locks.append(fd)
+
+    def stop_leftovers(self):
+        """--container: a builder container from an earlier run that is still running would write the same
+        files as this run. This build folder's are stopped; unlabelled ones (made before 2026-12-14) stop the run
+        with the command, since they could belong to a run on another build folder."""
+        mine, old = self.run.leftovers()
+        if mine:
+            print(f"Stopping {len(mine)} builder container(s) an earlier run left running on this build folder:")
+            for cid, name, _, since in mine:
+                print(f"  {name} (running for {since})")
+            progress_log.log("make-stick", "stopping leftover containers: " + " ".join(r[1] for r in mine))
+            self.run.remove([r[0] for r in mine])
+        if old:
+            listing = "\n".join(f"  {name} ({image}, running for {since})" for _, name, image, since in old)
+            raise Failed("builder container(s) from an earlier make-stick run are still running and may be "
+                         f"writing the same files:\n{listing}\nIf no other make-stick run is going, stop them, "
+                         f"then run this again:\n  podman rm -f -t 10 {' '.join(r[0] for r in old)}", step=1)
+
+    def progress_file(self):
+        return self.root / "work" / "make-stick" / "progress.log"
+
+    def start_progress_log(self):
+        """DEV A1 2026-12-14: one file, each run appended under a header; stage.py adds its lines (same variable)."""
+        path = self.progress_file()
+        progress_log.begin(path)
+        progress_log.log("make-stick", "")
+        progress_log.log("make-stick", "=" * 100)
+        progress_log.log("make-stick", f"make-stick.py run started: {' '.join(sys.argv[1:])}  (process {os.getpid()}, "
+                                       f"build folder {self.root}, output folder {self.out})")
+        progress_log.log("make-stick", "=" * 100)
+        progress_log.log("make-stick", f"=== {NOW['step']}")
+        print(f"Detailed progress (watch it from another terminal):  tail -f {path}")
+        NOW["step_start"] = time.monotonic()
+        self.heartbeat = progress_log.Heartbeat("make-stick", self.progress_report).start()
+
+    def progress_report(self):
+        """The "still running" lines: the step, the command in front, and each background job with its log's
+        newest line (the boot system build's numbered "==> N." steps say how far it got)."""
+        now = time.monotonic()
+        lines = [f"still running: {NOW['step']}, {progress_log.elapsed(now - NOW['step_start'])} so far"]
+        if NOW["cmd"]:
+            lines.append(f"  in front: {NOW['cmd'][:200]}  ({progress_log.elapsed(now - NOW['cmd_start'])} so far)")
+        for name, job, log, started in (("PDF and map search (step 4)", self.index_job, self.index_log(),
+                                         getattr(self, "index_started", now)),
+                                        ("boot system build (step 5)", self.build_job, self.build_log(),
+                                         getattr(self, "build_started", now))):
+            if not job:
+                continue
+            state = "running" if job.poll() is None else f"finished (exit code {job.poll()}), waits to be collected"
+            text = ""
+            try:
+                with open(log, "rb") as f:
+                    f.seek(max(0, os.path.getsize(log) - 20000))
+                    text = f.read().decode("utf-8", "replace")
+            except OSError:
+                pass
+            tail = [ln.strip() for ln in text.replace("\r", "\n").splitlines() if ln.strip()]
+            stage = [ln for ln in tail if ln.startswith("==> ")]
+            where = f"; at {stage[-1][4:]} (of 7 build steps)" if stage and "build" in name else ""
+            lines.append(f"  background: {name} {state}, {progress_log.elapsed(now - started)}{where}")
+            if tail:
+                lines.append(f"    newest line of {log.name}: {tail[-1][:200]}")
+        return lines
+
+    def not_yours(self):
+        """--container: files the build writes that an earlier run with sudo left owned by root (or another user).
+        In rootless podman the container's root is you, so it cannot write them (DEV's first --container run:
+        "phase2/build.lock: Permission denied"). Only the folders the build writes and their direct contents are
+        looked at: a folder made by root holds root's files below it, and downloads/ and staging/ are always yours."""
+        uid = os.getuid()
+        tops = [self.root / "phase2", self.root / "gpt-backups", self.root / "work" / "make-stick",
+                self.out / "phase2", self.out / "images", self.out / "work" / "make-stick"]
+        found = []
+        for top in dict.fromkeys(tops):
+            try:
+                items = [top] + (sorted(top.iterdir()) if top.is_dir() and not top.is_symlink() else [])
+            except OSError:
+                items = [top]
+            for item in items:
+                try:
+                    st = item.lstat()
+                except OSError:
+                    continue
+                if st.st_uid != uid and not any(item.is_relative_to(f) for f in found):
+                    found.append(item)
+        return found
+
+    def check_not_root_owned(self):
+        found = self.not_yours()
+        if not found:
+            return
+        names = "\n".join(f"  {p}" for p in found)
+        cmd = "sudo chown -R \"$USER:\" " + " ".join(shlex.quote(str(p)) for p in found)
+        msg = (f"--container runs as you, without sudo, but these were made by an earlier run with sudo and belong to "
+               f"root, so the build cannot write them:\n{names}\nGive them to you once (the last sudo this needs):\n"
+               f"  {cmd}\nthen run this command again. (The boot system's cached layers are then built again once, "
+               "the rootless way; nothing else is lost.)")
+        if self.args.dry_run:
+            print(f"A real run would stop here: {msg}")
+            return
+        raise Failed(msg)
+
+    # ---- step 2 ----
+
+    def step_tools(self):
+        if self.container:
+            return self.step_builder()
+        if self.is_done("tools"):
+            return self.skip(2, "tools")
+        self.header(2)
+        rc, _ = self.run.call(["bash", str(REPO / "setup-dev.sh")])
+        if rc != 0 and self.args.dry_run:
+            print("A real run would stop here: tools are missing (bash setup-dev.sh --install installs them).")
+        elif rc != 0:
+            raise Failed("tools are missing on this workstation. Install them with:\n"
+                         "  bash setup-dev.sh --install\n(and the pmtiles command it prints), then run me again.")
+        if not self.args.dry_run:
+            self.mark("tools")
+
+    def step_builder(self):
+        """Step 2 with --container: podman and the builder image instead of the workstation's own tools. The
+        image is built the first time (a few minutes) and whenever its inputs change; otherwise reused."""
+        self.header(2, " (the builder container)")
+        cmd = ["bash", str(REPO / "phase2" / "builder" / "build.sh")]
+        if self.args.dry_run:
+            print("  $ " + shlex.join(cmd) + "   (builds the builder image the first time; podman, as you)")
+            self.run.image = "localhost/emergency-info-builder:<hash>"
+            return
+        if not shutil.which(getattr(self.run, "podman", "podman")):
+            raise Failed("podman is not installed. Install it once with:\n  bash setup-dev.sh --install --with rootless\n"
+                         "then run me again.")
+        rc, out = self.run.call(cmd, capture=True, host=True)
+        lines = [ln for ln in out.splitlines() if ln.startswith("localhost/emergency-info-builder:")]
+        if rc != 0 or not lines:
+            print(out)
+            raise Failed("building the builder image (phase2/builder/build.sh) failed. Read its messages above.")
+        self.run.image = lines[-1].strip()
+        print(f"Builder image: {self.run.image}")
+
+    # ---- step 3 ----
+
+    def download_plan(self):
+        """Run `stage.py plan`, show its summary lines, save the full list. Returns (exit code, output)."""
+        print("Working out what to download (one look-up per file; this takes a few minutes)...")
+        rc, out = self.run.call(self.stage_cmd("plan", "--profile", self.profile), capture=True)
+        report = self.root / "work" / "make-stick" / f"plan-{self.profile}.txt"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(out)
+        for line in out.splitlines():
+            if re.match(r"\s*(FAIL |NOTE |Profile total|Still to download|WARNING|A real run would stop|ERROR)", line):
+                print("  " + line.strip())
+        print(f"  (full list: {report})")
+        if "A real run would stop here" in out or rc not in (0, 1):
+            raise Failed("the download plan shows a problem (above). Fix it first.")
+        return rc, out
+
+    def step_download_question(self):
+        """Step 3, first half: look up the downloads, show size and time, ask "Continue? y/n". Returns True
+        when there is something to download (the second half, step_download, then downloads it)."""
+        key = f"download:{self.profile}"
+        if self.is_done(key):
+            self.skip(3, key)
+            return False
+        self.header(3)
+        plan = self.stage_cmd("download", "--profile", self.profile)
+        if self.args.dry_run:
+            print("Would show the download size and time, ask \"Continue? y/n\", then run (as you, no sudo):")
+            print("  $ " + shlex.join(plan))
+            print("(The Linux Mint ISO is downloaded by the boot system build, step 5.)")
+            return False
+        rc, out = self.download_plan()
+        if rc == 1:
+            # DEV 2026-12-07: still stop on a failed look-up, but offer `guide` right here, so a site that
+            # refuses scripts (ncvec.org at his home) does not need a second command.
+            print("\nSome sites refused this program. You can fetch those files in your web browser now: each page "
+                  "opens,\nyou click the file it names, and it is moved into place for you.")
+            if ask("Fetch them in your browser now? y/n: ").lower() in ("y", "yes"):
+                if self.container:      # your browser and your Downloads folder are on the host
+                    self.run.call(self.stage_cmd("guide", "--profile", self.profile), host=True)
+                else:
+                    self.run.call(self.stage_cmd("guide", "--profile", self.profile))
+                rc, out = self.download_plan()
+        if rc == 1:
+            raise Failed("some files could not be looked up (FAIL lines above). Try again later; if a site keeps "
+                         "refusing, fetch those files in your browser with:\n"
+                         f"  python3 content/stage.py --root {self.root} guide --profile {self.profile}\n"
+                         "then run me again (files you saved by hand are used instead of the failed look-ups).")
+        m = re.search(r"Still to download: ([\d.]+) (MB|GB)", out)
+        todo = float(m.group(1)) * (GB if m.group(2) == "GB" else 1e6) if m else 0
+        iso_done = (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").exists()
+        if not iso_done:
+            todo += MINT_ISO_GB * GB
+        est = ", ".join(f"about {hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
+        print(f"\nTo download: {human(todo)} (content{'' if iso_done else ' plus the 3 GB Linux Mint ISO'}). "
+              f"Time: {est} [GUESS: depends on your connection].")
+        print("Stopping is safe: run the same command again and downloads resume where they stopped.")
+        if ask("Continue? y/n: ").lower() not in ("y", "yes"):
+            raise Failed("stopped at your answer. Nothing was downloaded.")
+        return True
+
+    def step_download(self):
+        """Step 3, second half: the content downloads, as you (no sudo: DEV A1 2026-12-11 keeps every root
+        command in steps 5 to 9). The Linux Mint ISO comes with the boot system build (step 5)."""
+        print(f"\n=== Step 3 of 9: {STEP_TITLES[3]} (downloading) ===", flush=True)
+        self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
+        self.mark(f"download:{self.profile}")
+
+    def questions_first(self, downloading):
+        """Ask everything a real run needs from you before the long part (DEV A1 2026-12-11), so it can run
+        overnight: the drive to erase (step 6, checked again before its image is made) and the sudo password."""
+        if not self.args.practice:
+            self.step_choose(early=True)
+        when = "after the downloads, " if downloading else ""
+        if self.container:          # rootless: nothing asks for a password
+            return
+        self.run.start_sudo(f"Steps 5 to 11 (the boot system build, the image and the drive) run {when}as root.")
+
+    # ---- step 4 ----
+
+    def step_stage(self):
+        key = f"stage:{self.profile}"
+        if self.is_done(key):
+            return self.skip(4, key)
+        self.header(4)
+        # No `stage.py verify` here (DEV A1 2026-12-11): it re-read every download on every run; step 9
+        # checks each copied file against CHECKSUMS.sha256, which catches the same damage.
+        link = self.stage_cmd("link", "--profile", self.profile)
+        index = self.stage_cmd("index", "--profile", self.profile)
+        if self.args.dry_run:
+            print("  $ " + shlex.join(link))
+            print("  $ " + shlex.join(index) + f"   (in the background; messages go to {self.index_log()})")
+            return None
+        self.must(link, "linking the staging folder")
+        # DEV A1 2026-12-13: index (OCR, ZIMs, map search) runs while the boot system build starts and the
+        # content is copied into the image; step 7 waits for it before its last copy.
+        print("Making the PDFs and the street map searchable runs in the background; step 7 waits for it.")
+        self.index_job = self.run.start(index, self.index_log())
+        self.index_started = time.monotonic()
+        self.index_key = key
+        return None
+
+    def index_log(self):
+        return self.root / "work" / "make-stick" / f"index-{self.profile}.log"
+
+    def wait_index(self):
+        """Step 7, before its last copy: wait for the background index of step 4. Failed if it failed."""
+        if not self.index_job:
+            return
+        job, self.index_job = self.index_job, None
+        if job.poll() is None:
+            print(f"\nWaiting for the PDF and street map search (step 4) to finish; its messages: {self.index_log()}",
+                  flush=True)
+        rc = job.wait()
+        if rc != 0:
+            try:
+                tail = self.index_log().read_text(errors="replace").splitlines()[-25:]
+            except OSError:
+                tail = []
+            print("\n".join(["--- end of " + str(self.index_log()) + " ---"] + tail + ["---"]), file=sys.stderr)
+            raise Failed(f"making the PDFs searchable (stage.py index) failed (exit code {rc}). Read the end of its "
+                         f"messages above, or all of them in {self.index_log()}.", step=4)
+        print(f"PDF and street map search (step 4) finished; its messages: {self.index_log()}")
+        self.mark(self.index_key)
+
+    def stop_index(self):
+        """A failure or Ctrl-C while index runs in the background: stop it (the next run redoes step 4)."""
+        if not self.index_job:
+            return
+        job, self.index_job = self.index_job, None
+        if job.poll() is None:
+            print("Stopping the PDF and street map search (step 4); the next run redoes it.", file=sys.stderr)
+            job.terminate()
+            try:
+                job.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                job.kill()
+                job.wait()
+
+    # ---- step 5 ----
+
+    def step_build(self):
+        key = "build" if self.out == self.root else f"build:{self.out}"   # a new output folder builds again
+        if self.is_done(key):
+            return self.skip(5, key)
+        self.header(5, " (in the background)")
+        cmd = ["bash", str(REPO / "phase2" / "build-mint.sh"), "--root", str(self.root), *self.out_args()]
+        if self.args.dry_run:
+            print("  $ " + shlex.join(self.run.sudo() + cmd) + f"   (in the background; messages go to "
+                  f"{self.build_log()})")
+            return None
+        print("It runs while the drive is checked and the content is copied into the image (steps 6 and 7).")
+        print("Step 8 waits for it.")
+        self.build_job = self.run.start(cmd, self.build_log(), root=True)
+        self.build_started = time.monotonic()
+        self.build_key = key
+        return None
+
+    def build_log(self):
+        # Not in phase2/work: build-mint.sh (as root) empties and remakes that folder, which deleted this log
+        # while the build wrote to it and left the folder root's, so the next run could not open it.
+        return self.out / "work" / "make-stick" / "build-mint.log"
+
+    def wait_build(self):
+        """Before step 8: wait for the background build of step 5. Failed (with the log's end) if it failed."""
+        if not self.build_job:
+            return
+        job, self.build_job = self.build_job, None
+        if job.poll() is None:
+            print(f"\nWaiting for the boot system build (step 5) to finish; its messages: {self.build_log()}",
+                  flush=True)
+        rc = job.wait()
+        if rc != 0:
+            try:
+                tail = self.build_log().read_text(errors="replace").splitlines()[-25:]
+            except OSError:
+                tail = []
+            print("\n".join(["--- end of " + str(self.build_log()) + " ---"] + tail + ["---"]), file=sys.stderr)
+            raise Failed(f"building the boot system (phase2/build-mint.sh) failed (exit code {rc}). Read the end "
+                         f"of its messages above, or all of them in {self.build_log()}.")
+        print(f"Boot system build (step 5) finished; its messages: {self.build_log()}")
+        self.mark(self.build_key)
+
+    def stop_build(self):
+        """A failure or Ctrl-C while the background build runs: stop it (sudo passes the signal on)."""
+        if not self.build_job:
+            return
+        job, self.build_job = self.build_job, None
+        if job.poll() is None:
+            print("Stopping the boot system build (step 5); the next run redoes it.", file=sys.stderr)
+            job.terminate()
+            try:
+                job.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                job.kill()
+                job.wait()
+
+    # ---- step 6 ----
+
+    def staging(self):
+        return self.root / "staging" / self.profile
+
+    def need_bytes(self):
+        content = self.staging() / "info_partition"
+        if content.is_dir() and any(content.iterdir()):
+            return tree_bytes(content)
+        sys.path.insert(0, str(REPO / "content"))
+        import stage  # pylint: disable=import-outside-toplevel
+        data = stage.load_manifest(self.args.manifest)
+        return int(sum(it["size_mb"] for it in stage.select_items(data, self.profile, None)) * 1e6)
+
+    def protected_mounts(self):
+        out = set(SYSTEM_PATHS)
+        for folder in [self.root] + ([self.out] if self.out != self.root else []):
+            src = self.run.query(["findmnt", "-no", "TARGET", "--target", str(folder)]).strip()
+            if src:
+                out.add(src)
+        return out
+
+    def step_choose(self, early=False):
+        """Step 6. early=True (a real run, before the downloads): only the questions; the image comes later."""
+        if self.chosen_early and not early:
+            d = self.recheck_drive()
+            if not self.stick_done("written"):
+                self.prepare_image(d["size"], self.need_bytes(),
+                                   f"exactly the size of {d['name']} ({d['size']:,} bytes)")
+            return d
+        self.header(6, " (asked now, so the rest needs nobody at the keyboard)" if early else "")
+        need = self.need_bytes()
+        if self.args.practice:
+            size_gb = {"usb64": 64, "usb128": 128, "usb256": 256, "usb512": 512, "usb1tb": 1000}[self.profile]
+            self.prepare_image(size_gb * GB, need, f"a pretend {size_gb} GB drive")
+            return self.drive
+        self.chosen_early = early
+        stick = self.state.get("stick")
+        drives = list_drives(self.run)
+        if stick and stick.get("profile") == self.profile and stick.get("done") and stick.get("serial"):
+            same = [d for d in drives if d["serial"] == stick["serial"] and d["size"] == stick["size"]]
+            if same and not self.args.dry_run:
+                d = same[0]
+                print(f"The last run stopped part-way on this drive:\n  {describe(d)}")
+                print(f"Already done on it: {', '.join(stick['done'])}.")
+                if ask("Carry on with it? y = carry on, n = choose a drive and start it over: ").lower() in ("y", "yes"):
+                    self.drive = d
+                    return d
+            self.state.pop("stick", None)
+        good, skipped = candidates(drives, need, self.protected_mounts())
+        print(f"This profile ({self.profile}) needs {human(need)} on the drive.")
+        for d, why in skipped:
+            print(f"  not offered: {d['name']} ({d['size'] / GB:.0f} GB, {d['model'] or 'unknown'}): {why}")
+        if not good:
+            msg = ("no USB drive big enough was found. Plug one in (removable USB drives only; internal disks "
+                   "are never offered) and run again.")
+            if self.args.dry_run:
+                print(f"A real run would stop here: {msg}")
+                return None
+            raise Failed(msg)
+        print("USB drives you can use (EVERYTHING on the one you pick is erased):")
+        for n, d in enumerate(good, 1):
+            print(f"  {n}) {describe(d)}")
+        if len(good) == 1:
+            d = good[0]
+        else:
+            pick = ask(f"Which drive? Type its number (1-{len(good)}): ")
+            if not pick.isdigit() or not 1 <= int(pick) <= len(good):
+                raise Failed("no drive picked. Nothing was changed.")
+            d = good[int(pick) - 1]
+        if d.get("sector", 512) != 512:
+            raise Failed(f"{d['name']} uses {d['sector']}-byte sectors; the drive image is made with 512-byte "
+                         "sectors (as every USB stick so far). Use another drive.")
+        if self.args.dry_run:
+            print(f"\nA real run would ERASE {d['dev']}: {describe(d)}")
+            self.drive = d
+            self.prepare_image(d["size"], need, f"exactly the size of {d['name']} ({d['size']:,} bytes)")
+            return d
+        print()
+        if is_emergency(d):
+            print(f"!!! {d['name']} is ALREADY an emergency-info EMERGENCY drive. Making it again ERASES its content")
+            print("!!! and boot system, and builds it fresh from this build folder (no in-place update).")
+        print(f"!!! EVERYTHING ON {d['dev']} ({describe(d).strip()}) WILL BE ERASED. !!!")
+        print("(It is written only at step 10, after its image is made and checked; you can leave after this.)")
+        self.drive_access(d)
+        if ask(f"Type the drive's name ({d['name']}) to erase it, or anything else to cancel: ") != d["name"]:
+            raise Failed("cancelled. Nothing was changed.")
+        self.drive = d
+        self.state["stick"] = {"profile": self.profile, "dev": d["dev"], "serial": d["serial"],
+                               "size": d["size"], "model": d["model"], "done": []}
+        self.save_state()
+        if not early:
+            self.prepare_image(d["size"], need, f"exactly the size of {d['name']} ({d['size']:,} bytes)")
+        return d
+
+    def recheck_drive(self):
+        """Step 6 when the drive was picked at the start: hours later, make sure the same drive (serial and
+        size; device name, size and model if it has no serial) is still plugged in and still allowed, before
+        its image is made and anything is written. Its /dev name may have changed if it was plugged in again."""
+        self.header(6, " (picked at the start; checking it is still the same drive)")
+        was = self.drive
+        drives = list_drives(self.run)
+        if was["serial"]:
+            same = [d for d in drives if d["serial"] == was["serial"] and d["size"] == was["size"]]
+        else:
+            same = [d for d in drives if d["dev"] == was["dev"] and d["size"] == was["size"]
+                    and d["model"] == was["model"]]
+        if len(same) != 1:
+            self.state.pop("stick", None)
+            self.save_state()
+            raise Failed(f"the drive you picked ({describe(was).strip()}) is not plugged in now"
+                         f"{' (or more than one drive matches it)' if same else ''}. Nothing was written. "
+                         "Plug it in and run again; it asks for the drive again.")
+        d = same[0]
+        good, skipped = candidates([d], self.need_bytes(), self.protected_mounts())
+        if not good:
+            self.state.pop("stick", None)
+            self.save_state()
+            raise Failed(f"the drive you picked can no longer be used: {skipped[0][1]}. Nothing was written.")
+        if d["dev"] != was["dev"]:
+            print(f"  It is now {d['dev']} (was {was['dev']}): same serial number and size.")
+            self.state["stick"]["dev"] = d["dev"]
+            self.save_state()
+        self.drive_access(d)
+        print(f"  Still plugged in: {describe(d)}")
+        self.drive = d
+        return d
+
+    # ---- the drive image (steps 6 to 9) ----
+
+    def image_path(self, size):
+        """practice: work/make-stick/practice-<profile>.img; a real drive: images/<profile>-<bytes>.img."""
+        if self.args.practice:
+            return self.out / "work" / "make-stick" / f"practice-{self.profile}.img"
+        return self.out / "images" / f"{self.profile}-{size}.img"
+
+    def image_marker(self):
+        """Written next to the image once make-usb.sh has made it; it says the image can be reused."""
+        return self.image.with_suffix(".json")
+
+    def copied_log(self):
+        """rsync's list of files copied into the image since its last full check (DEV A1 2026-12-09)."""
+        return self.image.with_suffix(".copied.log")
+
+    def image_reusable(self, img, size):
+        """True when the image from an earlier run can be kept: same size and make-usb.sh finished on it."""
+        if self.args.fresh_image or not img.exists() or img.stat().st_size != size:
+            return False
+        try:
+            mark = json.loads(img.with_suffix(".json").read_text())
+        except (OSError, ValueError):
+            return False
+        return mark.get("profile") == self.profile and mark.get("size") == size and mark.get("formatted") is True
+
+    def attach_image(self, img):
+        rc, out = self.run.call(["losetup", "-fP", "--show", str(img)], root=True, capture=True)
+        loop = out.strip().splitlines()[-1] if out.strip() else ""
+        if rc != 0 or not loop.startswith("/dev/loop"):
+            raise Failed(f"could not attach the drive image as a loop device: {out.strip()}")
+        self.image_loop = loop
+        return loop
+
+    def detach_image(self):
+        if self.image_loop:
+            self.run.call(["losetup", "-d", self.image_loop], root=True)
+            self.image_loop = None
+
+    def wait_p1(self, dev):
+        p1 = part_path(dev, 1)
+        for _ in range(6):
+            if os.path.exists(p1):
+                break
+            time.sleep(0.5)
+        else:                                          # no udev (containers): ask the kernel for the partitions
+            self.run.call(["partx", "-u", dev], root=True)
+        return p1
+
+    def image_p1_ok(self, loop):
+        """Partition 1 of a kept image is still the exFAT info_partition (blkid reads the image itself)."""
+        _rc, out = self.run.call(["blkid", "-p", "-o", "export", self.wait_p1(loop)], root=True, capture=True)
+        lines = set(out.split())
+        return f"PART_ENTRY_NAME={INFO_NAME}" in lines and "TYPE=exfat" in lines
+
+    def image_file_ok(self, img):
+        """--container: partition 1 of a kept image file is still the exFAT info_partition."""
+        _rc, table = self.run.call(["sgdisk", "-i", "1", str(img)], capture=True)
+        _rc, fs = self.run.call(["blkid", "-p", "-O", str(MIB), "-o", "export", str(img)], capture=True)
+        return f"Partition name: '{INFO_NAME}'" in table and "TYPE=exfat" in fs.split()
+
+    def prepare_image(self, size, need, what):
+        """Step 6, second half: the sparse image file for this drive size, attached as a loop device."""
+        img = self.image_path(size)
+        self.image = img
+        reuse = self.image_reusable(img, size)
+        print(f"Drive image: {what}, in the file {img}")
+        print(f"(sparse: it uses real disk space only for what is copied into it, about {human(need)} here).")
+        if reuse:
+            print("It is kept from an earlier run, so only files that changed are copied and files gone")
+            print("from the staging folder are deleted. Add --fresh-image to start a new image instead.")
+        elif img.exists():
+            why = "--fresh-image" if self.args.fresh_image else "the last run did not finish making it"
+            print(f"The image from an earlier run is replaced by a new one ({why}).")
+        if self.args.dry_run:
+            if not reuse:
+                print(f"  $ truncate -s {size} {img}")
+            if self.container:
+                self.target = {"dev": str(img), "name": img.name}
+                return
+            print(f"  $ {shlex.join(self.run.sudo() + ['losetup', '-fP', '--show', str(img)])}")
+            self.target = {"dev": "/dev/loopN", "name": "loopN"}
+            return
+        bad = fs_type(self.out) in NO_SPARSE_FS
+        if bad:
+            raise Failed(f"the output folder {self.out} is on a {fs_type(self.out)} disk, which cannot hold sparse "
+                         "files, so the image would take the drive's full size. Use --out on a Linux disk (ext4, "
+                         "xfs, btrfs).")
+        used = img.stat().st_blocks * 512 if reuse else 0
+        want = max(need - used, 0) + BOOT_SYSTEM_BYTES
+        free = shutil.disk_usage(self.out).free
+        if free < want:
+            raise Failed(f"not enough free space for the drive image: needs {human(want)}, "
+                         f"the output folder's disk ({self.out}) has {human(free)}.")
+        img.parent.mkdir(parents=True, exist_ok=True)
+        if self.container:                      # a plain file: no loop device (rootless)
+            if reuse and not self.image_file_ok(img):
+                print("The kept image no longer has an exFAT info_partition; making a new one.")
+                reuse = False
+            if not reuse:
+                self.image_marker().unlink(missing_ok=True)
+                img.unlink(missing_ok=True)
+                with open(img, "wb") as f:
+                    f.truncate(size)
+            self.image_reuse = reuse
+            self.target = {"dev": str(img), "name": img.name}
+            if self.args.practice:
+                self.drive = {"dev": str(img), "name": img.name, "size": size, "model": "practice image",
+                              "serial": "", "removable": False, "usb": False, "labels": [], "partlabels": [],
+                              "mounts": []}
+                print(f"Practice drive: the image file {img} (nothing on a real drive is touched)")
+            else:
+                print(f"Nothing is written to {self.drive['dev']} before step 10.")
+            return
+        if reuse:
+            loop = self.attach_image(img)
+            if not self.image_p1_ok(loop):
+                print("The kept image no longer has an exFAT info_partition; making a new one.")
+                self.detach_image()
+                reuse = False
+        if not reuse:
+            self.image_marker().unlink(missing_ok=True)
+            img.unlink(missing_ok=True)
+            with open(img, "wb") as f:
+                f.truncate(size)
+            loop = self.attach_image(img)
+        self.image_reuse = reuse
+        self.target = {"dev": loop, "name": os.path.basename(loop)}
+        if self.args.practice:
+            self.drive = {"dev": loop, "name": os.path.basename(loop), "size": size,
+                          "model": "practice image", "serial": "", "removable": False, "usb": False,
+                          "labels": [], "partlabels": [], "mounts": []}
+            print(f"Practice drive: {loop} (nothing on a real drive is touched)")
+        else:
+            print(f"Image attached as {loop}. Nothing is written to {self.drive['dev']} before step 10.")
+
+    def stick_done(self, step):
+        return step in (self.state.get("stick") or {}).get("done", [])
+
+    def stick_mark(self, step):
+        self.state["stick"]["done"].append(step)
+        self.save_state()
+
+    def test_loop_drive(self):
+        """The real-drive flow on a loop device (tests only, INFO_PREPPER_TEST_LOOP_DRIVE)."""
+        return bool(self.drive) and self.drive["dev"] == os.environ.get("INFO_PREPPER_TEST_LOOP_DRIVE")
+
+    def drive_access(self, d):
+        """--container: you (not root) write the stick at step 10, so it must be yours to read and write: the
+        udev rule of setup-dev.sh --with rootless gives the user logged in at the desktop USB disks only.
+        Checked when the drive is picked, so an overnight run cannot stop at step 10 for this."""
+        if not self.container or self.args.dry_run:
+            return
+        if not os.access(d["dev"], os.R_OK | os.W_OK):
+            raise Failed(f"you cannot write {d['dev']} as yourself, which --container needs (no sudo). Install the "
+                         "USB rule once with:\n  bash setup-dev.sh --install --with rootless\nthen unplug the drive, "
+                         "plug it in again (log in at the desktop, not over SSH) and run again. Nothing was changed.")
+
+    def mount_p1(self, dev, readonly=False):
+        p1 = part_path(dev, 1)
+        for _ in range(20):
+            if os.path.exists(p1):
+                break
+            time.sleep(0.5)
+        else:
+            self.run.call(["partx", "-u", dev], root=True)
+        current = self.run.query(["findmnt", "-nro", "TARGET", "--source", p1]).split("\n")[0].strip()
+        if current:
+            print(f"  {p1} is already mounted at {current} (by the desktop); using it.")
+            return current
+        mnt = f"/mnt/emergency-info-{os.path.basename(dev)}"
+        self.must(["mkdir", "-p", mnt], "making the mount folder", root=True)
+        opts = ["-o", "ro"] if readonly else []
+        rc, _ = self.run.call(["mount", "-t", "exfat", *opts, p1, mnt], root=True)
+        if rc != 0:
+            print("  (no exFAT in this kernel; trying exfat-fuse)")
+            self.must(["mount.exfat-fuse", *opts, p1, mnt], f"mounting {p1}", root=True)
+        self.mounted_by_us = mnt
+        return mnt
+
+    def unmount(self):
+        if self.mounted_by_us:
+            mnt, self.mounted_by_us = self.mounted_by_us, None
+            self.run.call(["sync"])
+            self.must(["umount", mnt], f"unmounting {mnt}", root=True)
+            self.run.call(["rmdir", mnt], root=True)
+
+    def step_image(self):
+        if self.container:
+            return self.step_image_file()
+        dev = self.target["dev"]
+        mk = ["bash", str(REPO / "usb" / "make-usb.sh"), "--yes", "--allow-loop", "--staging", str(self.root), dev]
+        src = f"{self.staging() / 'info_partition'}/"
+        if self.args.dry_run:
+            self.header(7)
+            print("  $ " + shlex.join(self.run.sudo() + mk) + f"   (answers its question with {dev})")
+            print("  $ " + shlex.join(self.run.sudo() + RSYNC + [src, "<image mount>/"]))
+            return
+        if self.image_reuse:
+            self.header(7, " (image kept: not erased; copying only what changed)")
+        else:
+            self.header(7)
+            self.must(mk, "partitioning and formatting the image (usb/make-usb.sh)", root=True, input_text=dev + "\n")
+            self.image_marker().write_text(json.dumps(
+                {"profile": self.profile, "size": self.image.stat().st_size, "formatted": True}) + "\n")
+        log = self.copied_log()                    # step 9 then reads only what was copied (a new image: all)
+        if not self.image_reuse:
+            log.unlink(missing_ok=True)            # rsync (root) may own the old one
+            log.write_text("ALL\n")
+        rsync = RSYNC + [f"--log-file={log}", "--log-file-format=%i %n"]
+        mnt = self.mount_p1(dev)
+        try:
+            if self.index_job and self.index_job.poll() is None:
+                # Step 4's index is still writing into staging: copy everything else now, then the full copy.
+                print("Copying everything but the search files while step 4 makes them (first copy).", flush=True)
+                self.must(rsync + INDEX_EXCLUDES + [src, mnt.rstrip("/") + "/"],
+                          "copying the content into the image (rsync, first copy)", root=True)
+                self.unmount()
+                self.wait_index()
+                mnt = self.mount_p1(dev)
+                print("Copying again, now with the search files and checksum list (last copy).", flush=True)
+            else:
+                self.wait_index()
+            self.must(rsync + [src, mnt.rstrip("/") + "/"], "copying the content into the image (rsync)", root=True)
+        finally:
+            self.unmount()
+
+    def step_image_file(self):
+        """Step 7 with --container: make-usb.sh --image and rsync through the patched exfat-fuse, in the
+        builder container, on the image file itself (no loop device, no root)."""
+        img = str(self.image)
+        mk = ["bash", str(REPO / "usb" / "make-usb.sh"), "--yes", "--image", img]
+        src = f"{self.staging() / 'info_partition'}/"
+        if self.args.dry_run:
+            self.header(7)
+            print("  $ " + shlex.join(mk) + f"   (in the builder container; answers its question with {img})")
+            print("  $ " + shlex.join(["bash", str(WITH_P1), img] + RSYNC + [src, "@P1@/"]))
+            return
+        if self.image_reuse:
+            self.header(7, " (image kept: not erased; copying only what changed)")
+        else:
+            self.header(7)
+            self.must(mk, "partitioning and formatting the image (usb/make-usb.sh --image)", input_text=img + "\n")
+            self.image_marker().write_text(json.dumps(
+                {"profile": self.profile, "size": self.image.stat().st_size, "formatted": True}) + "\n")
+        log = self.copied_log()
+        if not self.image_reuse:
+            log.unlink(missing_ok=True)
+            log.write_text("ALL\n")
+        rsync = ["bash", str(WITH_P1), img] + RSYNC + [f"--log-file={log}", "--log-file-format=%i %n"]
+        if self.index_job and self.index_job.poll() is None:
+            print("Copying everything but the search files while step 4 makes them (first copy).", flush=True)
+            self.must(rsync + INDEX_EXCLUDES + [src, "@P1@/"], "copying the content into the image (rsync, first copy)")
+            self.wait_index()
+            print("Copying again, now with the search files and checksum list (last copy).", flush=True)
+        else:
+            self.wait_index()
+        self.must(rsync + [src, "@P1@/"], "copying the content into the image (rsync)")
+
+    def step_tail(self):
+        dev = self.target["dev"]
+        cmd = ["bash", str(REPO / "phase2" / "write-tail.sh"), "--root", str(self.root), *self.out_args(),
+               "--yes", *([] if self.container else ["--allow-loop"])]
+        if self.image_reuse:
+            cmd.append("--replace")      # a kept image already has (or may have part of) the boot system
+        cmd += ["--image", dev] if self.container else [dev]
+        self.header(8)
+        if self.args.dry_run:
+            print("  $ " + shlex.join(self.run.sudo() + cmd) + f"   (answers its question with {dev})")
+            return
+        self.must(cmd, "writing the boot system into the image (phase2/write-tail.sh)", root=not self.container,
+                  input_text=dev + "\n")
+
+    def checks(self, dev, mnt_label, quick=False, only_copied=None, loop=False):
+        if self.container:
+            return self.checks_file(dev, quick, only_copied)
+        st = [sys.executable, str(REPO / "usb" / "self_test.py"), "--staging", str(self.staging()), "--device", dev]
+        if quick:
+            st.append("--quick")
+        if only_copied:
+            st += ["--only-copied", str(only_copied)]
+        chk = ["bash", str(REPO / "phase2" / "write-tail.sh"), "--root", str(self.root), *self.out_args(), "--check",
+               *(["--allow-loop"] if loop else []), dev]
+        if self.args.dry_run:
+            print("  $ " + shlex.join(self.run.sudo() + st + [mnt_label]))
+            print("  $ " + shlex.join(self.run.sudo() + chk))
+            return True
+        mnt = self.mount_p1(dev, readonly=True)
+        try:
+            rc1, _ = self.run.call(st + [mnt], root=True)
+        finally:
+            self.unmount()
+        rc2, _ = self.run.call(chk, root=True)
+        return rc1 == 0 and rc2 == 0
+
+    def checks_file(self, img, quick=False, only_copied=None):
+        """Step 9 with --container: self_test.py --image with partition 1 mounted read-only through the
+        patched exfat-fuse, and write-tail.sh --check --image, in the builder container."""
+        st = [sys.executable, str(REPO / "usb" / "self_test.py"), "--staging", str(self.staging()), "--image", img]
+        if quick:
+            st.append("--quick")
+        if only_copied:
+            st += ["--only-copied", str(only_copied)]
+        st = ["bash", str(WITH_P1), "--ro", img] + st + ["@P1@"]
+        chk = ["bash", str(REPO / "phase2" / "write-tail.sh"), "--root", str(self.root), *self.out_args(), "--check",
+               "--image", img]
+        if self.args.dry_run:
+            print("  $ " + shlex.join(st))
+            print("  $ " + shlex.join(chk))
+            return True
+        rc1, _ = self.run.call(st)
+        rc2, _ = self.run.call(chk)
+        return rc1 == 0 and rc2 == 0
+
+    def step_check_image(self):
+        """Step 9: the image before any drive is written. A kept image: only the files copied since its last
+        full check are re-read (DEV A1 2026-12-09); a new one: every file."""
+        self.header(9)
+        log = self.copied_log() if not self.args.dry_run and self.copied_log().exists() else None
+        if log and self.args.full_check:
+            print("--full-check: every file's checksum is read, not only the files copied since the last check.")
+            log = None
+        ok = self.checks(self.target["dev"], "<image mount>", only_copied=log, loop=True)
+        if self.args.dry_run:
+            return True
+        if ok:
+            self.copied_log().unlink(missing_ok=True)       # everything copied so far has been checked
+        else:                                              # rsync would not recopy a damaged file of the same size
+            self.image_marker().unlink(missing_ok=True)
+            print("The next run makes a new image and checks every file. If the same files fail again, a "
+                  "download itself may be damaged: check them all with\n"
+                  f"  python3 content/stage.py --root {self.root} verify --profile {self.profile}",
+                  file=sys.stderr)
+        return ok
+
+    # ---- the drive (steps 10 and 11) ----
+
+    def step_write(self):
+        dev = self.drive["dev"]
+        self.header(10)
+        compare = self.written_before()
+        cmd = [sys.executable, str(REPO / "usb" / "write_image.py"), "--yes",
+               *(["--allow-loop"] if self.test_loop_drive() else []), *(["--compare"] if compare else []),
+               str(self.image), dev]
+        if self.args.dry_run:
+            print("  $ " + shlex.join(self.run.sudo() + cmd) + f"   (answers its question with {dev}"
+                  + (", as you, on this computer)" if self.container else ")"))
+            return
+        if compare:
+            print("This image was written to this drive before (same serial number), so only the pieces that")
+            print("changed are written: each piece is read from the drive first (DEV A1 2026-12-11).")
+        self.detach_image()
+        if self.container:
+            # As you, on this computer, not in the container: write_image.py's refusals (USB or removable
+            # only, whole drive, not mounted anywhere, same size as the image) read this computer's own
+            # /sys and mount table, which a container would not show; the udev rule gives you the drive.
+            self.drive_access(self.drive)
+            self.must(cmd, f"writing the image to {dev} (usb/write_image.py)", input_text=dev + "\n", host=True)
+        else:
+            self.must(cmd, f"writing the image to {dev} (usb/write_image.py)", root=True, input_text=dev + "\n")
+        self.stick_mark("written")
+        self.remember_written()
+
+    def written_before(self):
+        """True when the image's marker lists this drive's serial: it was written from this image (an
+        earlier version of it) before, so most of it should already match."""
+        serial = self.drive.get("serial") or ""
+        if not serial or self.args.dry_run:
+            return False
+        try:
+            mark = json.loads(self.image_marker().read_text())
+        except (OSError, ValueError):
+            return False
+        return serial in mark.get("written_to", [])
+
+    def remember_written(self):
+        serial = self.drive.get("serial") or ""
+        try:
+            mark = json.loads(self.image_marker().read_text())
+        except (OSError, ValueError):
+            return
+        if serial and serial not in mark.setdefault("written_to", []):
+            mark["written_to"].append(serial)
+            self.image_marker().write_text(json.dumps(mark) + "\n")
+
+    def step_check_drive(self):
+        """Step 11: layout, folders, PDFs, same checksum list as staging, boot system. Every file's checksum
+        is not read again: step 10 read every written byte back (image = drive) and step 9 checked the image
+        against staging (DEV A1 2026-12-11)."""
+        self.header(11)
+        dev = self.drive["dev"]
+        if self.container:
+            # In the builder container, which sees this one drive only; read-only: partition 1 through the
+            # patched exfat-fuse at its offset, the boot partitions copied out (write-tail.sh --check --image).
+            self.run.devices = [dev]
+            try:
+                return self.checks(dev, "<drive mount>", quick=True)
+            finally:
+                self.run.devices = []
+        if not self.args.dry_run:
+            self.run.call(["partx", "-u", dev], root=True)
+        return self.checks(dev, "<drive mount>", quick=True, loop=self.test_loop_drive())
+
+    # ---- practice boot (--boot) ----
+
+    def boot_cmd(self):
+        return ["bash", str(REPO / "phase2" / "vm-test.sh"), "--image", str(self.image or self.image_path(0)),
+                "--interactive", "--wifi", "--firmware", self.args.firmware]
+
+    def check_boot_tools(self):
+        """Before the long build: --boot needs QEMU (and OVMF for UEFI) at the end."""
+        missing = []
+        if not shutil.which("qemu-system-x86_64"):
+            missing.append("qemu-system-x86")
+        if self.args.firmware == "uefi" and not os.path.exists(OVMF_CODE):
+            missing.append("ovmf")
+        if missing:
+            msg = (f"--boot needs {' and '.join(missing)}: sudo apt install {' '.join(missing)}  "
+                   "(or bash setup-dev.sh --install --all)")
+            if self.args.dry_run:
+                print(f"NOTE: {msg}")
+            else:
+                raise Failed(msg)
+
+    def boot_practice(self):
+        """Start the finished practice image in a virtual machine and wait until it is closed."""
+        fw = {"uefi": "UEFI", "bios": "legacy BIOS"}[self.args.firmware]
+        print(f"\n=== Boot the practice drive in a virtual machine ({fw}) ===", flush=True)
+        if self.args.dry_run:
+            print("  $ " + shlex.join(self.boot_cmd()))
+            return
+        self.detach_image()                            # the VM reads the image file itself
+        print("This shows what a laptop booted from the drive shows: boot menu, splash, then the desktop with")
+        print("the home page. Use it with the mouse and keyboard. Close it with Shut down on its desktop.")
+        print("It has a pretend WiFi chip, so the hotspot starts and the home page shows the phone strip, but")
+        print("no phone can join it. It has no network or Internet, as in a disaster.")
+        rc, _ = self.run.call(self.boot_cmd(), host=True) if self.container else self.run.call(self.boot_cmd())
+        if rc != 0:
+            print(f"WARNING: the virtual machine did not start or stopped with an error (exit code {rc}). "
+                  "The practice drive itself passed.", file=sys.stderr)
+
+    # ---- clean-up ----
+
+    def cleanup(self):
+        try:
+            self.unmount()
+        except Failed as e:
+            print(f"WARNING: {e}")
+        self.detach_image()
+        img = self.image
+        if img and img.exists():
+            nxt = "practice run" if self.args.practice else f"{self.profile} drive of exactly this size"
+            print(f"Drive image kept for the next {nxt} (only changes are copied then): {img}")
+            print(f"  It uses {human(img.stat().st_blocks * 512)} of disk space. Delete it (and "
+                  f"{self.image_marker().name}, {self.copied_log().name}) to free that; --fresh-image makes "
+                  "a new one.")
+            others = [p for p in img.parent.glob("*.img") if p != img] if not self.args.practice else []
+            for p in others:
+                print(f"  Also kept, for another drive size: {p.name} ({human(p.stat().st_blocks * 512)})")
+
+    # ---- all of it ----
+
+    def main(self):
+        mode = " (DRY RUN: nothing is changed)" if self.args.dry_run else (
+            " (PRACTICE: on a disk image, not a real drive)" if self.args.practice else "")
+        print(f"emergency-info make-stick: profile {self.profile}{mode}")
+        step = 1
+        ok = False
+        try:
+            if self.args.boot:
+                self.check_boot_tools()
+            self.step_root()
+            step = 2
+            self.step_tools()
+            step = 3
+            downloading = self.step_download_question()
+            if not self.args.dry_run:
+                step = 6
+                self.questions_first(downloading)
+            step = 3
+            if downloading:
+                self.step_download()
+            step = 4
+            self.step_stage()
+            step = 5
+            self.step_build()
+            step = 6
+            if self.step_choose() is None:
+                if not self.args.practice:
+                    print("\n(Dry run: steps 7 to 11 shown for the drive you plug in.)")
+                self.drive = {"dev": "/dev/sdX", "name": "sdX", "size": 0}
+                self.image = self.image_path("<bytes>")
+                self.target = {"dev": "/dev/loopN", "name": "loopN"}
+            if not self.args.practice and self.stick_done("written"):
+                print("\n(The image was already written to this drive; only step 11 is left.)")
+                step = 4
+                self.wait_index()
+                step = 5
+                self.wait_build()
+                ok = True
+            else:
+                step = 7
+                self.step_image()
+                step = 5
+                self.wait_build()
+                step = 8
+                self.step_tail()
+                step = 9
+                ok = self.step_check_image()
+            if self.args.practice:
+                if self.args.boot:
+                    if ok:
+                        self.boot_practice()
+                    else:
+                        print("\nThe practice drive did not pass, so it is not started in a virtual machine.")
+            elif ok:
+                if not self.stick_done("written"):
+                    step = 10
+                    self.step_write()
+                step = 11
+                ok = self.step_check_drive()
+        except Failed as e:
+            self.stop_index()
+            self.stop_build()
+            step = e.step or step
+            print(f"\nFAILED at step {step} ({STEP_TITLES[step]}): {e}", file=sys.stderr)
+            progress_log.log("make-stick", f"FAILED at step {step} ({STEP_TITLES[step]}): {e}")
+            if step >= 10 and not self.args.practice:
+                print("The drive is not finished; do not use it yet.", file=sys.stderr)
+            elif step >= 7 and not self.args.practice:
+                print(f"The USB drive was not changed (only its image, {self.image}).", file=sys.stderr)
+            if self.root and not self.args.dry_run:
+                print(f"To carry on (finished steps are skipped):  {self.resume_cmd()}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            self.stop_index()
+            self.stop_build()
+            print(f"\nStopped at step {step}. To carry on:  {self.resume_cmd()}", file=sys.stderr)
+            progress_log.log("make-stick", f"stopped (Ctrl+C or a signal) at step {step}")
+            return 130
+        finally:
+            try:
+                self.stop_index()
+                self.stop_build()             # before the ticket goes: never leave the build running
+                if self.container and hasattr(self.run, "remove_all"):
+                    self.run.remove_all()     # no builder container outlives the run
+                if not self.args.dry_run:
+                    self.cleanup()
+            finally:
+                self.run.stop_sudo()          # no sudo ticket is left behind, whatever happened
+                if self.heartbeat:
+                    self.heartbeat.stop()
+                progress_log.log("make-stick", f"--- end of {NOW['step']}; run ended (ok={ok})")
+                progress_log.end()
+                for fd in getattr(self, "locks", []):
+                    os.close(fd)              # the next run may start
+                self.locks = []
+        name = f"{self.drive['name']} ({self.drive.get('model') or 'unknown model'}, " \
+               f"{self.drive.get('size', 0) / GB:.0f} GB)" if self.drive.get("size") else self.drive["name"]
+        print("\n" + "=" * 60)
+        if self.args.dry_run:
+            print("DRY RUN finished. Nothing was changed. Run it again without --dry-run to do it.")
+            return 0
+        if ok:
+            print(f"PASS: drive {name} is ready (profile {self.profile}).")
+            if not self.args.practice:
+                print("Unplug it and label it. To boot it: Secure Boot off, boot menu, pick the USB (START-HERE.pdf).")
+            self.state = {"done": {}}                  # the next run starts fresh
+            self.save_state()
+            return 0
+        if step <= 9 and not self.args.practice:
+            print(f"FAIL: the drive image did NOT pass the checks above. {self.drive['dev']} was not written.",
+                  file=sys.stderr)
+        else:
+            print(f"FAIL: drive {name} did NOT pass the checks above. Do not use it.", file=sys.stderr)
+        print(f"Run again to remake it:  {self.resume_cmd()}", file=sys.stderr)
+        if not self.args.practice:
+            self.state.pop("stick", None)              # remake from step 6: a failed check means start over
+            self.save_state()
+        return 1
+
+
+def parse_args(argv):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog=__doc__.split("\n\n", 1)[1])
+    ap.add_argument("--profile", required=True, choices=PROFILES,
+                    help="which content goes on the drive: usb64 (64 GB drive), usb128, usb256, usb512, usb1tb")
+    ap.add_argument("--root", help="build folder (default: INFO_PREPPER_ROOT, then the saved setting, "
+                                   "then it asks)")
+    ap.add_argument("--out", help="output folder for the boot system build (phase2/out, work, layers) and "
+                                  "the drive images (images/, and the --practice image), for example on another disk (default: "
+                                  "INFO_PREPPER_OUT, then the saved setting, then the build folder)")
+    ap.add_argument("--dry-run", action="store_true", help="print every step and the drive it would erase; "
+                                                           "change nothing")
+    ap.add_argument("--practice", action="store_true", help="steps 1 to 9 only, on an image of the profile's "
+                                                            "nominal size; no real USB drive is written")
+    ap.add_argument("--fresh-image", action="store_true", help="make a new drive image from scratch (format, "
+                    "copy everything) instead of keeping the one from the last run of the same size")
+    ap.add_argument("--full-check", action="store_true", help="step 9 reads every file's checksum, also on a "
+                    "kept image (normally only the files copied since its last full check)")
+    ap.add_argument("--boot", action="store_true", help="with --practice: after a PASS, start the practice "
+                    "drive in a virtual machine (a window, or VNC without a desktop) to see and use what a "
+                    "booted laptop shows")
+    ap.add_argument("--firmware", choices=("uefi", "bios"), default=None,
+                    help="with --boot: uefi (default; laptops from about 2013 on) or bios (older laptops)")
+    ap.add_argument("--container", action="store_true", help="rootless: run every step in the builder container "
+                    "(podman, phase2/builder/; docs/rootless-build.md), so no sudo password is asked; step 10 "
+                    "writes the stick as you (setup-dev.sh --install --with rootless installs the USB rule once)")
+    ap.add_argument("--manifest", default=ms_default_manifest(), help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+    if args.boot and not args.practice:
+        ap.error("--boot goes with --practice (it starts the practice image in a virtual machine, which changes "
+                 "its boot menu for the pretend WiFi chip, so a real drive's image is never booted; a real "
+                 "drive is booted on a laptop)")
+    if args.firmware and not args.boot:
+        ap.error("--firmware goes with --boot")
+    args.firmware = args.firmware or "uefi"
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    if os.geteuid() == 0 and not os.environ.get("INFO_PREPPER_ALLOW_ROOT"):
+        print("ERROR: run make-stick.py as yourself, not with sudo. It asks for your password for the steps "
+              "that need root.", file=sys.stderr)
+        return 2
+    def stop(signum, _frame):
+        raise KeyboardInterrupt(signal.Signals(signum).name)
+    for sig in (signal.SIGTERM, signal.SIGHUP):    # killed or terminal closed: still clean up (stop_sudo)
+        signal.signal(sig, stop)
+    return Build(args, ContainerRunner() if args.container else Runner()).main()
+
+
+if __name__ == "__main__":
+    # Use the repo's venv (PyYAML) when it exists and this is another Python.
+    venv_py = VENV / "bin" / "python"
+    if venv_py.exists() and Path(sys.prefix).resolve() != VENV.resolve():
+        os.execv(str(venv_py), [str(venv_py), str(Path(__file__).resolve()), *sys.argv[1:]])
+    sys.exit(main())

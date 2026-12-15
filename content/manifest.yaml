@@ -1,0 +1,4106 @@
+# emergency-info content manifest
+#
+# One entry per item to put on info_partition. Built 2026-12-02 from the five approved research
+# files (medical, repair, food, maps, wikipedia). Nothing has been downloaded yet.
+# See content/README.md for field meanings, profile totals and the fit check.
+#
+# Conventions:
+# - size_mb is decimal megabytes (1 GB = 1000 MB), the same unit as a "128 GB" USB label.
+# - size_guess: true means the size is an estimate, not a published or checked number.
+# - guess: lists anything else in the entry that is not verified ([GUESS] in the research).
+# - sha256 is left empty. The build fills it after download (for Kiwix files, compare with the
+#   <url>.sha256 file Kiwix publishes next to each ZIM). Items with many files (multi_file: true)
+#   keep one line per file in CHECKSUMS.sha256 on the drive; their sha256 field stays empty.
+# - file_name is the name seen on 2026-12-02. Kiwix keeps only the two newest builds, so the
+#   build must use latest_rule to find the current name, not the file_name below.
+# - An item listed in more than one research file appears once, in the highest-priority
+#   category where it was a must-have; also_in names the other categories.
+
+schema_version: 1
+updated: 2026-12-08
+
+# reserved_tail_gb: unallocated at the end of the USB, kept for Phase 2. usb/make-usb.sh picks it
+# from the drive size: 8 GB on drives under 115 GB (usb64), 32 GB up to 400 GB (DEV, 2026-12-02), 64 GB on
+# drives of 400 GB and up (usb512 and usb1tb, 2026-12-06).
+profiles:
+  usb64:
+    usb_gb: 64
+    reserved_tail_gb: 8
+    info_partition_gb: 56         # 64 - 8
+    usable_gb: 54                 # [GUESS] same ~3% allowance; a stick that reports 62 GB gives ~52
+    street_search: [northeast.geojson]
+    embed_pdfs: true
+  usb128:
+    usb_gb: 128
+    reserved_tail_gb: 32
+    info_partition_gb: 96         # 128 - 32
+    usable_gb: 93                 # [GUESS] ~2-3% lost to exFAT and label rounding
+    street_search: [northeast.geojson, southeast.geojson]
+    embed_pdfs: true
+  usb256:
+    usb_gb: 256
+    reserved_tail_gb: 32
+    info_partition_gb: 224        # 256 - 32
+    usable_gb: 219                # [GUESS] same allowance
+    street_search: [northeast.geojson, southeast.geojson]
+    embed_pdfs: true
+  usb512:
+    usb_gb: 512
+    reserved_tail_gb: 64          # bigger tail on drives of 400 GB and up (DEV asked for more, 2026-12-06; 64 confirmed 2026-12-08)
+    info_partition_gb: 448        # 512 - 64
+    usable_gb: 438                # [GUESS] same ~2% allowance
+    street_search: [northeast.geojson, southeast.geojson, midwest.geojson]
+    embed_pdfs: true
+  usb1tb:                         # "1 TB" stick (DEV, 2026-12-06): usb512 + the extras DEV chose (DEV A1, 2026-12-06;
+    usb_gb: 1000                  # research/usb1tb-sources.md)
+    reserved_tail_gb: 64          # same rule as usb512: 64 GB on drives of 400 GB and up
+    info_partition_gb: 936        # 1000 - 64
+    usable_gb: 917                # [GUESS] same ~2% allowance
+    street_search: [us.geojson]
+    embed_pdfs: true
+
+# Destination folders on info_partition (layout decided in PLAN.md, 2026-12-02).
+# The street map page (02-maps/viewer/, Phase 2/3): where it opens the first time (the household's area,
+# Camden and Burlington counties NJ; DEV confirmed 2026-12-08). `stage.py link` writes it into maps.json.
+map_page:
+  start: {lat: 39.926, lon: -75.12, zoom: 9}
+# street_search (per profile above): the region files (content/regions/) where every street name is
+# searchable on the map page, nested in DEV's order (2026-12-08): Northeast, then Southeast, then west
+# (Midwest, then the whole US) as the drive gets bigger. Elsewhere the search finds towns, main roads and
+# the better-known places. Where a drive has a street map file for the region (Northeast and Southeast
+# zoom 15 on usb64/usb128), the names come from that file; on usb256 and up from the whole-US zoom 15 file.
+# More regions cost build time (`stage.py index`), not much drive space. "Southeast" = VA WV NC SC GA FL KY
+# TN AL MS, "Midwest" = OH MI IN IL WI MN IA MO (DEV A1 2026-12-08: region picks are fine).
+# embed_pdfs (per profile above, true or false): `stage.py index` puts the medical, repair and food PDFs inside
+# their PDF text ZIMs too (a second copy, +0.67 GB on every profile today), so a Phase 1 Kiwix reader opens
+# the PDF straight from a search result. Tested 2026-12-08 (docs/search-recommendation.md, "Phase 1"); maps
+# are never embedded. totals.py counts the extra size.
+
+folders:
+  apps: 00-apps/                  # Kiwix readers, so ZIM files open with no Internet (Phase 1)
+  medical: 01-medical/
+  maps: 02-maps/
+  repair: 03-repair/
+  food: 04-food/
+  wikipedia: 05-wikipedia/
+
+# latest_rule types:
+#   kiwix:     list https://download.kiwix.org/zim/<dir>/ and take the newest file whose name is
+#              <prefix>YYYY-MM[letter].zim. Old builds move to https://download.kiwix.org/archive/zim/.
+#   fixed:     the URL is a stable official link; re-check it still resolves.
+#   fetch:     scripted: `files` lists what stage.py fetches (direct links, PDFs linked from a page, pages
+#              printed to PDF, every matching PDF on a listing page, npm packages, zip files, USGS topo
+#              quads, pmtiles extracts). Kinds are documented in content/fetch.py and
+#              content/README.md ("Scripted fetchers"). Region files live in content/regions/.
+#   page:      by hand: a person opens the page(s) and saves the files. `steps` (optional) lists each
+#              page, what to click and the sub-folder; `stage.py guide` walks through them.
+#
+# viewer types:
+#   kiwix:     ZIM, served by kiwix-serve (Phase 2/3) or opened in a Kiwix reader (Phase 1).
+#   pdf-shelf: loose PDF. Kiwix does NOT serve loose PDFs, so Phase 2/3 needs a simple static
+#              "PDF shelf" page; in Phase 1 they open in any browser or PDF viewer.
+#   map-page:  PMTiles, shown by the offline MapLibre page; needs a web server with HTTP Range.
+#   phone-app: files for a phone app (sideloaded), not opened in a browser.
+#   app:       a reader program for a laptop, copied off the drive and run (Phase 1).
+
+items:
+
+# ---------------------------------------------------------------------------------------------
+# 0. APPS  (DEV A1, 2026-12-02: Kiwix readers in 00-apps so ZIM files open on any laptop offline)
+# The "latest" URLs below are Kiwix's own stable links; they redirect to the newest version.
+# Kiwix publishes .md5 files only, so there is no published sha256 to check against.
+# ---------------------------------------------------------------------------------------------
+
+  - id: app-kiwix-windows
+    category: apps
+    name: Kiwix desktop reader for Windows (64-bit, portable zip, no install needed)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIP
+    url: https://download.kiwix.org/release/kiwix-desktop/kiwix-desktop_windows_x64.zip
+    file_name: kiwix-desktop_windows_x64.zip (redirected to kiwix-desktop_windows_x64_2.5.1.zip on 2026-12-02)
+    latest_rule: {type: fixed, how: "stable link to the newest release"}
+    license: GPL-3.0
+    license_status: free
+    size_mb: 157
+    size_guess: false
+    dest: 00-apps/windows/
+    viewer: app
+    sha256: ""
+
+  - id: app-kiwix-mac
+    category: apps
+    name: Kiwix reader for Mac (disk image; the App Store version is the easier install)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: DMG
+    url: https://download.kiwix.org/release/kiwix-macos/kiwix-macos.dmg
+    file_name: kiwix-macos.dmg (redirected to kiwix-macos_3.19.0.dmg on 2026-12-02)
+    latest_rule: {type: fixed, how: "stable link to the newest release"}
+    license: GPL-3.0
+    license_status: free
+    guess: [whether macOS opens the downloaded dmg without a security prompt]
+    size_mb: 6
+    size_guess: false
+    dest: 00-apps/mac/
+    viewer: app
+    sha256: ""
+
+  - id: app-kiwix-linux
+    category: apps
+    name: Kiwix desktop reader for Linux (64-bit AppImage, no install needed)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: AppImage
+    url: https://download.kiwix.org/release/kiwix-desktop/kiwix-desktop_x86_64.appimage
+    file_name: kiwix-desktop_x86_64.appimage (redirected to kiwix-desktop_x86_64_2.5.1.appimage on 2026-12-02)
+    latest_rule: {type: fixed, how: "stable link to the newest release"}
+    license: GPL-3.0
+    license_status: free
+    size_mb: 168
+    size_guess: false
+    dest: 00-apps/linux/
+    viewer: app
+    sha256: ""
+
+  - id: app-kiwix-android
+    category: apps
+    name: Kiwix app for Android (installer, for a phone that never got it from the Play Store)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: APK
+    url: https://download.kiwix.org/release/kiwix-android/kiwix.apk
+    file_name: kiwix.apk (redirected to org.kiwix.kiwixmobile.standalone-4.0.1.apk on 2026-12-02)
+    latest_rule: {type: fixed, how: "stable link to the newest release"}
+    license: GPL-3.0
+    license_status: free
+    size_mb: 99
+    size_guess: false
+    dest: 00-apps/android/
+    viewer: phone-app
+    sha256: ""
+
+# ---------------------------------------------------------------------------------------------
+# 1. MEDICAL  (approved: must-have set, plus nice-to-haves if space allows)
+# ---------------------------------------------------------------------------------------------
+
+  - id: med-wikimed
+    category: medical
+    name: WikiMed Medical Encyclopedia (Wikipedia medicine, maxi)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_maxi_2026-10.zim
+    file_name: wikipedia_en_medicine_maxi_2026-10.zim
+    latest_rule: {type: kiwix, dir: wikipedia, prefix: wikipedia_en_medicine_maxi_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 1864
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    start_here: 4
+    sha256: ""
+
+  - id: med-medlineplus
+    category: medical
+    name: MedlinePlus (US National Library of Medicine)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/medlineplus.gov_en_all_2025-01.zim
+    file_name: medlineplus.gov_en_all_2025-01.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: medlineplus.gov_en_all_}
+    license: US government, mostly public domain; some licensed A.D.A.M. images
+    license_status: ambiguous
+    guess: [exact public-domain vs licensed split]
+    size_mb: 1945
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-nhs-medicines
+    category: medical
+    name: NHS Medicines A to Z
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/nhs.uk_en_medicines_2026-09b.zim
+    file_name: nhs.uk_en_medicines_2026-09b.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: nhs.uk_en_medicines_}
+    license: UK Open Government Licence
+    license_status: free
+    guess: [license]
+    size_mb: 15
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-zimgit-medicine
+    category: medical
+    name: Medical Library (zimgit-medicine, field and emergency medicine books)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/zimgit-medicine_en_2024-08.zim
+    file_name: zimgit-medicine_en_2024-08.zim
+    latest_rule: {type: kiwix, dir: other, prefix: zimgit-medicine_en_}
+    license: Mixed, per book
+    license_status: ambiguous
+    guess: [license, contents not inspected]
+    size_mb: 70
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-military-medicine
+    category: medical
+    name: Military Medicine (FAS mirror of US Army medical manuals)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/irp.fas.org_en_military-medicine_2026-10.zim
+    file_name: irp.fas.org_en_military-medicine_2026-10.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: irp.fas.org_en_military-medicine_}
+    license: US government, public domain
+    license_status: free
+    size_mb: 65
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-zimgit-water
+    category: medical
+    also_in: [food]
+    name: Water Treatment Library (zimgit-water)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/zimgit-water_en_2024-08.zim
+    file_name: zimgit-water_en_2024-08.zim
+    latest_rule: {type: kiwix, dir: other, prefix: zimgit-water_en_}
+    license: Mixed
+    license_status: ambiguous
+    guess: [license]
+    size_mb: 21
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-hesperian-wtnd
+    category: medical
+    name: "Hesperian: Where There Is No Doctor"
+    title: "Where There Is No Doctor"
+    about: "The classic village health care handbook: illness, injuries and medicines, in plain words."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs (32 on 2026-12-03), keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_wtnd_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright (non-commercial copying with credit; digital distribution needs permission)
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 14
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-where-there-is-no-doctor/
+    viewer: pdf-shelf
+    start_here: 1
+    sha256: ""
+
+  - id: med-hesperian-women
+    category: medical
+    name: "Hesperian: Where Women Have No Doctor"
+    title: "Where Women Have No Doctor"
+    about: "Health care for women and girls, from puberty and pregnancy to older age."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs, keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_wwhnd_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 14
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-where-women-have-no-doctor/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-hesperian-midwives
+    category: medical
+    name: "Hesperian: A Book for Midwives"
+    title: "A Book for Midwives"
+    about: "Pregnancy, birth and care of the mother and newborn baby."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs, keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_midw_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 29
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-book-for-midwives/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-hesperian-dentist
+    category: medical
+    name: "Hesperian: Where There Is No Dentist"
+    title: "Where There Is No Dentist"
+    about: "Care of teeth and gums, toothache, and pulling a tooth when there is no dentist."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs, keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_dent_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 6
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-where-there-is-no-dentist/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-hesperian-mental-health
+    category: medical
+    name: "Hesperian: Promoting Community Mental Health"
+    title: "Promoting Community Mental Health"
+    about: "Helping people cope with fear, grief, stress and trauma."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs, keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_pcmh_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 23
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-community-mental-health/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-psych-first-aid
+    category: medical
+    name: Psychological First Aid Field Operations Guide, 2nd ed. (NCTSN / National Center for PTSD)
+    title: "Psychological First Aid"
+    about: "How to calm and support people in shock right after a disaster."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.nctsn.org/resources/psychological-first-aid-pfa-field-operations-guide-2nd-edition
+    file_name: pfa_field_operations_guide.pdf (the PDF linked from the page)
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://www.nctsn.org/resources/psychological-first-aid-pfa-field-operations-guide-2nd-edition
+          pdf: 'field_operations_guide[^/]*\.pdf$'
+    license: US government-funded, free to copy
+    license_status: free
+    guess: [license, size]
+    size_mb: 3
+    size_guess: true
+    dest: 01-medical/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-atp-4-02-11
+    category: medical
+    name: "US Army ATP 4-02.11 Casualty Response, TCCC and First Aid (March 2026)"
+    title: "Army first aid and casualty care"
+    about: "Bleeding control, tourniquets, airway and moving injured people (US Army)."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://armypubs.army.mil/ProductMaps/PubForm/Details.aspx?PUB_ID=1032717
+    file_name: ATP_4-02.11.pdf (the ATP_4-02.11 PDF linked from the armypubs page; ARN46159 on 2026-12-03)
+    latest_rule:
+      type: fetch
+      files:
+        # Found by `stage.py check` on 2026-12-03: the page links the March 2026 PDF (12.7 MB), marked
+        # "Approved for public release; distribution is unlimited".
+        - page: https://armypubs.army.mil/ProductMaps/PubForm/Details.aspx?PUB_ID=1032717
+          pdf: '(?i)atp_4-02\.11[^/]*\.pdf$'
+          save_as: ATP_4-02.11.pdf
+          do: "Click the PDF link for ATP 4-02.11 on this page and save it as ATP_4-02.11.pdf."
+    license: US government, approved for public release, distribution unlimited
+    license_status: free
+    size_mb: 13
+    size_guess: false
+    dest: 01-medical/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  # medical nice-to-haves
+
+  - id: med-cdc-travelers
+    category: medical
+    name: CDC Travelers' Health (Yellow Book site)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/wwwnc.cdc.gov_en_all_2024-11.zim
+    file_name: wwwnc.cdc.gov_en_all_2024-11.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: wwwnc.cdc.gov_en_all_}
+    license: US government
+    license_status: free
+    size_mb: 178
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-libretexts
+    category: medical
+    name: Medicine LibreTexts
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/libretexts.org_en_med_2025-01.zim
+    file_name: libretexts.org_en_med_2025-01.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_med_}
+    license: Mostly CC
+    license_status: ambiguous
+    size_mb: 1193
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-hesperian-other
+    category: medical
+    name: Other Hesperian books (New WTND draft chapters, Health Actions for Women, Helping Health Workers Learn, disability, HIV, etc.)
+    title: "More Hesperian health books"
+    about: "Women's health actions, disability, HIV and teaching health care."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: one folder per book (Hesperian's folder name, e.g. en_dvc_2025/), keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_[a-z]+_\d+/[^/]+\.pdf$'
+          exclude: ['/pdf/en_(wtnd|wwhnd|midw|dent|pcmh|cgeh)_']
+          folders: true
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 230
+    size_guess: true
+    dest: 01-medical/pdf/hesperian-other/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-ted-pregnancy
+    category: medical
+    name: TED pregnancy videos
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/ted/ted_mul_pregnancy_2026-09.zim
+    file_name: ted_mul_pregnancy_2026-09.zim
+    latest_rule: {type: kiwix, dir: ted, prefix: ted_mul_pregnancy_}
+    license: CC BY-NC-ND
+    license_status: free
+    guess: ["split from the research's one 292 MB 'pregnancy + women's health' entry on 2026-12-03"]
+    size_mb: 237
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-ted-womens-health
+    category: medical
+    name: TED women's health videos
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/ted/ted_mul_womens-health_2026-11.zim
+    file_name: ted_mul_womens-health_2026-11.zim
+    latest_rule: {type: kiwix, dir: ted, prefix: ted_mul_womens-health_}
+    license: CC BY-NC-ND
+    license_status: free
+    guess: ["split from the research's one 292 MB 'pregnancy + women's health' entry on 2026-12-03"]
+    size_mb: 42
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-wikivet
+    category: medical
+    name: WikiVet (pets and livestock)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/wikivet.net_en_all_maxi_2026-07a.zim
+    file_name: wikivet.net_en_all_maxi_2026-07a.zim
+    latest_rule: {type: kiwix, dir: other, prefix: wikivet.net_en_all_maxi_}
+    license: CC BY-SA
+    license_status: free
+    guess: [license]
+    size_mb: 57
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-medsci-se
+    category: medical
+    name: Medical Sciences Stack Exchange
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/medicalsciences.stackexchange.com_en_all_2026-10.zim
+    file_name: medicalsciences.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: medicalsciences.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 61
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  # Ideas from Project NOMAD (github.com/Crosstalk-Solutions/project-nomad), DEV chose them 2026-12-08.
+  - id: med-fda-drug-labels
+    category: medical
+    name: "Medicine labels (FDA): every over-the-counter and prescription label by ingredient, what to take for what, home measures and herbs"
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://open.fda.gov/apis/drug/label/download/
+    file_name: fda-drug-labels_YYYY-MM-DD.zim (built from the openFDA export of that date)
+    # The openFDA parts (about 1.8 GB of zips, 14 parts on 2026-12-08) are downloaded into work/openfda/ and
+    # built into one ZIM by content/drug_reference.py (needs zim-tools); only the ZIM goes on the drive.
+    # The situation list, home measures (CDC/NIH) and herb summaries (NCCIH) come from Project NOMAD's
+    # collections/ at commit b53d07f, pinned by sha256.
+    latest_rule:
+      type: fetch
+      files:
+        - openfda: drug/label
+          save_as: "fda-drug-labels_{date}.zim"
+          extras:
+            conditions:
+              url: https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/b53d07f586a65b5e038dbad5c05048790d499c1e/collections/conditions.json
+              sha256: b0ded645a7239587838cca3f45023ee05e73a51db7c3c9b1bb99dbab55bfacbc
+            home:
+              url: https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/b53d07f586a65b5e038dbad5c05048790d499c1e/collections/home_remedies.json
+              sha256: e152bd028499fd5e88dafe5f292562ad2b10059621dd136fd3fea48978b8e7cf
+            herbs:
+              url: https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/b53d07f586a65b5e038dbad5c05048790d499c1e/collections/natural_remedies.json
+              sha256: 98ccf4f27e3aa78821d5ac3c5ea6199d754b53f191a36c7a93c43bf1d640b74b
+    license: Public domain (openFDA data, CC0); situation list, home measures and herb summaries Apache-2.0 (Project NOMAD, compiled from US government pages)
+    license_status: free
+    size_mb: 300
+    size_guess: true
+    guess: [size_mb]
+    dest: 01-medical/
+    viewer: kiwix
+    start_here: 3
+    sha256: ""
+
+  - id: med-librepathology
+    category: medical
+    name: LibrePathology (pathology reference for identifying diseases)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/librepathology_en_all_maxi_2026-11.zim
+    file_name: librepathology_en_all_maxi_2026-11.zim
+    latest_rule: {type: kiwix, dir: other, prefix: librepathology_en_all_maxi_}
+    license: CC BY-NC-SA 3.0 (site licence; Wikimedia Commons images vary)
+    license_status: free
+    size_mb: 79
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+# ---------------------------------------------------------------------------------------------
+# 2. MAPS  (region: full street detail for NJ, PA, NY, DE, MD, CT, NH, MA, VT, ME (+RI);
+#           topo PDFs for Camden and Burlington counties NJ)
+#    All map sizes are estimates (+/- 30%) until `pmtiles extract --dry-run` is run.
+# ---------------------------------------------------------------------------------------------
+
+  - id: map-streets-northeast-z15
+    category: maps
+    name: Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap)
+    tier: must
+    profiles: [usb64, usb128]
+    replaced_by: map-streets-us-z15
+    format: PMTiles
+    url: https://docs.protomaps.com/basemaps/downloads
+    file_name: northeast-z15.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: protomaps
+          region: northeast.geojson
+          maxzoom: 15
+          save_as: northeast-z15.pmtiles
+    license: ODbL (OpenStreetMap attribution required)
+    license_status: free
+    size_mb: 3000
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+
+  - id: map-streets-southeast-z15
+    category: maps
+    name: Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap)
+    tier: nice
+    profiles: [usb128]
+    replaced_by: map-streets-us-z15
+    format: PMTiles
+    url: https://docs.protomaps.com/basemaps/downloads
+    file_name: southeast-z15.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: protomaps
+          region: southeast.geojson
+          maxzoom: 15
+          save_as: southeast-z15.pmtiles
+    license: ODbL (OpenStreetMap attribution required)
+    license_status: free
+    guess: [size]
+    size_mb: 4500
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+    notes: "DEV 2026-12-08: street detail grows Northeast first, then Southeast, then west. usb64 has no room (15% free); usb256 and up have the whole US at zoom 15, so they do not need it."
+
+  - id: map-streets-us-z13
+    category: maps
+    name: Street map, whole US, zoom 0-13 (town and highway level)
+    tier: must
+    profiles: [usb64, usb128]
+    replaced_by: map-streets-us-z15
+    format: PMTiles
+    url: https://docs.protomaps.com/basemaps/downloads
+    file_name: us-z13.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: protomaps
+          region: us.geojson
+          maxzoom: 13
+          save_as: us-z13.pmtiles
+    license: ODbL (OpenStreetMap attribution required)
+    license_status: free
+    size_mb: 4500
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+
+  - id: map-streets-us-z15
+    category: maps
+    name: Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file)
+    tier: nice
+    profiles: [usb256, usb512, usb1tb]
+    format: PMTiles
+    url: https://docs.protomaps.com/basemaps/downloads
+    file_name: us-z15.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: protomaps
+          region: us.geojson
+          maxzoom: 15
+          save_as: us-z15.pmtiles
+    license: ODbL (OpenStreetMap attribution required)
+    license_status: free
+    size_mb: 18000
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+    notes: On usb256 this replaces map-streets-us-z13.
+
+  - id: map-topo-camden-burlington
+    category: maps
+    name: USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads)
+    title: "Topographic maps: Camden and Burlington counties"
+    about: "Printable USGS maps with roads, streams, woods and hills."
+    tier: must
+    profiles: [usb64, usb128]
+    replaced_by: map-topo-nj-all
+    format: PDF
+    multi_file: true
+    url: https://tnmaccess.nationalmap.gov/api/v1/products
+    file_name: USGS quad names, e.g. NJ_<Quad>_<date>_TM_geo.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - usgs: camden-burlington.geojson
+    license: Public domain
+    license_status: free
+    size_mb: 688
+    size_guess: false
+    dest: 02-maps/topo/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: Works in Phase 1 with no software; printable. Western quads also cover Philadelphia.
+
+  - id: map-topo-nj-all
+    category: maps
+    name: USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set)
+    title: "Topographic maps: New Jersey"
+    about: "Printable USGS maps of the whole state with roads, streams, woods and hills."
+    tier: nice
+    profiles: [usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://tnmaccess.nationalmap.gov/api/v1/products
+    file_name: USGS quad names
+    latest_rule:
+      type: fetch
+      files:
+        - usgs: new-jersey.geojson
+    license: Public domain
+    license_status: free
+    size_mb: 3200
+    size_guess: false
+    dest: 02-maps/topo/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: On usb256 this replaces map-topo-camden-burlington.
+
+  - id: map-nps-parks
+    category: maps
+    name: NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia)
+    title: "National park maps"
+    about: "Maps of nearby national parks and trails."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://npmaps.com/
+    file_name: "one folder per park (NPS park code, e.g. acad/), keep the file names"
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://npmaps.com/delaware-water-gap/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: dewa
+        - crawl: https://npmaps.com/gateway/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: gate
+        - crawl: https://npmaps.com/statue-of-liberty-ellis-island/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: stli
+        - crawl: https://npmaps.com/fire-island/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: fiis
+        - crawl: https://npmaps.com/valley-forge/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: vafo
+        - crawl: https://npmaps.com/assateague-island/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: asis
+        - crawl: https://npmaps.com/cape-cod/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: caco
+        - crawl: https://npmaps.com/acadia/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: acad
+        - crawl: https://npmaps.com/gettysburg/
+          pattern: '/wp-content/uploads/[^/]+\.pdf$'
+          into: gett
+        - crawl: https://www.nps.gov/morr/planyourvisit/brochures.htm
+          pattern: '/morr/planyourvisit/upload/[^/]+\.pdf$'
+          into: morr
+        - crawl: https://www.nps.gov/appa/planyourvisit/maps.htm
+          pattern: '/APPA_Map\.pdf$'
+          into: appa
+    license: US federal work, likely public domain
+    license_status: free
+    guess: [license, "npmaps.com is an unofficial mirror of official NPS maps"]
+    size_mb: 120
+    size_guess: true
+    dest: 02-maps/parks/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: "DEV A1 2026-12-03: 11 parks with real PDFs (9 from npmaps.com, which mirrors the official NPS brochure and topo maps; Morristown and Appalachian Trail from nps.gov). Dropped Paterson Great Falls, NJ Pinelands, Catoctin and Saint Croix Island: no PDF map found; the street, terrain and topo maps cover them."
+
+  - id: map-viewer-files
+    category: maps
+    name: Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: HTML/JS
+    multi_file: true
+    url: https://github.com/protomaps/basemaps-assets
+    file_name: maplibre-gl/, pmtiles/, basemaps/ (npm, pinned, checked against the registry sha512), basemaps-assets/ (fonts, sprites; zip pinned to a commit, checked against content_sha256); index.html comes with the Phase 2/3 map page
+    latest_rule:
+      type: fetch
+      files:
+        - npm: maplibre-gl@6.20.0
+          into: maplibre-gl
+          keep: [dist/maplibre-gl.mjs, dist/maplibre-gl-worker.mjs, dist/maplibre-gl-shared.mjs, dist/maplibre-gl.css, LICENSE.txt]
+        - npm: pmtiles@4.5.0
+          into: pmtiles
+          keep: [dist/pmtiles.js, LICENSE]
+        - npm: "@protomaps/basemaps@5.7.2"
+          into: basemaps
+          keep: [dist/basemaps.js, LICENSE.md]
+        # Pinned to commit 028c18f (2025-10-31, newest on main on 2026-12-06): 1,066 files, 11.6 MB.
+        # content_sha256 = fetch.tree_sha256 of the kept files. To update: new commit + new hash.
+        - zip: https://github.com/protomaps/basemaps-assets/archive/028c18f713baecad011301ff7a69acc39bcc2ae7.zip
+          into: basemaps-assets
+          strip: 1
+          keep: [fonts/, sprites/, LICENSE.md, README.md]
+          content_sha256: fa44aad0bab8dd8643127307525e094ac5d31d3677ab443b48258d7b20ba58c0
+    license: MapLibre BSD-3; pmtiles BSD-3; basemaps-assets per font license (OFL)
+    license_status: free
+    guess: [asset licenses not checked]
+    size_mb: 50
+    size_guess: true
+    dest: 02-maps/viewer/
+    viewer: map-page
+    sha256: ""
+
+  - id: map-terrain-northeast
+    category: maps
+    name: Terrain shading for the Northeast (Mapterhorn elevation tiles)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PMTiles
+    url: https://protomaps.com/blog/mapterhorn-terrain/
+    file_name: northeast-terrain.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: https://download.mapterhorn.com/planet.pmtiles
+          region: northeast.geojson
+          maxzoom: 12
+          save_as: northeast-terrain.pmtiles
+    license: Open, mixed sources (check per region)
+    license_status: ambiguous
+    guess: [license, size]
+    size_mb: 750
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+
+  # House numbers (DEV A1 2026-12-10 "search plus numbers drawn on the map", A1 2026-12-13 "OpenAddresses
+  # and the plan as written"): NJ, PA, NY and ME first, usb128 and up. More states later: add their
+  # OpenAddresses sources below (and to `name`).
+  - id: map-house-numbers
+    category: maps
+    name: House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search
+    tier: nice
+    profiles: [usb128, usb256, usb512, usb1tb]
+    format: PMTiles + address lookup files
+    url: https://openaddresses.io/
+    file_name: house-numbers/ (addresses.pmtiles, index.json, a-*.tsv.gz), built by content/address_index.py
+    latest_rule:
+      type: fetch
+      files:
+        # Checked 2026-12-10: NJ statewide (NJ Office of GIS) 3.70 M addresses; PA has no statewide file, 64 of
+        # 67 counties plus Allentown (no Jefferson, no Schuylkill) 5.94 M; NY statewide (NYS GIS) 5.58 M; ME
+        # statewide (Maine E911) 0.80 M. About 0.49 GB to download, kept in work/openaddresses/.
+        - openaddresses: [us/nj/statewide, us/pa/, us/ny/statewide, us/me/statewide]
+          save_as: house-numbers
+    license: Mixed government sources; Maine E911 "no restrictions"; NJ, NY and most PA counties state no licence
+    license_status: ambiguous
+    permission: "Public address lists from the state and county GIS offices, gathered by OpenAddresses (openaddresses.io); fine for a household copy, ask the state or county GIS office before sharing it."
+    guess: [size on the drive, licence of the sources that state none]
+    size_mb: 400
+    size_guess: true
+    dest: 02-maps/
+    viewer: map-page
+    sha256: ""
+    notes: "Drawn on the street map from zoom 17; \"12 Main St, Camden, NJ\" puts the pin on the house. Not on usb64 (DEV)."
+
+  # map-organic-maps-android (Organic Maps APK + 10 state .mwm files, 2.3 GB) was dropped on 2026-12-09
+  # (DEV A3): the app cannot load map files from the stick; phones download the states inside Organic Maps
+  # during the setup step (docs/mobile-direct.md section 4a). The `organicmaps` fetch kind stays in fetch.py.
+
+# ---------------------------------------------------------------------------------------------
+# 3. REPAIR  (approved as researched)
+# ---------------------------------------------------------------------------------------------
+
+  - id: rep-ifixit
+    category: repair
+    name: iFixit in English
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/ifixit/ifixit_en_all_2025-12.zim
+    file_name: ifixit_en_all_2025-12.zim
+    latest_rule: {type: kiwix, dir: ifixit, prefix: ifixit_en_all_}
+    license: CC BY-NC-SA 3.0
+    license_status: free
+    size_mb: 3405
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    start_here: 3
+    sha256: ""
+
+  - id: rep-diy-se
+    category: repair
+    name: Home Improvement Q&A (diy.stackexchange)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/diy.stackexchange.com_en_all_2026-10.zim
+    file_name: diy.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: diy.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 1989
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-zimgit-post-disaster
+    category: repair
+    also_in: [medical]
+    name: Post Disaster Resource Library (zimgit)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/zimgit-post-disaster_en_2024-05.zim
+    file_name: zimgit-post-disaster_en_2024-05.zim
+    latest_rule: {type: kiwix, dir: other, prefix: zimgit-post-disaster_en_}
+    license: Mixed, per document
+    license_status: ambiguous
+    guess: [license, contents not inspected]
+    size_mb: 645
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    start_here: 2
+    sha256: ""
+    notes: Research files gave 614 and 645 MB; the larger is used.
+
+  - id: rep-appropedia
+    category: repair
+    also_in: [food]
+    name: Appropedia (maxi)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/appropedia_en_all_maxi_2026-02.zim
+    file_name: appropedia_en_all_maxi_2026-02.zim
+    latest_rule: {type: kiwix, dir: other, prefix: appropedia_en_all_maxi_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 582
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: Research files gave 554 and 582 MB; the larger is used.
+
+  - id: rep-cd3wd
+    category: repair
+    also_in: [food]
+    name: CD3WD Project
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/cd3wdproject.org_en_all_2026-11.zim
+    file_name: cd3wdproject.org_en_all_2026-11.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: cd3wdproject.org_en_all_}
+    license: Mixed, many old public-domain/NGO documents
+    license_status: ambiguous
+    guess: [license]
+    size_mb: 573
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: Research files gave 546 and 573 MB; the larger is used.
+
+  - id: rep-mechanics-se
+    category: repair
+    name: Motor Vehicle Mechanics Q&A
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/mechanics.stackexchange.com_en_all_2026-10.zim
+    file_name: mechanics.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: mechanics.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 325
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-zimgit-knots
+    category: repair
+    name: A Library of Knots (zimgit)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/zimgit-knots_en_2024-08.zim
+    file_name: zimgit-knots_en_2024-08.zim
+    latest_rule: {type: kiwix, dir: other, prefix: zimgit-knots_en_}
+    license: Mixed
+    license_status: ambiguous
+    guess: [license]
+    size_mb: 26
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-wikipedia-knots
+    category: repair
+    name: Knots by Wikipedia (maxi)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikipedia/wikipedia_en_knots_maxi_2026-10.zim
+    file_name: wikipedia_en_knots_maxi_2026-10.zim
+    latest_rule: {type: kiwix, dir: wikipedia, prefix: wikipedia_en_knots_maxi_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 13
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-fema-are-you-ready
+    category: repair
+    name: FEMA "Are You Ready?" (P-2064)
+    title: "Are You Ready? (FEMA)"
+    about: "How to prepare for and get through floods, storms, fires and other disasters."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.ready.gov/sites/default/files/2021-03/are-you-ready-guide.pdf
+    mirror_url: https://www.nj.gov/njoem/pdf/areyouready.pdf
+    file_name: are-you-ready-guide.pdf
+    latest_rule: {type: fixed, how: "official link redirected on the header check; use the NJ OEM mirror if it still fails"}
+    license: US government, public domain
+    license_status: free
+    size_mb: 20
+    size_guess: true
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    start_here: 1
+    sha256: ""
+
+  - id: rep-fema-p234
+    category: repair
+    name: FEMA P-234 Repairing Your Flooded Home (with American Red Cross)
+    title: "Repairing your flooded home"
+    about: "Safely cleaning up and repairing a house after a flood."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://dpw.lacounty.gov/WMD/NFIP/FMP/documents/FEMA%20234.pdf
+    file_name: FEMA 234.pdf (save as fema-p234-repairing-your-flooded-home.pdf)
+    latest_rule: {type: fixed}
+    license: US government; Red Cross co-branded
+    license_status: ambiguous
+    guess: [free to copy]
+    size_mb: 0.8
+    size_guess: false
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-cpsc-generators
+    category: repair
+    name: CPSC portable generator safety alert + What to know about generators
+    title: "Portable generator safety"
+    about: "Using a generator without carbon monoxide poisoning, shocks or fires."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.cpsc.gov/s3fs-public/5123_SafetyAlert_PortableGenerators_102021.pdf
+    extra_urls: [https://cpsc.gov/s3fs-public/468-WhattoKnowGenerators_2022.pdf]
+    file_name: 5123_SafetyAlert_PortableGenerators_102021.pdf, 468-WhattoKnowGenerators_2022.pdf
+    latest_rule: {type: fixed}
+    license: US government, public domain
+    license_status: free
+    size_mb: 0.25
+    size_guess: false
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-atp-3-50-21-survival
+    category: repair
+    also_in: [food]
+    name: US Army ATP 3-50.21 Survival (2018)
+    title: "Army survival guide (2018)"
+    about: "Shelter, water, fire, food and finding your way outdoors."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://irp.fas.org/doddir/army/atp3-50-21.pdf
+    file_name: atp3-50-21.pdf
+    # irp.fas.org sits behind a Cloudflare check (HTTP 202, a web page) for scripts on 2026-12-03; the
+    # Internet Archive copy of the same Sep 2018 edition is the fallback.
+    mirror_url: https://archive.org/download/atp-3-50.21-survival-sep-2018/ATP%203-50.21%20Survival%20Sep%202018.pdf
+    latest_rule: {type: fixed, how: "or the newest edition on armypubs.army.mil"}
+    license: Approved for public release, distribution unlimited
+    license_status: free
+    size_mb: 20
+    size_guess: true
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: Also the food set's foraging source (see the foraging safety note in README).
+
+  - id: rep-army-carpentry
+    category: repair
+    name: US Army TM 3-34.47 / FM 5-426 Carpentry
+    title: "Army carpentry manual"
+    about: "Tools, framing, roofs, floors and repairs in wood."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://archive.org/download/MManuals/UsArmyEngineerCarpentry1995.pdf
+    file_name: UsArmyEngineerCarpentry1995.pdf
+    latest_rule: {type: fixed, how: "2013 TM 3-34.47 (same content) via armypubs.army.mil or everyspec.com is an alternative"}
+    license: US government, public domain
+    license_status: free
+    guess: [public release assumed]
+    size_mb: 4.5
+    size_guess: false
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-tm-9-8000
+    category: repair
+    name: US Army TM 9-8000 Principles of Automotive Vehicles
+    title: "How cars and trucks work"
+    about: "Engines, brakes, steering and electrical parts, for repairs (US Army)."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://archive.org/details/tm-9-8000-principles-of-automotive-vehicles-1985
+    file_name: TM9-8000_Principles_of_automotive_vehicles_1985.pdf (Internet Archive)
+    latest_rule:
+      type: fetch
+      files:
+        # everyspec.com's download link (1988 edition with Change 1) hung for scripts on 2026-12-03, so the
+        # Internet Archive copy of the 1985 base edition is used. [GUESS: Change 1 is minor; same content]
+        - get: https://archive.org/download/tm-9-8000-principles-of-automotive-vehicles-1985/TM9-8000_Principles_of_automotive_vehicles_1985.pdf
+          save_as: TM_9-8000.pdf
+          open: https://archive.org/details/tm-9-8000-principles-of-automotive-vehicles-1985
+          do: "Click PDF under DOWNLOAD OPTIONS and save it as TM_9-8000.pdf (or get the 1988 edition from everyspec.com/ARMY/TM-Tech-Manual/TM_9-8000_CHG-1_48512/)."
+    license: US government
+    license_status: free
+    guess: [public release, size]
+    size_mb: 30
+    size_guess: true
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-hesperian-env-health
+    category: repair
+    name: "Hesperian: A Community Guide to Environmental Health"
+    title: "A Community Guide to Environmental Health"
+    about: "Safe water, toilets, waste and avoiding poisons at home."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://languages.hesperian.org/pages/en/pdf.html
+    file_name: chapter PDFs, keep Hesperian's file names
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://languages.hesperian.org/pages/en/pdf.html
+          pattern: '/pdf/en_cgeh_\d+/[^/]+\.pdf$'
+    license: Hesperian Open Copyright
+    license_status: ambiguous
+    permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
+    size_mb: 8
+    size_guess: true
+    dest: 03-repair/pdf/hesperian-environmental-health/
+    viewer: pdf-shelf
+    sha256: ""
+
+  # repair nice-to-haves
+
+  - id: rep-ready-gov
+    category: repair
+    also_in: [food]
+    name: Ready.gov (full DHS preparedness site)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/ready.gov_en_all_2026-10.zim
+    file_name: ready.gov_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: ready.gov_en_all_}
+    license: US government
+    license_status: free
+    size_mb: 2064
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: Research files gave 1,968 and 2,064 MB; the larger is used.
+
+  - id: rep-energypedia
+    category: repair
+    name: energypedia (maxi)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/energypedia_en_all_maxi_2026-06.zim
+    file_name: energypedia_en_all_maxi_2026-06.zim
+    latest_rule: {type: kiwix, dir: other, prefix: energypedia_en_all_maxi_}
+    license: CC BY-SA
+    license_status: free
+    guess: [license]
+    size_mb: 762
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-lowtech-magazine
+    category: repair
+    name: Low-tech Magazine (solar edition)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/solar.lowtechmagazine.com_mul_all_2025-01.zim
+    file_name: solar.lowtechmagazine.com_mul_all_2025-01.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: solar.lowtechmagazine.com_mul_all_}
+    license: CC BY-NC-SA
+    license_status: free
+    guess: [license]
+    size_mb: 668
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-bicycles-se
+    category: repair
+    name: Bicycles Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/bicycles.stackexchange.com_en_all_2026-10.zim
+    file_name: bicycles.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: bicycles.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 476
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-engineering-se
+    category: repair
+    name: Engineering Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/engineering.stackexchange.com_en_all_2026-10.zim
+    file_name: engineering.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: engineering.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 246
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-outdoors-se
+    category: repair
+    also_in: [food]
+    name: The Great Outdoors Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/outdoors.stackexchange.com_en_all_2026-10.zim
+    file_name: outdoors.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: outdoors.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 142
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-woodworking-se
+    category: repair
+    name: Woodworking Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/woodworking.stackexchange.com_en_all_2026-10.zim
+    file_name: woodworking.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: woodworking.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 101
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-ham-se
+    category: repair
+    name: Amateur Radio Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/ham.stackexchange.com_en_all_2026-10.zim
+    file_name: ham.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: ham.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 73
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-sustainability-se
+    category: repair
+    also_in: [food]
+    name: Sustainable Living Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/sustainability.stackexchange.com_en_all_2026-10.zim
+    file_name: sustainability.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: sustainability.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 28
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-wikiciv
+    category: repair
+    name: WikiCiv
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/wikiciv_en_all_maxi_2025-11.zim
+    file_name: wikiciv_en_all_maxi_2025-11.zim
+    latest_rule: {type: kiwix, dir: other, prefix: wikiciv_en_all_maxi_}
+    license: CC
+    license_status: free
+    guess: [license]
+    size_mb: 4
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-hundred-rabbits
+    category: repair
+    name: "Hundred Rabbits (100r.co): a decade of low-tech, off-grid living notes: solar power, water, food, repair"
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/100r.co_en_all_2026-11.zim
+    file_name: 100r.co_en_all_2026-11.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: 100r.co_en_all_}
+    license: CC BY-NC-SA 4.0 (site text)
+    license_status: free
+    size_mb: 178
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-fm-5-424
+    category: repair
+    name: US Army FM 5-424 Theater of Operations Electrical Systems
+    title: "Army electrical systems manual"
+    about: "Wiring, generators and power distribution."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.globalsecurity.org/military/library/policy/army/fm/5-424/index.html
+    file_name: fm5_424.pdf (archive.org item ost-military-doctrine-fm5_424, 1997 edition)
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://archive.org/download/ost-military-doctrine-fm5_424/fm5_424.pdf
+    license: US government
+    license_status: free
+    size_mb: 15
+    size_guess: true
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  # repair large optional (listed, not in any profile by default; see README)
+
+  - id: rep-electronics-se
+    category: repair
+    name: Electronics Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/electronics.stackexchange.com_en_all_2026-10.zim
+    file_name: electronics.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: electronics.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 4261
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-armypubs
+    category: repair
+    name: Army Publishing Directorate (scrape of armypubs.army.mil)
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/armypubs_en_all_2024-12.zim
+    file_name: armypubs_en_all_2024-12.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: armypubs_en_all_}
+    license: US government
+    license_status: free
+    size_mb: 8232
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+# ---------------------------------------------------------------------------------------------
+# 4. FOOD  (approved as researched; gardening: NJ Rutgers main, Maine Franklin County secondary)
+#    Shared items already listed above: Water Treatment Library (medical), Appropedia, CD3WD,
+#    ATP 3-50.21, Ready.gov, Great Outdoors Q&A, Sustainable Living Q&A (repair).
+# ---------------------------------------------------------------------------------------------
+
+  - id: food-zimgit-food-preparation
+    category: food
+    name: Food for Preppers (zimgit-food-preparation)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/zimgit-food-preparation_en_2025-04.zim
+    file_name: zimgit-food-preparation_en_2025-04.zim
+    latest_rule: {type: kiwix, dir: other, prefix: zimgit-food-preparation_en_}
+    license: Mixed, per book
+    license_status: ambiguous
+    guess: [license, contents not inspected; check once staged]
+    size_mb: 98
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-usda-canning-zim
+    category: food
+    name: USDA Guide to Home Canning (Kiwix)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/usda-2015_en_2025-04.zim
+    file_name: usda-2015_en_2025-04.zim
+    latest_rule: {type: kiwix, dir: other, prefix: usda-2015_en_}
+    license: US government, public domain
+    license_status: free
+    size_mb: 20
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-usda-canning-pdf
+    category: food
+    name: USDA Complete Guide to Home Canning, 2015 rev. (8 PDFs, NCHFP)
+    title: "USDA Complete Guide to Home Canning"
+    about: "Safe canning of fruit, vegetables, meat, pickles and jams."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://nchfp.uga.edu/publications/usda-publications
+    file_name: INTRO_HomeCanrev0715.pdf, GUIDE01_HomeCan_rev0715.pdf ... GUIDE07_HomeCan_rev0715.pdf (under /papers/guide/)
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://nchfp.uga.edu/papers/guide/INTRO_HomeCanrev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE01_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE02_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE03_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE04_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE05_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE06_HomeCan_rev0715.pdf
+        - get: https://nchfp.uga.edu/papers/guide/GUIDE07_HomeCan_rev0715.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 14.2
+    size_guess: false
+    dest: 04-food/pdf/canning/
+    viewer: pdf-shelf
+    start_here: 3
+    sha256: ""
+
+  - id: food-cooking-se
+    category: food
+    name: Cooking Q&A (Seasoned Advice)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/cooking.stackexchange.com_en_all_2026-10.zim
+    file_name: cooking.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: cooking.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 238
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-public-domain-recipes
+    category: food
+    name: Public Domain Recipes
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/publicdomainrecipes.com_en_all_2026-11.zim
+    file_name: publicdomainrecipes.com_en_all_2026-11.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: publicdomainrecipes.com_en_all_}
+    license: Public domain (CC0)
+    license_status: free
+    guess: [license, from site name]
+    size_mb: 17
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-gardenology
+    category: food
+    name: Gardenology
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/gardenology.org_en_all_2026-09.zim
+    file_name: gardenology.org_en_all_2026-09.zim
+    latest_rule: {type: kiwix, dir: other, prefix: gardenology.org_en_all_}
+    license: CC BY-SA
+    license_status: free
+    guess: [license]
+    size_mb: 112
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-safety-sheets
+    category: food
+    name: Emergency food-safety sheets (USDA FSIS A Consumer's Guide to Food Safety - Severe Storms, Hurricanes, Power Outages; FDA Food and Water Safety During Power Outages and Floods; CDC Keep Food Safe After a Disaster)
+    title: "Food safety in power outages and floods"
+    about: "What to keep and what to throw away when the power is off or after a flood."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.govinfo.gov/app/details/GOVPUB-A110-PURL-gpo140676
+    extra_urls:
+      - https://www.fda.gov/food/buy-store-serve-safe-food/food-and-water-safety-during-power-outages-and-floods
+      - https://www.cdc.gov/food-safety/foods/keep-food-safe-after-emergency.html
+    file_name: FSIS guide PDF from govinfo.gov; the FDA and CDC pages printed to PDF
+    latest_rule:
+      type: fetch
+      files:
+        # fsis.usda.gov refused scripts and Chrome ("Access Denied") from DEV's home on 2026-12-03, so the
+        # FSIS consumer guide (2020, 2 pages, same advice) comes from the GPO's govinfo.gov copy.
+        - get: https://www.govinfo.gov/content/pkg/GOVPUB-A110-PURL-gpo140676/pdf/GOVPUB-A110-PURL-gpo140676.pdf
+          save_as: fsis-consumers-guide-storms-hurricanes-power-outages.pdf
+        - print: https://www.fda.gov/food/buy-store-serve-safe-food/food-and-water-safety-during-power-outages-and-floods
+          save_as: fda-food-and-water-safety-power-outages-floods.pdf
+        - print: https://www.cdc.gov/food-safety/foods/keep-food-safe-after-emergency.html
+          save_as: cdc-keep-food-safe-after-emergency.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 5
+    size_guess: true
+    dest: 04-food/pdf/food-safety/
+    viewer: pdf-shelf
+    start_here: 2
+    sha256: ""
+
+  - id: food-water-disinfection
+    category: food
+    name: EPA Emergency Disinfection of Drinking Water (816-F-15-003) + CDC How to Make Water Safe in an Emergency
+    title: "Making water safe to drink"
+    about: "Boiling, bleach and other ways to clean water in an emergency."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water
+    extra_urls: [https://www.cdc.gov/water-emergency/about/]
+    file_name: EPA page (its PDF if it links one, else printed); CDC page printed to PDF
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water
+          pdf: 'epa\.gov/.*disinfect[^/]*\.pdf$'
+          save_as: epa-emergency-disinfection-drinking-water.pdf
+        - print: https://www.cdc.gov/water-emergency/about/
+          save_as: cdc-water-emergency.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 1
+    size_guess: true
+    dest: 04-food/pdf/water/
+    viewer: pdf-shelf
+    start_here: 1
+    sha256: ""
+
+  - id: food-cdc-infant-feeding
+    category: food
+    name: CDC infant feeding in emergencies (How to Prepare and Store Powdered Infant Formula During an Emergency, Dec 2024; Feeding Your Child Safely During a Disaster)
+    title: "Feeding babies in an emergency"
+    about: "Preparing formula safely and feeding young children when water or power is out."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.cdc.gov/infant-feeding-emergencies-toolkit/php/powdered-infant-formula.html
+    extra_urls: [https://www.cdc.gov/breastfeeding/php/guidelines-recommendations/feeding-your-child-safely-during-a-disaster.html]
+    file_name: two cdc.gov pages printed to PDF
+    latest_rule:
+      type: fetch
+      files:
+        # CDC Stacks (the Dec 2024 handout PDF) refuses scripts, also from DEV's home (2026-12-03); the same
+        # steps are on this cdc.gov page (updated Aug 2026), which prints fine with Chrome.
+        - print: https://www.cdc.gov/infant-feeding-emergencies-toolkit/php/powdered-infant-formula.html
+          save_as: cdc-powdered-infant-formula-in-an-emergency.pdf
+        - print: https://www.cdc.gov/breastfeeding/php/guidelines-recommendations/feeding-your-child-safely-during-a-disaster.html
+          save_as: cdc-feeding-your-child-safely-during-a-disaster.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 3
+    size_guess: true
+    dest: 04-food/pdf/infants/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-og-ife
+    category: food
+    name: Infant and Young Child Feeding in Emergencies, Operational Guidance v3.0 (IFE Core Group / ENN, 2017)
+    title: "Infant feeding in emergencies (guidance)"
+    about: "Detailed guidance on feeding babies and young children in a crisis."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.ennonline.net/operationalguidance-v3-2017
+    file_name: ops-guidance-on-ife_v3_english.pdf (the English PDF linked from the page)
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://www.ennonline.net/operationalguidance-v3-2017
+          pdf: 'ops-guidance-on-ife_v3_english\.pdf$'
+    license: Free to copy with credit
+    license_status: free
+    guess: [license, size]
+    size_mb: 2
+    size_guess: true
+    dest: 04-food/pdf/infants/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-usu-storage
+    category: food
+    name: Utah State University Extension Guide to Food Storage for Emergencies + Food Storage in the Home (FN 502)
+    title: "Storing food for emergencies"
+    about: "What food to store, how much, and how to keep it good."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://digitalcommons.usu.edu/extension_curall/2599
+    file_name: usu-guide-to-food-storage-for-emergencies.pdf + usu-fn502-food-storage-in-the-home.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://extension.usu.edu/preparedness/files/food-storage/food-storage-in-the-home.pdf
+          save_as: usu-fn502-food-storage-in-the-home.pdf
+        # DigitalCommons answers 403 to scripts (also from DEV's home, 2026-12-03). UC ANR hosts the same
+        # 2013 USU booklet (120 pages, 15 MB).
+        - get: https://class.ucanr.edu/sites/default/files/2020-03/322172.pdf
+          save_as: usu-guide-to-food-storage-for-emergencies.pdf
+          open: https://digitalcommons.usu.edu/extension_curall/2599
+          do: "Click Download on the DigitalCommons page and save the PDF as usu-guide-to-food-storage-for-emergencies.pdf."
+    license: Extension publication, free to download; redistribution terms not stated
+    license_status: ambiguous
+    guess: [fine for household copy, size]
+    size_mb: 17
+    size_guess: true
+    dest: 04-food/pdf/storage/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-garden-nj-rutgers
+    category: food
+    name: "MAIN gardening guide - Rutgers Cooperative Extension (New Jersey): FS129 Planning a Vegetable Garden, FS681 Varieties for NJ Home Vegetable Gardeners, FS787 Starting Vegetable Seeds Indoors, plus the vegetable, fruit, nut, soil and compost fact sheets from the Rutgers Growing Guides and Community Gardening pages"
+    title: "New Jersey vegetable gardening (Rutgers)"
+    about: "Planning, planting dates and growing guides for New Jersey gardens."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://extension.rutgers.edu/fs129
+    extra_urls:
+      - https://njaes.rutgers.edu/pubs/publication.php?pid=FS681
+      - https://njaes.rutgers.edu/fs787/
+      - https://extension.rutgers.edu/home-lawn-garden/growing-guides
+      - https://extension.rutgers.edu/community-garden
+    file_name: rule - each fact sheet's PDF, or the page printed to PDF
+    latest_rule:
+      type: fetch
+      files:
+        - print: https://extension.rutgers.edu/fs129
+          save_as: rutgers-fs129-planning-a-vegetable-garden.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs681.pdf
+          save_as: rutgers-fs681.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs787.pdf
+          save_as: rutgers-fs787.pdf
+        # Vegetable, fruit and nut fact sheets from https://extension.rutgers.edu/home-lawn-garden/growing-guides
+        # (added 2026-12-04 in place of the Penn State chart). Flowers, lawns and houseplants left out.
+        # FS750 (Establishing Blueberries) is a dead link on that page; FS419 covers blueberries.
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs626.pdf
+          save_as: rutgers-fs626-fertilizing-the-vegetable-garden.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs058.pdf
+          save_as: rutgers-fs058-mulches-for-vegetable-gardens.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs055.pdf
+          save_as: rutgers-fs055-container-gardening-with-vegetables.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs1102.pdf
+          save_as: rutgers-fs1102-stake-and-weave-tomatoes.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs419.pdf
+          save_as: rutgers-fs419-blueberry-varieties.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs097.pdf
+          save_as: rutgers-fs097-growing-strawberries.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs1225.pdf
+          save_as: rutgers-fs1225-nut-trees-for-nj.pdf
+        # These have no PDF, only a web page, so they are printed.
+        - print: https://extension.rutgers.edu/fs678
+          save_as: rutgers-fs678-growing-tomatoes.pdf
+        - print: https://extension.rutgers.edu/fs547
+          save_as: rutgers-fs547-tomato-fungal-diseases.pdf
+        - print: https://extension.rutgers.edu/fs1124
+          save_as: rutgers-fs1124-vegetable-disease-recommendations.pdf
+        - print: https://extension.rutgers.edu/fs992
+          save_as: rutgers-fs992-growing-hops.pdf
+        # Fact sheets linked from the Community Gardening Series (https://extension.rutgers.edu/community-garden,
+        # DEV 2026-12-04) that are not above. Its video lectures are YouTube embeds, not fetched. FS295 (Beneficial
+        # Insects) is a dead link there; E348 (school gardens) and the USDA school-garden PDF left out.
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs797.pdf
+          save_as: rutgers-fs797-soil-testing.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs811.pdf
+          save_as: rutgers-fs811-home-composting.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs117.pdf
+          save_as: rutgers-fs117-using-leaf-compost.pdf
+        - get: https://njaes.rutgers.edu/sites/default/files/pubs/fs1218.pdf
+          save_as: rutgers-fs1218-rain-barrel-water-for-vegetables.pdf
+        - print: https://extension.rutgers.edu/fs336
+          save_as: rutgers-fs336-soil-testing-for-lead.pdf
+        - print: https://extension.rutgers.edu/fs548
+          save_as: rutgers-fs548-phytophthora.pdf
+        - print: https://extension.rutgers.edu/fs1123
+          save_as: rutgers-fs1123-vegetable-insect-control.pdf
+    license: Rutgers extension publication, free to read; redistribution terms not stated
+    license_status: ambiguous
+    guess: [fine for household copy, size of the 8 printed pages]
+    size_mb: 15
+    size_guess: true
+    dest: 04-food/pdf/gardening/new-jersey/
+    viewer: pdf-shelf
+    start_here: 4
+    sha256: ""
+
+  - id: food-garden-me-franklin
+    category: food
+    name: "SECONDARY gardening guide - University of Maine Cooperative Extension, Franklin County area: Plant from Spring to Fall + Vegetable growing chart; Planting Chart for the Home Vegetable Garden; #2078, #2190, #2751, #2752, #2286, #1143, #2750"
+    title: "Maine vegetable gardening (UMaine)"
+    about: "Planting charts and growing guides for the Franklin County, Maine area."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://extension.umaine.edu/publications/garden-and-yard/
+    extra_urls:
+      - https://extension.umaine.edu/gardening/manual/propagation/plant-from-spring-to-fall/
+      - https://extension.umaine.edu/gardening/wp-content/uploads/sites/5/2016/02/Vegetable-growing-chart.pdf
+      - https://extension.umaine.edu/gardening/manual/planting-chart-home-vegetable-garden/
+      - https://extension.umaine.edu/publications/2751e/
+      - https://extension.umaine.edu/publications/2752e/
+    file_name: "umaine-*.pdf - each bulletin's own PDF where it has one, else the page printed to PDF (#2078 is a paid print booklet, not fetched)"
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://extension.umaine.edu/gardening/manual/propagation/plant-from-spring-to-fall/
+          save_as: umaine-plant-from-spring-to-fall.pdf
+        - get: https://extension.umaine.edu/gardening/wp-content/uploads/sites/5/2016/02/Vegetable-growing-chart.pdf
+          save_as: umaine-vegetable-growing-chart.pdf
+        - print: https://extension.umaine.edu/gardening/manual/planting-chart-home-vegetable-garden/
+          save_as: umaine-planting-chart-home-vegetable-garden.pdf
+        - page: https://extension.umaine.edu/publications/2190e/
+          pdf: '/2190-[^/]*\.pdf$'
+          save_as: umaine-2190-vegetable-varieties.pdf
+        - page: https://extension.umaine.edu/publications/2751e/
+          pdf: '/2751-[^/]*\.pdf$'
+          save_as: umaine-2751-starting-seeds.pdf
+        - page: https://extension.umaine.edu/publications/2752e/
+          pdf: '/2752-[^/]*\.pdf$'
+          save_as: umaine-2752-extending-the-season.pdf
+        - page: https://extension.umaine.edu/publications/2286e/
+          pdf: '/2286-[^/]*\.pdf$'
+          save_as: umaine-2286-testing-your-soil.pdf
+        - page: https://extension.umaine.edu/publications/1143e/
+          pdf: '/1143-[^/]*\.pdf$'
+          save_as: umaine-1143-home-composting.pdf
+        - page: https://extension.umaine.edu/publications/2750e/
+          pdf: '/2750-[^/]*\.pdf$'
+          save_as: umaine-2750-seed-saving.pdf
+    license: UMaine extension publications, free to read; redistribution terms not stated
+    license_status: ambiguous
+    guess: [fine for household copy, size]
+    size_mb: 8
+    size_guess: true
+    dest: 04-food/pdf/gardening/maine-franklin-county/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: Franklin County is inland; use the chart's standard dates, not the coastal ones.
+
+  - id: food-garden-northeast-charts
+    category: food
+    name: Northeast neighbor-state planting charts (UMass, UNH, UVM, UDel, UConn, UMD)
+    title: "Planting charts for nearby states"
+    about: "When to plant vegetables in other Northeast states."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.umass.edu/agriculture-food-environment/home-lawn-garden/fact-sheets/vegetable-planting-chart
+    file_name: one PDF per state, named <state>-planting.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://www.umass.edu/agriculture-food-environment/home-lawn-garden/fact-sheets/vegetable-planting-chart
+          pdf: 'vegetable_planting_chart[^/]*\.pdf$'
+          save_as: ma-planting.pdf
+        - page: https://extension.unh.edu/resource/growing-vegetables-when-plant-your-vegetable-garden-fact-sheet
+          pdf: 'Resource\d+_Rep\d+\.pdf$'
+          save_as: nh-planting.pdf
+        - get: https://www.uvm.edu/d10-files/documents/2024-10/Planting_the_Garden.pdf
+          save_as: vt-planting.pdf
+        - page: https://www.udel.edu/academics/colleges/canr/cooperative-extension/fact-sheets/planning-a-vegetable-garden/
+          pdf: 'Planning-a-vegetable-garden\.pdf$'
+          save_as: de-planting.pdf
+        # Penn State dropped 2026-12-04: its planting guides are not free, and extension.psu.edu refuses
+        # scripts and Chrome. The extra Rutgers fact sheets in food-garden-nj-rutgers replace it.
+        - print: https://homegarden.cahnr.uconn.edu/vegetable-garden-basics-and-plant-selections
+          save_as: ct-planting.pdf
+        - print: https://extension.umd.edu/resource/vegetables-home-garden
+          save_as: md-planting.pdf
+    license: Extension publications, free to read
+    license_status: ambiguous
+    guess: [redistribution, size]
+    size_mb: 4
+    size_guess: true
+    dest: 04-food/pdf/gardening/northeast/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-dietary-guidelines
+    category: food
+    name: Dietary Guidelines for Americans 2025-2030
+    title: "Dietary Guidelines for Americans"
+    about: "What a healthy diet looks like, for every age."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.realfood.gov
+    file_name: "dietary-guidelines-for-americans.pdf (DGA.pdf linked from realfood.gov, the official home since Jan 2026)"
+    latest_rule:
+      type: fetch
+      files:
+        # dietaryguidelines.gov links cdn.realfood.gov/DGA.pdf, which did not answer on 2026-12-03;
+        # realfood.gov links /documents/DGA.pdf (3.4 MB, 10th edition, January 2026).
+        - page: https://www.realfood.gov
+          pdf: '/DGA\.pdf$'
+          save_as: dietary-guidelines-for-americans.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 5
+    size_guess: true
+    dest: 04-food/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  # food nice-to-haves
+
+  - id: food-gardening-se
+    category: food
+    name: Gardening & Landscaping Q&A
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/gardening.stackexchange.com_en_all_2026-10.zim
+    file_name: gardening.stackexchange.com_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: gardening.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 933
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-canadian-prepper-food
+    category: food
+    name: "Canadian Prepper: Prepping Food (video)"
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/videos/canadian-prepper_en_preppingfood_2026-10.zim
+    file_name: canadian-prepper_en_preppingfood_2026-10.zim
+    latest_rule: {type: kiwix, dir: videos, prefix: canadian-prepper_en_preppingfood_}
+    license: YouTube creator's terms
+    license_status: copyrighted
+    guess: [personal use OK]
+    size_mb: 2195
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-trueprepper
+    category: food
+    name: True Prepper (website)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/trueprepper.com_en_all_2026-05.zim
+    file_name: trueprepper.com_en_all_2026-05.zim
+    latest_rule: {type: kiwix, dir: other, prefix: trueprepper.com_en_all_}
+    license: Copyrighted website, archived by Kiwix
+    license_status: copyrighted
+    guess: [personal use OK]
+    size_mb: 1424
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-based-cooking
+    category: food
+    name: based.cooking recipes
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/
+    file_name: rule - newest based.cooking_en_all_*.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: based.cooking_en_all_}
+    license: Public domain
+    license_status: free
+    guess: [license, exact prefix]
+    size_mb: 23
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-foss-cooking
+    category: food
+    name: FOSS cooking recipes
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/foss.cooking_en_all_2026-11.zim
+    file_name: foss.cooking_en_all_2026-11.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: foss.cooking_en_all_}
+    license: CC
+    license_status: free
+    guess: [license, exact prefix]
+    size_mb: 30
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-grimgrains
+    category: food
+    name: GrimGrains (vegan / plant-based recipes)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/
+    file_name: rule - newest grimgrains_en_all_*.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: grimgrains_en_all_}
+    license: CC
+    license_status: free
+    guess: [license]
+    size_mb: 27
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  # food large optional (listed, not in any profile by default; see README)
+
+  - id: food-learning-self-reliance
+    category: food
+    name: "Learning Self-Reliance (video: gardening, beekeeping, homesteading)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/videos/lrnselfreliance_en_all_2026-09.zim
+    file_name: lrnselfreliance_en_all_2026-09.zim
+    latest_rule: {type: kiwix, dir: videos, prefix: lrnselfreliance_en_all_}
+    license: YouTube creator's terms
+    license_status: copyrighted
+    guess: [exact prefix, personal use OK]
+    size_mb: 3974
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-gutenberg-agriculture
+    category: food
+    name: "Project Gutenberg: Agriculture"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-s_2026-11a.zim (Library of Congress class S, Agriculture)
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-s_}
+    license: Public domain
+    license_status: free
+    size_mb: 3422
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+    notes: Historical. Old canning advice is unsafe; follow the USDA guide.
+
+# ---------------------------------------------------------------------------------------------
+# 5. WIKIPEDIA  (approved: usb128 = English top 1M no pictures; usb256 and up = full English with pictures;
+#                usb64 = Simple English with pictures only, no regular English Wikipedia, 2026-12-02;
+#                Simple English Wikipedia only on usb64, DEV 2026-12-13)
+# ---------------------------------------------------------------------------------------------
+
+  - id: wiki-en-top1m-nopic
+    category: wikipedia
+    name: English Wikipedia, top 1 million articles, no pictures
+    tier: must
+    profiles: [usb128]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikipedia/wikipedia_en_top1m_nopic_2026-11.zim
+    file_name: wikipedia_en_top1m_nopic_2026-11.zim
+    latest_rule: {type: kiwix, dir: wikipedia, prefix: wikipedia_en_top1m_nopic_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 23300
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    start_here: 1
+    sha256: ""
+
+  - id: wiki-en-all-maxi
+    category: wikipedia
+    name: English Wikipedia, all articles, with pictures
+    tier: must
+    profiles: [usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_maxi_2026-08.zim
+    file_name: wikipedia_en_all_maxi_2026-08.zim
+    latest_rule: {type: kiwix, dir: wikipedia, prefix: wikipedia_en_all_maxi_}
+    license: CC BY-SA 4.0; images under their own free licenses
+    license_status: free
+    size_mb: 127400
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    start_here: 1
+    sha256: ""
+    notes: Download with the .torrent or .meta4 link (resumes, self-checks). Grows ~4-8 GB a year [GUESS].
+
+  - id: wiki-simple-maxi
+    category: wikipedia
+    name: Simple English Wikipedia, with pictures
+    tier: must
+    profiles: [usb64]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikipedia/wikipedia_en-simple_all_maxi_2026-09.zim
+    file_name: wikipedia_en-simple_all_maxi_2026-09.zim
+    latest_rule: {type: kiwix, dir: wikipedia, prefix: wikipedia_en-simple_all_maxi_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 3121
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    start_here: 2
+    sha256: ""
+
+  - id: wiki-simple-wiktionary
+    category: wikipedia
+    name: Simple English Wiktionary
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wiktionary/wiktionary_en-simple_all_nopic_2026-10.zim
+    file_name: wiktionary_en-simple_all_nopic_2026-10.zim
+    latest_rule: {type: kiwix, dir: wiktionary, prefix: wiktionary_en-simple_all_nopic_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 31
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-wikivoyage-maxi
+    category: wikipedia
+    name: Wikivoyage (maxi)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikivoyage/wikivoyage_en_all_maxi_2026-09.zim
+    file_name: wikivoyage_en_all_maxi_2026-09.zim
+    latest_rule: {type: kiwix, dir: wikivoyage, prefix: wikivoyage_en_all_maxi_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 1100
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-wikisource-nopic
+    category: wikipedia
+    name: Wikisource (no pictures)
+    tier: nice
+    profiles: [usb64]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikisource/wikisource_en_all_nopic_2026-09.zim
+    file_name: wikisource_en_all_nopic_2026-09.zim
+    latest_rule: {type: kiwix, dir: wikisource, prefix: wikisource_en_all_nopic_}
+    license: CC BY-SA 4.0 (public-domain texts)
+    license_status: free
+    size_mb: 3900
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: usb64 only (DEV A1, 2026-12-10, keeps usb64 above 10% free); first to drop on usb64 if space runs short. usb128 and up get wiki-wikisource-maxi instead.
+
+  - id: wiki-wiktionary-nopic
+    category: wikipedia
+    name: English Wiktionary (no pictures)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wiktionary/wiktionary_en_all_nopic_2026-11.zim
+    file_name: wiktionary_en_all_nopic_2026-11.zim
+    latest_rule: {type: kiwix, dir: wiktionary, prefix: wiktionary_en_all_nopic_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 14800
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: Dropped from usb256 by DEV on 2026-12-02 to keep headroom; on usb512 (DEV, 2026-12-06). Size jumped from 9.2 GB in Aug 2026; re-check.
+
+  - id: wiki-wikibooks-maxi
+    category: wikipedia
+    also_in: [repair, food]
+    name: Wikibooks (maxi, includes the Cookbook)
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikibooks/wikibooks_en_all_maxi_2026-10.zim
+    file_name: wikibooks_en_all_maxi_2026-10.zim
+    latest_rule: {type: kiwix, dir: wikibooks, prefix: wikibooks_en_all_maxi_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 4740
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: Listed as a large optional in both repair and food. A Cookbook-only ZIM is a later idea.
+
+# ---------------------------------------------------------------------------------------------
+# 6. USB512 ADDITIONS  (DEV A1, 2026-12-06: full Wiktionary, Wikiversity/Wikiquote/Wikispecies, Gutenberg,
+#    more Stack Exchange, kids' lessons, WikiHow; mdwiki_en_all skipped). Research: project files
+#    research/usb512-sources.md. Sizes from the Kiwix catalog on 2026-12-06. Gutenberg and kids items go in
+#    the existing category folders, no new top-level folder (DEV confirmed 2026-12-08). Wiktionary, Electronics SE and Gutenberg
+#    Agriculture are listed above and only gained the usb512 profile.
+#    Wikiversity was dropped from usb512 and usb1tb (DEV A1 (b), 2026-12-10: thin, LibreTexts textbooks on usb1tb instead).
+# ---------------------------------------------------------------------------------------------
+
+  - id: wiki-wikiquote-maxi
+    category: wikipedia
+    name: "Wikiquote (maxi): quotations"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikiquote/
+    file_name: wikiquote_en_all_maxi_<date>.zim
+    latest_rule: {type: kiwix, dir: wikiquote, prefix: wikiquote_en_all_maxi_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 999
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-wikispecies-maxi
+    category: wikipedia
+    name: "Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/
+    file_name: wikispecies_en_all_maxi_<date>.zim
+    latest_rule: {type: kiwix, dir: other, prefix: wikispecies_en_all_maxi_}
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 3547
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-gutenberg-technology
+    category: repair
+    name: "Project Gutenberg: Technology (building, engineering, crafts, cooking)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-t_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-t_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 9566
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-gutenberg-medicine
+    category: medical
+    name: "Project Gutenberg: Medicine (historical; follow modern medical guides first)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-r_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-r_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 1533
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-science
+    category: wikipedia
+    name: "Project Gutenberg: Science"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-q_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-q_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 12883
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-geography
+    category: wikipedia
+    name: "Project Gutenberg: Geography, anthropology, recreation"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-g_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-g_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 6259
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-education
+    category: wikipedia
+    name: "Project Gutenberg: Education"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-l_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-l_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 451
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-gutenberg-military
+    category: repair
+    name: "Project Gutenberg: Military science (field skills)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-u_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-u_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 906
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-gutenberg-naval
+    category: repair
+    name: "Project Gutenberg: Naval science (boats, seamanship)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-v_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-v_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 812
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-fiction
+    category: wikipedia
+    name: "Project Gutenberg: Fiction and children's books"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pz_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pz_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 14537
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-chemistry-se
+    category: repair
+    name: Chemistry Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: chemistry.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: chemistry.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 420
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-biology-se
+    category: wikipedia
+    name: Biology Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: biology.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: biology.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 425
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-raspberrypi-se
+    category: repair
+    name: Raspberry Pi Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: raspberrypi.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: raspberrypi.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 299
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-money-se
+    category: wikipedia
+    name: Personal Finance & Money Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: money.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: money.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 254
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-earthscience-se
+    category: wikipedia
+    name: Earth Science Q&A (weather, floods, earthquakes)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: earthscience.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: earthscience.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 133
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-pets-se
+    category: medical
+    name: Pets Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: pets.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: pets.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 87
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-fitness-se
+    category: medical
+    name: Physical Fitness Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: fitness.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: fitness.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 80
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: med-parenting-se
+    category: medical
+    name: Parenting Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: parenting.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: parenting.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 60
+    size_guess: false
+    dest: 01-medical/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-crafts-se
+    category: repair
+    name: Arts & Crafts Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: crafts.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: crafts.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 59
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: rep-lifehacks-se
+    category: repair
+    name: Lifehacks Q&A
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: lifehacks.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: lifehacks.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 49
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+
+  - id: food-homebrew-se
+    category: food
+    name: Homebrewing Q&A (fermentation, sanitizing)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/stack_exchange/
+    file_name: homebrew.stackexchange.com_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: stack_exchange, prefix: homebrew.stackexchange.com_en_all_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 37
+    size_guess: false
+    dest: 04-food/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-ted-ed
+    category: wikipedia
+    name: TED-Ed lessons (animated short lessons, video)
+    tier: nice
+    profiles: [usb1tb]   # off usb512 to make room for the Khan Academy pick (DEV A1 (c), 2026-12-10)
+    format: ZIM
+    url: https://download.kiwix.org/zim/ted/
+    file_name: ted_mul_ted-ed_<date>.zim
+    latest_rule: {type: kiwix, dir: ted, prefix: ted_mul_ted-ed_}
+    license: CC BY-NC-ND 4.0
+    license_status: free
+    size_mb: 6381
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-ted-kids
+    category: wikipedia
+    name: TED kids (videos)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/ted/
+    file_name: ted_mul_kids_<date>.zim
+    latest_rule: {type: kiwix, dir: ted, prefix: ted_mul_kids_}
+    license: CC BY-NC-ND 4.0
+    license_status: free
+    size_mb: 3986
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-phet
+    category: wikipedia
+    name: PhET interactive science and math simulations
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/phet/
+    file_name: phet_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: phet, prefix: phet_en_all_}
+    license: CC BY 4.0
+    license_status: free
+    size_mb: 115
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-libretexts-k12
+    category: wikipedia
+    name: K-12 Education LibreTexts (school textbooks)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_k12_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_k12_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 370
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-vikidia
+    category: wikipedia
+    name: Vikidia (encyclopedia for children, maxi)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/vikidia/
+    file_name: vikidia_en_all_maxi_<date>.zim
+    latest_rule: {type: kiwix, dir: vikidia, prefix: vikidia_en_all_maxi_}
+    license: CC BY-SA
+    license_status: free
+    size_mb: 78
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-prunelle
+    category: wikipedia
+    name: Prunelle interactive books for children
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/
+    file_name: prunelle_en_interactive-books_<date>.zim
+    latest_rule: {type: kiwix, dir: other, prefix: prunelle_en_interactive-books_}
+    license: CC BY
+    license_status: free
+    guess: [license]
+    size_mb: 376
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-bookdash
+    category: wikipedia
+    name: Book Dash picture books (read-aloud for young children)
+    tier: nice
+    profiles: [usb1tb]   # off usb512 to make room for the Khan Academy pick (DEV A1 (c), 2026-12-10)
+    format: ZIM
+    url: https://download.kiwix.org/zim/zimit/
+    file_name: booksdash_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: zimit, prefix: booksdash_en_all_}
+    license: CC BY 4.0
+    license_status: free
+    size_mb: 11704
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-khan-household
+    category: wikipedia
+    name: "Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises)"
+    tier: nice
+    profiles: [usb512]
+    format: ZIM
+    url: https://studio.learningequality.org/channels/c9d7f950ab6b5a1199e3d6c10d7f0103
+    file_name: khanacademy_en_household_YYYY-MM-DD.zim (built from the Kolibri channel published that day)
+    # DEV A1 2026-12-10: bundles A (K-8) + B (high school core) + C (life skills), no art history, no college/AP;
+    # research: project files research/khan-trim.md. Kiwix has only the whole 180 GB Khan ZIM (on usb1tb), so
+    # content/kolibri_zim.py prunes the official Kolibri channel to these topics and kolibri2zim (in a pinned
+    # podman image) builds one ZIM. 19.6 GB of channel files on 2026-12-10, before the WebM re-encode.
+    latest_rule:
+      type: fetch
+      files:
+        - kolibri: c9d7f950ab6b5a1199e3d6c10d7f0103
+          save_as: "khanacademy_en_household_{date}.zim"
+          name: khanacademy_en_household
+          title: "Khan Academy (household pick)"
+          description: "K-8 math and reading, high school math, science, history, money skills"
+          keep:
+            - "Math by grade/Kindergarten"
+            - "Math by grade/1st grade"
+            - "Math by grade/2nd grade"
+            - "Math by grade/Get ready for 3rd grade"
+            - "Math by grade/3rd grade"
+            - "Math by grade/Get ready for 4th grade"
+            - "Math by grade/4th grade"
+            - "Math by grade/Get ready for 5th grade"
+            - "Math by grade/5th grade"
+            - "Math by grade/Get ready for 6th grade"
+            - "Math by grade/6th grade"
+            - "Math by grade/Get ready for 7th grade"
+            - "Math by grade/7th grade"
+            - "Math by grade/Get ready for 8th grade"
+            - "Math by grade/8th grade"
+            - "English Language Arts/2nd grade reading & vocabulary"
+            - "English Language Arts/3rd grade reading & vocabulary"
+            - "English Language Arts/Grammar"
+            - "Math/Algebra 1"
+            - "Math/Geometry"
+            - "Math/Algebra 2"
+            - "Math/Trigonometry"
+            - "Math/Precalculus"
+            - "Math/Statistics & probability"
+            - "Science & Engineering/Middle school physics - NGSS"
+            - "Science & Engineering/Physics"
+            - "Science & Engineering/Middle school Earth and space science - NGSS"
+            - "Science & Engineering/Chemistry"
+            - "Science & Engineering/Middle school biology - NGSS"
+            - "Science & Engineering/Biology"
+            - "Science & Engineering/Cosmology & astronomy"
+            - "Arts and humanities/US history"
+            - "Arts and humanities/US government and civics"
+            - "Arts and humanities/World history"
+            - "Life skills/Financial Literacy"
+            - "Life skills/Personal finance"
+            - "Life skills/Internet safety"
+            - "Life skills/Growth mindset"
+            - "Economics/Economics & Personal Finance (VA)"
+    license: CC BY-NC-SA 3.0 US (videos); exercises under Khan Academy's permission for Kolibri
+    license_status: free
+    guess: [size, license]
+    size_mb: 19600
+    size_guess: true
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: Built on the workstation (downloads only the picked videos, then re-encodes them to WebM; hours of CPU). A topic Khan renamed stops the build with the titles that are there; fix keep in the manifest.
+
+  - id: rep-wikihow
+    category: repair
+    name: WikiHow (maxi, last build March 2023)
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/archive/zim/wikihow/wikihow_en_maxi_2023-03.zim
+    file_name: wikihow_en_maxi_2023-03.zim
+    latest_rule: {type: fixed, how: "Kiwix no longer builds wikiHow; the last build stays in the archive folder (no .sha256 published)"}
+    license: CC BY-NC-SA 3.0
+    license_status: free
+    size_mb: 51256
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: Frozen at March 2023. Biggest usb512 addition; first to drop if usb512 runs short of space.
+
+# ---------------------------------------------------------------------------------------------
+# 7. USB1TB ADDITIONS  (DEV A1, 2026-12-06: the thread's pick in research/usb1tb-sources.md: the rest of
+#    Project Gutenberg, the Khan Academy ZIM, Crash Course, Wikisource with pictures in place of no pictures,
+#    plus Wikibooks, Army Publishing Directorate and Learning Self-Reliance, listed above). Catalog sizes 2026-12-06.
+# ---------------------------------------------------------------------------------------------
+
+  - id: wiki-gutenberg-lcc-cdef
+    category: wikipedia
+    name: "Project Gutenberg: History"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-cdef_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-cdef_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 46940
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-n
+    category: wikipedia
+    name: "Project Gutenberg: Fine arts"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-n_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-n_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 16710
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pr
+    category: wikipedia
+    name: "Project Gutenberg: English literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pr_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pr_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 12959
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-ps
+    category: wikipedia
+    name: "Project Gutenberg: American literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-ps_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-ps_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 11588
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-a
+    category: wikipedia
+    name: "Project Gutenberg: General works"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-a_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-a_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 9673
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-b
+    category: wikipedia
+    name: "Project Gutenberg: Philosophy, psychology, religion"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-b_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-b_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 5417
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-h
+    category: wikipedia
+    name: "Project Gutenberg: Social sciences"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-h_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-h_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 4063
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-m
+    category: wikipedia
+    name: "Project Gutenberg: Music and books on music"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-m_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-m_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 3689
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pn
+    category: wikipedia
+    name: "Project Gutenberg: Literature (general)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pn_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pn_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 3056
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pq
+    category: wikipedia
+    name: "Project Gutenberg: French, Italian, Spanish, Portuguese literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pq_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pq_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 2809
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-z
+    category: wikipedia
+    name: "Project Gutenberg: Bibliography, library science"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-z_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-z_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 2506
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pt
+    category: wikipedia
+    name: "Project Gutenberg: Germanic and Scandinavian literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pt_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pt_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 647
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pe
+    category: wikipedia
+    name: "Project Gutenberg: English language"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pe_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pe_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 620
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pa
+    category: wikipedia
+    name: "Project Gutenberg: Greek and Latin language and literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pa_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pa_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 503
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-j
+    category: wikipedia
+    name: "Project Gutenberg: Political science"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-j_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-j_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 478
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-k
+    category: wikipedia
+    name: "Project Gutenberg: Law"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-k_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-k_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 218
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pg
+    category: wikipedia
+    name: "Project Gutenberg: Slavic, Baltic and Albanian languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pg_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pg_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 223
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pj
+    category: wikipedia
+    name: "Project Gutenberg: Oriental languages and literatures"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pj_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pj_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 211
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pc
+    category: wikipedia
+    name: "Project Gutenberg: Romance languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pc_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pc_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 125
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pl
+    category: wikipedia
+    name: "Project Gutenberg: Eastern Asia, Africa, Oceania languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pl_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pl_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 100
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pk
+    category: wikipedia
+    name: "Project Gutenberg: Indo-Iranian languages and literatures"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pk_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pk_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 78
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pb
+    category: wikipedia
+    name: "Project Gutenberg: Modern and Celtic languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pb_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pb_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 62
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-ph
+    category: wikipedia
+    name: "Project Gutenberg: Uralic and Basque languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-ph_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-ph_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 50
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pm
+    category: wikipedia
+    name: "Project Gutenberg: Hyperborean, Indian, and artificial languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pm_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pm_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 46
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-p
+    category: wikipedia
+    name: "Project Gutenberg: Language and literature"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-p_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-p_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 41
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pf
+    category: wikipedia
+    name: "Project Gutenberg: West Germanic languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pf_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pf_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 21
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-gutenberg-lcc-pd
+    category: wikipedia
+    name: "Project Gutenberg: Germanic and Scandinavian languages"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/books/
+    file_name: gutenberg_en_lcc-pd_<date>.zim
+    latest_rule: {type: kiwix, dir: books, prefix: gutenberg_en_lcc-pd_}
+    license: Public domain (US)
+    license_status: free
+    size_mb: 21
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-kids-khanacademy
+    category: wikipedia
+    name: "Khan Academy (English, US curriculum: videos and exercises)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/
+    file_name: khanacademy_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: other, prefix: khanacademy_en_all_}
+    license: CC BY-NC-SA 3.0 US
+    license_status: free
+    size_mb: 180007
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: 2023-03 build, the newest Kiwix has. Biggest usb1tb item; first to drop if space runs short.
+
+  - id: wiki-kids-crashcourse
+    category: wikipedia
+    name: Crash Course (video lessons for teens)
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/other/
+    file_name: crashcourse_en_all_<date>.zim
+    latest_rule: {type: kiwix, dir: other, prefix: crashcourse_en_all_}
+    license: CC BY-NC-SA 4.0
+    license_status: free
+    guess: [license]
+    size_mb: 24750
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-wikisource-maxi
+    category: wikipedia
+    name: Wikisource (with pictures)
+    tier: nice
+    profiles: [usb128, usb256, usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/wikisource/
+    file_name: wikisource_en_all_maxi_<date>.zim
+    latest_rule: {type: kiwix, dir: wikisource, prefix: wikisource_en_all_maxi_}
+    license: CC BY-SA 4.0 (public-domain texts)
+    license_status: free
+    size_mb: 8616
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    notes: Replaces wiki-wikisource-nopic on usb128 and up (DEV A1, 2026-12-10, after the no-pictures file showed no pictures in books). Kiwix catalog 2026-09 build - 222,489 pictures vs 12,306 in nopic. Has the pictures inside the text; the scanned page beside each page on the website is probably not included [GUESS].
+
+  # LibreTexts college textbooks (DEV A1 (b), 2026-12-10, in place of Wikiversity). Content-Length 2026-12-10.
+  - id: wiki-libretexts-bio
+    category: wikipedia
+    name: "LibreTexts: Biology (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_bio_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_bio_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 2241
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-chem
+    category: wikipedia
+    name: "LibreTexts: Chemistry (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_chem_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_chem_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 2183
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-phys
+    category: wikipedia
+    name: "LibreTexts: Physics (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_phys_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_phys_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 560
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-math
+    category: wikipedia
+    name: "LibreTexts: Mathematics (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_math_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_math_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 831
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-stats
+    category: wikipedia
+    name: "LibreTexts: Statistics (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_stats_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_stats_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 216
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-eng
+    category: wikipedia
+    also_in: [repair]
+    name: "LibreTexts: Engineering (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_eng_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_eng_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 678
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-geo
+    category: wikipedia
+    name: "LibreTexts: Geology and Earth science (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_geo_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_geo_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 1188
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+  - id: wiki-libretexts-workforce
+    category: wikipedia
+    also_in: [repair]
+    name: "LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks)"
+    tier: nice
+    profiles: [usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/libretexts/
+    file_name: libretexts.org_en_workforce_<date>.zim
+    latest_rule: {type: kiwix, dir: libretexts, prefix: libretexts.org_en_workforce_}
+    license: Mostly CC BY-NC-SA
+    license_status: ambiguous
+    size_mb: 514
+    size_guess: false
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+
+# ---------------------------------------------------------------------------------------------
+# 8. GAP ADDITIONS  (DEV A1 (b), 2026-12-06: the must-haves and nice-to-haves of research/gap-sources.md,
+#    in every profile. DEV also asked (2026-12-06) that copyrighted and unclear-licence items be downloaded
+#    with instructions for asking permission: see license_status and permission, and PERMISSIONS.txt.)
+#    Sizes are Content-Length checked from the cloud on 2026-12-06 unless size_guess is true.
+#    fema.gov, cisa.gov, aphis.usda.gov and static.e-publishing.af.mil answered 403 to scripts from the
+#    cloud, so archive.org and other copies are used.
+# ---------------------------------------------------------------------------------------------
+
+  - id: med-cert-manual
+    category: medical
+    also_in: [repair]
+    name: "FEMA P-2057 CERT Basic Training Participant Manual (Aug 2019): disaster first aid, triage, small fires, light search and rescue"
+    title: "CERT disaster training manual (FEMA)"
+    about: "Disaster first aid, triage, small fires and light search and rescue."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://em.uci.edu/training/_pdf/cert-participant-manual-english.pdf
+    file_name: fema-p2057-cert-basic-participant-manual-2019.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # UC Irvine's copy of the FEMA file; ready.gov and fema.gov refused scripts from the cloud (403).
+        - get: https://em.uci.edu/training/_pdf/cert-participant-manual-english.pdf
+          save_as: fema-p2057-cert-basic-participant-manual-2019.pdf
+    license: US government, public domain
+    license_status: free
+    guess: [url stays put (a university copy)]
+    size_mb: 5.5
+    size_guess: false
+    dest: 01-medical/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: The free stand-in for the Red Cross first-aid manual (research/gap-sources.md G1).
+
+  - id: med-redcross-fa-manual
+    category: medical
+    name: "American Red Cross First Aid/CPR/AED Participant's Manual (2016 edition, 2015 guidelines)"
+    title: "Red Cross First Aid, CPR and AED"
+    about: "Step by step first aid, CPR and using a defibrillator."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://tesla.mtech.edu/env-health-safety/emergency/docs/FA-CPR_participant_manual.pdf
+    file_name: FA-CPR_participant_manual.pdf (Montana Technological University's emergency-safety copy; 180 pages, checked 2026-12-06)
+    latest_rule:
+      type: fetch
+      files:
+        # No redcross.org PDF exists (the Red Cross sells the manual). Montana Tech posts this copy publicly
+        # for its staff; a plain download, nothing to log in to or get past.
+        - get: https://tesla.mtech.edu/env-health-safety/emergency/docs/FA-CPR_participant_manual.pdf
+          save_as: redcross-first-aid-cpr-aed-participants-manual-2016.pdf
+    license: "Copyright American National Red Cross; reproduction needs its written permission"
+    license_status: copyrighted
+    permission: "American Red Cross, Training Services (redcross.org/take-a-class); the current 2025-guidelines edition is sold at redcross.org/store, item 754200"
+    guess: [url stays put (a university copy)]
+    size_mb: 13.3
+    size_guess: false
+    dest: 01-medical/pdf/
+    viewer: pdf-shelf
+    start_here: 2
+    sha256: ""
+    notes: "Reference.md names this manual. Added under DEV's 2026-12-06 rule (copyrighted items are downloaded for household use, listed in PERMISSIONS.txt). Older guidelines (2015): for CPR rates and steps, the newer ATP 4-02.11 and CERT manual win where they differ."
+
+  - id: med-i-speak-card
+    category: medical
+    name: "\"I Speak...\" Language Identification Flashcard (US Census Bureau, 2004)"
+    title: "\"I Speak...\" language card"
+    about: "Point to a language to find out what language someone speaks."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.utcourts.gov/content/dam/resources/interp/docs/I_Speak.pdf
+    file_name: i-speak-language-identification-card.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # The original www.lep.gov/ISpeakCards2004.pdf now redirects to a web page; Utah courts keep a copy.
+        - get: https://www.utcourts.gov/content/dam/resources/interp/docs/I_Speak.pdf
+          save_as: i-speak-language-identification-card.pdf
+    license: US government, public domain (Utah courts reprint)
+    license_status: free
+    guess: [the Utah copy is unchanged from the Census card]
+    size_mb: 0.33
+    size_guess: false
+    dest: 01-medical/pdf/phrases/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-phrasebooks
+    category: medical
+    name: "Wikivoyage phrasebooks printed to PDF: Spanish, Portuguese, Mandarin Chinese (DEV A1, 2026-12-06)"
+    title: "Phrasebooks: Spanish, Portuguese, Chinese"
+    about: "Everyday and emergency phrases to talk with people who speak these languages."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://en.wikivoyage.org/wiki/Spanish_phrasebook
+    extra_urls:
+      - https://en.wikivoyage.org/wiki/Portuguese_phrasebook
+      - https://en.wikivoyage.org/wiki/Chinese_phrasebook
+    file_name: phrasebook-spanish.pdf, phrasebook-portuguese.pdf, phrasebook-chinese.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - print: https://en.wikivoyage.org/wiki/Spanish_phrasebook
+          save_as: phrasebook-spanish.pdf
+        - print: https://en.wikivoyage.org/wiki/Portuguese_phrasebook
+          save_as: phrasebook-portuguese.pdf
+        - print: https://en.wikivoyage.org/wiki/Chinese_phrasebook
+          save_as: phrasebook-chinese.pdf
+    license: CC BY-SA 4.0
+    license_status: free
+    size_mb: 3
+    size_guess: true
+    dest: 01-medical/pdf/phrases/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: Few medical lines (Spanish and Portuguese 3, Chinese 7; checked 2026-12-06). No free multi-language medical phrasebook was found.
+
+  - id: med-who-bec
+    category: medical
+    name: "WHO-ICRC Basic Emergency Care: approach to the acutely ill and injured, participant workbook (2018)"
+    title: "Basic Emergency Care (WHO)"
+    about: "Checking and treating badly ill or injured people, step by step."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://iris.who.int/handle/10665/275635
+    file_name: who-icrc-basic-emergency-care-2018.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # The server answers HEAD with 500 (plan shows the size as unknown); GET works.
+        - get: https://iris.who.int/bitstreams/63432b9f-8808-44c5-9692-cea717c0cbda/download
+          save_as: who-icrc-basic-emergency-care-2018.pdf
+          open: https://iris.who.int/handle/10665/275635
+    license: CC BY-NC-SA 3.0 IGO
+    license_status: free
+    size_mb: 4.3
+    size_guess: false
+    dest: 01-medical/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: med-ship-captains-guide
+    category: medical
+    name: "The Ship Captain's Medical Guide (UK Maritime and Coastguard Agency, 15 chapter PDFs)"
+    title: "The Ship Captain's Medical Guide"
+    about: "Medical care far from a doctor, written for ship crews."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.gov.uk/government/publications/the-ship-captains-medical-guide
+    file_name: mcga-shs_capt_guide_*.pdf (gov.uk's file names)
+    latest_rule:
+      type: fetch
+      files:
+        - crawl: https://www.gov.uk/government/publications/the-ship-captains-medical-guide
+          pattern: '^https://assets\.publishing\.service\.gov\.uk/.*\.pdf$'
+    license: UK Open Government Licence v3.0
+    license_status: free
+    size_mb: 11.7
+    size_guess: false
+    dest: 01-medical/pdf/ship-captains-medical-guide/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-afh-10-644-sere
+    category: repair
+    also_in: [food]
+    name: "US Air Force AFH 10-644 SERE Operations (27 Mar 2017): signaling, rescue, navigation, food and trapping, shelter, fire, water"
+    title: "Air Force survival and signaling (SERE)"
+    about: "Signaling for rescue, navigation, shelter, fire, water and food."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://static.e-publishing.af.mil/production/1/af_a3/publication/afh10-644/afh10-644.pdf
+    file_name: afh10-644-sere-operations-2017.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # e-publishing.af.mil (403) and irp.fas.org (Cloudflare 202) refuse scripts; archive.org copy.
+        - get: https://archive.org/download/afh-10-644-sere-operations-27-mar-2017/AFH%2010-644%20SERE%20Operations%2027Mar2017.pdf
+          save_as: afh10-644-sere-operations-2017.pdf
+    license: US government; "There are no releasability restrictions on this publication"
+    license_status: free
+    size_mb: 46.9
+    size_guess: false
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-fm-3-05-70-survival
+    category: repair
+    also_in: [food]
+    name: "US Army FM 3-05.70 Survival (May 2002), with the illustrated edible, medicinal and poisonous plants appendices"
+    title: "Army survival manual (2002), with plant pictures"
+    about: "Survival skills and pictures of edible, medicinal and poisonous plants."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://archive.org/details/fm-3-05.70-survival-2002
+    file_name: fm3-05-70-survival-2002.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://archive.org/download/fm-3-05.70-survival-2002/FM%203-05.70%20Survival%20%202002.pdf
+          save_as: fm3-05-70-survival-2002.pdf
+    license: "US government work, but marked 'Distribution authorized to U.S. Government agencies and their contractors only' (2003)"
+    license_status: restricted
+    permission: "Ask the US Army (the proponent named in the manual, the John F. Kennedy Special Warfare Center and School) before sharing it; ATP 3-50.21 (2018) is its unrestricted replacement."
+    size_mb: 21
+    size_guess: false
+    dest: 03-repair/pdf/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: Added on DEV's 2026-12-06 instruction (download unclear or restricted items, with permission notes). Household copy only.
+
+  - id: rep-nifog
+    category: repair
+    name: "CISA National Interoperability Field Operations Guide (NIFOG) v2.02: FRS, GMRS, MURS, CB, marine, NOAA weather and ham channels"
+    title: "Radio channels guide (NIFOG)"
+    about: "FRS, GMRS, CB, marine, weather and ham radio channels."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.cisa.gov/resources-tools/resources/nifog
+    file_name: nifog-v2.02.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://archive.org/download/national-interoperability-field-operations-guide-nifog-version-2.02/National%20Interoperability%20Field%20Operations%20Guide%20%28NIFOG%29%20Version%202.02.pdf
+          save_as: nifog-v2.02.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 6.7
+    size_guess: false
+    dest: 03-repair/pdf/radio/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-auxfog
+    category: repair
+    name: "CISA Auxiliary Communications Field Operations Guide (AUXFOG) v1.1, June 2016"
+    title: "Auxiliary radio guide (AUXFOG)"
+    about: "Channels and procedures for amateur and backup radio operators."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.cisa.gov/sites/default/files/publications/AUXFOG%20June%202016%20-%20508%20Reviewed%20-%20Final%20(2-16-17).pdf
+    file_name: auxfog-2016.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://archive.org/download/auxiliary-communications-field-operations-guide-auxfog-2016/Auxiliary%20Communications%20Field%20Operations%20Guide%20%28AUXFOG%29%20%282016%29.pdf
+          save_as: auxfog-2016.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 3.4
+    size_guess: false
+    dest: 03-repair/pdf/radio/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-ncvec-pools
+    category: repair
+    name: "Amateur radio exam question pools (NCVEC): Technician 2026-2030, General 2023-2027, Extra 2024-2028, with diagrams"
+    title: "Ham radio exam questions"
+    about: "Every question for the Technician, General and Extra licence exams."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://ncvec.org/index.php/2026-2030-technician-question-pool
+    extra_urls:
+      - https://ncvec.org/index.php/2023-2027-general-question-pool-release
+      - https://ncvec.org/index.php/2024-2028-extra-class-question-pool-release
+    file_name: ham-pool-*.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # Each page lists the newest errata first, so the first matching link is the current pool.
+        - page: https://ncvec.org/index.php/2026-2030-technician-question-pool
+          pdf: '(?i)technician(%20| )pool(%20| )and(%20| )syllabus[^/]*\.pdf$'
+          save_as: ham-pool-technician-2026-2030.pdf
+          do: Download the newest "Technician Pool and Syllabus" PDF (the first one listed, not the .docx).
+        - page: https://ncvec.org/index.php/2026-2030-technician-question-pool
+          pdf: '(?i)technician(%20| )pool(%20| )\d+(%20| )diagrams?\.pdf$'
+          save_as: ham-pool-technician-2026-2030-diagrams.pdf
+          do: Download the "Technician Pool Diagrams" PDF.
+        - page: https://ncvec.org/index.php/2023-2027-general-question-pool-release
+          pdf: '(?i)general(%20| )class(%20| )pool[^/]*\.pdf$'
+          save_as: ham-pool-general-2023-2027.pdf
+          do: Download the newest "General Class Pool and Syllabus" PDF (the first one listed, not the .docx).
+        - get: https://www.ncvec.org/downloads/G7-1.pdf
+          save_as: ham-pool-general-2023-2027-diagram-g7-1.pdf
+        - page: https://ncvec.org/index.php/2024-2028-extra-class-question-pool-release
+          pdf: '(?i)extra(%20| )class(%20| )question(%20| )pool[^/]*\.pdf$'
+          save_as: ham-pool-extra-2024-2028.pdf
+          do: Download the newest "Extra Class Question Pool and Syllabus" PDF (the first one listed, not the .docx).
+        - page: https://ncvec.org/index.php/2024-2028-extra-class-question-pool-release
+          pdf: '(?i)extra_figures[^/]*\.pdf$'
+          save_as: ham-pool-extra-2024-2028-figures.pdf
+          do: Download the "Extra Figures" PDF.
+    license: Public domain (released by the NCVEC Question Pool Committee)
+    license_status: free
+    size_mb: 2.3
+    size_guess: false
+    dest: 03-repair/pdf/radio/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-fema-p320
+    category: repair
+    name: "FEMA P-320 Taking Shelter from the Storm: building a safe room for your home (5th ed., March 2021)"
+    title: "Building a safe room (FEMA)"
+    about: "How to build a storm shelter or safe room in your home."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.fema.gov/sites/default/files/documents/fema_taking-shelter-from-the-storm_p-320.pdf
+    file_name: fema-p320-taking-shelter-from-the-storm-2021.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # fema.gov (Dec 2024 6th ed.) refused scripts from the cloud; the Texas emergency management copy
+        # of the 5th edition works.
+        - get: https://newtools.cira.state.tx.us/upload/page/12213/docs/SR/FEMA%20Publication%20P-320.pdf
+          save_as: fema-p320-taking-shelter-from-the-storm-2021.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 15.3
+    size_guess: false
+    dest: 03-repair/pdf/home-security/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-home-security-checklists
+    category: repair
+    name: "Police burglary-prevention checklists: Montgomery Township Police (NJ) and Ross Police Department (CA)"
+    title: "Home security checklists"
+    about: "Police checklists to make a house harder to break into."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.montgomerynj.gov/CivicAlerts.asp?AID=27
+    extra_urls:
+      - https://www.townofrossca.gov/sites/default/files/fileattachments/police/page/368/home_security_checklist.pdf
+    file_name: montgomery-nj-burglary-prevention-checklist.pdf, ross-ca-home-security-checklist.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - print: https://www.montgomerynj.gov/CivicAlerts.asp?AID=27
+          save_as: montgomery-nj-burglary-prevention-checklist.pdf
+        - get: https://www.townofrossca.gov/sites/default/files/fileattachments/police/page/368/home_security_checklist.pdf
+          save_as: ross-ca-home-security-checklist.pdf
+    license: Local police department pages; no licence or copyright statement
+    license_status: ambiguous
+    permission: "Ask Montgomery Township Police (Somerset County, NJ) and the Ross Police Department (Marin County, CA) through their web pages."
+    size_mb: 0.5
+    size_guess: true
+    dest: 03-repair/pdf/home-security/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: DEV A1 2026-12-06 (home fortification = weather hardening and burglary prevention).
+
+  - id: rep-fcc-rules
+    category: repair
+    name: "FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), CFR 2025 edition"
+    title: "Radio rules (FCC)"
+    about: "The rules for ham, FRS, GMRS, CB and MURS radio."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part97.pdf
+    extra_urls:
+      - https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part95.pdf
+    file_name: 47cfr-part97-amateur.pdf, 47cfr-part95-personal-radio.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # The yearly edition is in the link; bump the year when a newer CFR edition is out.
+        - get: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part97.pdf
+          save_as: 47cfr-part97-amateur.pdf
+        - get: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part95.pdf
+          save_as: 47cfr-part95-personal-radio.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 0.82
+    size_guess: false
+    dest: 03-repair/pdf/radio/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: rep-urban-prepper
+    category: repair
+    name: "Urban Prepper (video)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/videos/urban-prepper_en_all_2026-11a.zim
+    file_name: urban-prepper_en_all_2026-11a.zim
+    latest_rule: {type: kiwix, dir: videos, prefix: urban-prepper_en_all_}
+    license: YouTube creator's terms
+    license_status: copyrighted
+    size_mb: 2183
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: Left out of research/gap-sources.md for its licence; added after DEV's 2026-12-06 instruction, on usb512 and usb1tb only (DEV A1 - Yes, 2026-12-06).
+
+  - id: rep-s2underground
+    category: repair
+    name: "S2 Underground (video: communications and field radio)"
+    tier: nice
+    profiles: [usb512, usb1tb]
+    format: ZIM
+    url: https://download.kiwix.org/zim/videos/s2underground_en_all_2026-10.zim
+    file_name: s2underground_en_all_2026-10.zim
+    latest_rule: {type: kiwix, dir: videos, prefix: s2underground_en_all_}
+    license: YouTube creator's terms
+    license_status: copyrighted
+    size_mb: 5492
+    size_guess: false
+    dest: 03-repair/
+    viewer: kiwix
+    sha256: ""
+    notes: As rep-urban-prepper. Aimed at "intelligence tradecraft" more than family preparedness.
+
+  - id: food-foraging-umaine
+    category: food
+    name: "UMaine Extension foraging bulletins: #4198 Facts on Fiddleheads, #4060 Edible Wild Greens in Maine, #2540 Ostrich Fern Fiddleheads"
+    title: "Wild greens and fiddleheads (UMaine)"
+    about: "Finding and safely eating fiddleheads and wild greens."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://extension.umaine.edu/publications/4198e/
+    extra_urls:
+      - https://extension.umaine.edu/publications/4060e/
+      - https://extension.umaine.edu/publications/2540e/
+    file_name: umaine-<number>-*.pdf (the bulletin's PDF if the page links one, else the page printed)
+    latest_rule:
+      type: fetch
+      files:
+        - page: https://extension.umaine.edu/publications/4198e/
+          pdf: '/4198-[^/]*\.pdf$'
+          save_as: umaine-4198-facts-on-fiddleheads.pdf
+        - page: https://extension.umaine.edu/publications/4060e/
+          pdf: '/4060-[^/]*\.pdf$'
+          save_as: umaine-4060-edible-wild-greens.pdf
+        - page: https://extension.umaine.edu/publications/2540e/
+          pdf: '/2540-[^/]*\.pdf$'
+          save_as: umaine-2540-ostrich-fern-fiddleheads.pdf
+    license: UMaine extension publications, free to read; redistribution terms not stated
+    license_status: ambiguous
+    size_mb: 1.5
+    size_guess: true
+    dest: 04-food/pdf/foraging/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-livestock-umaine
+    category: food
+    name: "UMaine Extension backyard poultry and meat-rabbit bulletins (#2104, #2219, #2221, #2222, #2220, #2072, #2113, #2227, #2235, #2223, #12, #1044, #1117)"
+    title: "Backyard chickens and rabbits (UMaine)"
+    about: "Raising poultry and meat rabbits at home."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    multi_file: true
+    url: https://extension.umaine.edu/livestock/poultry/
+    extra_urls:
+      - https://extension.umaine.edu/publications/1044e/
+    file_name: umaine-<number>-*.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - {page: "https://extension.umaine.edu/publications/2104e/", pdf: '/2104-[^/]*\.pdf$', save_as: umaine-2104-choosing-a-breed.pdf}
+        - {page: "https://extension.umaine.edu/publications/2219e/", pdf: '/2219-[^/]*\.pdf$', save_as: umaine-2219-giving-chicks-a-good-start.pdf}
+        - {page: "https://extension.umaine.edu/publications/2221e/", pdf: '/2221-[^/]*\.pdf$', save_as: umaine-2221-starting-healthy-chicks.pdf}
+        - {page: "https://extension.umaine.edu/publications/2222e/", pdf: '/2222-[^/]*\.pdf$', save_as: umaine-2222-nutrition-backyard-chickens.pdf}
+        - {page: "https://extension.umaine.edu/publications/2220e/", pdf: '/2220-[^/]*\.pdf$', save_as: umaine-2220-small-scale-poultry-best-practices.pdf}
+        - {page: "https://extension.umaine.edu/publications/2072e/", pdf: '/2072-[^/]*\.pdf$', save_as: umaine-2072-hatching-your-own-chicks.pdf}
+        - {page: "https://extension.umaine.edu/publications/2113e/", pdf: '/2113-[^/]*\.pdf$', save_as: umaine-2113-pecking-and-cannibalism.pdf}
+        - {page: "https://extension.umaine.edu/publications/2227e/", pdf: '/2227-[^/]*\.pdf$', save_as: umaine-2227-lighting-small-flocks.pdf}
+        - {page: "https://extension.umaine.edu/publications/2235e/", pdf: '/2235-[^/]*\.pdf$', save_as: umaine-2235-on-farm-poultry-processing.pdf}
+        - {page: "https://extension.umaine.edu/publications/2223e/", pdf: '/2223-[^/]*\.pdf$', save_as: umaine-2223-poultry-yields.pdf}
+        - {page: "https://extension.umaine.edu/publications/12e/", pdf: '/12-[^/]*\.pdf$', save_as: umaine-0012-safe-disposal-of-poultry.pdf}
+        - {page: "https://extension.umaine.edu/publications/1044e/", pdf: '/1044-[^/]*\.pdf$', save_as: umaine-1044-backyard-meat-rabbits.pdf}
+        - {page: "https://extension.umaine.edu/publications/1117e/", pdf: '/1117-[^/]*\.pdf$', save_as: umaine-1117-rabbit-skills-checklist.pdf}
+    license: UMaine extension publications, free to read; redistribution terms not stated
+    license_status: ambiguous
+    size_mb: 7
+    size_guess: true
+    dest: 04-food/pdf/livestock/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-fao-poultry
+    category: food
+    name: "FAO Small-scale poultry production: technical guide (2004)"
+    title: "Small-scale poultry keeping (FAO)"
+    about: "Housing, feeding and caring for a small flock."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.fao.org/4/y5169e/y5169e00.htm
+    file_name: fao-small-scale-poultry-production-2004.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://www.fao.org/4/y5169e/y5169e00.pdf
+          save_as: fao-small-scale-poultry-production-2004.pdf
+    license: FAO, all rights reserved; FAO's notice of that time allows non-commercial copying with credit
+    license_status: ambiguous
+    guess: [licence notice not confirmed in the PDF]
+    size_mb: 0.56
+    size_guess: false
+    dest: 04-food/pdf/livestock/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-fao-rabbit
+    category: food
+    name: "FAO The rabbit: husbandry, health and production (revised 1997)"
+    title: "Raising rabbits (FAO)"
+    about: "Housing, feeding, breeding and health of rabbits."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.fao.org/4/t1690e/t1690e.pdf
+    file_name: fao-the-rabbit-husbandry-health-production-1997.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - get: https://www.fao.org/4/t1690e/t1690e.pdf
+          save_as: fao-the-rabbit-husbandry-health-production-1997.pdf
+    license: FAO, all rights reserved; non-commercial copying usually allowed with credit
+    license_status: ambiguous
+    guess: [licence notice not checked]
+    size_mb: 15.2
+    size_guess: false
+    dest: 04-food/pdf/livestock/
+    viewer: pdf-shelf
+    sha256: ""
+
+  - id: food-aphis-biosecurity
+    category: food
+    name: "USDA APHIS Defend the Flock biosecurity checklist (GPO copy)"
+    title: "Keeping your flock healthy (USDA)"
+    about: "A checklist to keep diseases away from chickens."
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.govinfo.gov/app/details/GOVPUB-A-PURL-gpo114505
+    file_name: usda-aphis-defend-the-flock-checklist.pdf
+    latest_rule:
+      type: fetch
+      files:
+        # aphis.usda.gov refused scripts from the cloud (403); govinfo.gov copy.
+        - get: https://www.govinfo.gov/content/pkg/GOVPUB-A-PURL-gpo114505/pdf/GOVPUB-A-PURL-gpo114505.pdf
+          save_as: usda-aphis-defend-the-flock-checklist.pdf
+    license: US government, public domain
+    license_status: free
+    size_mb: 1.8
+    size_guess: false
+    dest: 04-food/pdf/livestock/
+    viewer: pdf-shelf
+    sha256: ""

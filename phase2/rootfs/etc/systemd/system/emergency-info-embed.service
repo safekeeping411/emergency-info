@@ -1,0 +1,14 @@
+[Unit]
+Description=emergency-info: meaning model for the Ask a question page (localhost only)
+After=emergency-info-pages.service
+
+[Service]
+ExecStart=/usr/local/lib/emergency-info/embed-start.sh
+DynamicUser=yes
+# Below Kiwix, nginx and the desktop: sorting answers by meaning is the least urgent work.
+Nice=10
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

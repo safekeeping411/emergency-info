@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Browse files
+Comment=Look at every file on the drive (read-only)
+Exec=thunar /srv/info
+Icon=folder
+Terminal=false

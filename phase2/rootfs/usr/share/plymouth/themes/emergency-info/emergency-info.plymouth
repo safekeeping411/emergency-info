@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Emergency Info
+Description=emergency-info boot splash: a dark-blue screen with "Emergency Info" (picture from phase2/branding/)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/emergency-info
+ScriptFile=/usr/share/plymouth/themes/emergency-info/emergency-info.script

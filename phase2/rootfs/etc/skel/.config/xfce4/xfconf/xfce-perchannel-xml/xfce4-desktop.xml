@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- emergency-info desktop wallpaper for the live user (copied from /etc/skel at boot).
+     The picture is phase2/branding/wallpaper.png, copied in by phase2/build-mint.sh.
+     Old-style monitor0..2 keys, as Mint's own default uses: xfdesktop copies them to whatever
+     the laptop's screens are called (eDP-1, HDMI-1, ...) the first time it starts.
+     image-style 5 = zoomed: fill the screen, keeping the picture's shape. -->
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="image-path" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-single-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="image-style" type="int" value="5"/>
+      </property>
+      <property name="monitor1" type="empty">
+        <property name="image-path" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-single-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="image-style" type="int" value="5"/>
+      </property>
+      <property name="monitor2" type="empty">
+        <property name="image-path" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="last-single-image" type="string" value="/usr/share/backgrounds/emergency-info/wallpaper.png"/>
+        <property name="image-style" type="int" value="5"/>
+      </property>
+    </property>
+  </property>
+</channel>

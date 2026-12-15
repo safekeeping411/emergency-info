@@ -1,0 +1,161 @@
+diff -ruN a/fuse/main.c b/fuse/main.c
+--- a/fuse/main.c
++++ b/fuse/main.c
+@@ -539,20 +539,6 @@
+ }
+ #endif
+ 
+-#if defined(__linux__)
+-static char* add_blksize_option(char* options, long cluster_size)
+-{
+-	long page_size = sysconf(_SC_PAGESIZE);
+-	char blksize[20];
+-
+-	if (page_size < 1)
+-		page_size = 0x1000;
+-
+-	snprintf(blksize, sizeof(blksize), "%ld", MIN(page_size, cluster_size));
+-	return add_option(options, "blksize", blksize);
+-}
+-#endif
+-
+ static char* add_fuse_options(char* options, const char* spec, bool ro)
+ {
+ 	options = add_fsname_option(options, spec);
+@@ -565,9 +551,6 @@
+ 	options = add_user_option(options);
+ 	if (options == NULL)
+ 		return NULL;
+-	options = add_blksize_option(options, CLUSTER_SIZE(*ef.sb));
+-	if (options == NULL)
+-		return NULL;
+ #endif
+ 	return options;
+ }
+@@ -618,9 +601,8 @@
+ #if FUSE_USE_VERSION < 30 && (defined(__linux__) || defined(__FreeBSD__))
+ 			"big_writes,"
+ #endif
+-#if defined(__linux__)
+-			"blkdev,"
+-#endif
++/* emergency-info: no "blkdev" (fuseblk), which a user namespace may not
++   mount (rootless podman); the file system is a plain file there */
+ 			"default_permissions");
+ 	exfat_options = strdup("ro_fallback");
+ 	if (fuse_options == NULL || exfat_options == NULL)
+diff -ruN a/libexfat/exfat.h b/libexfat/exfat.h
+--- a/libexfat/exfat.h
++++ b/libexfat/exfat.h
+@@ -155,6 +155,7 @@
+ int exfat_fsync(struct exfat_dev* dev);
+ enum exfat_mode exfat_get_mode(const struct exfat_dev* dev);
+ off_t exfat_get_size(const struct exfat_dev* dev);
++int exfat_set_window(struct exfat_dev* dev, off_t offset, off_t size);
+ off_t exfat_seek(struct exfat_dev* dev, off_t offset, int whence);
+ ssize_t exfat_read(struct exfat_dev* dev, void* buffer, size_t size);
+ ssize_t exfat_write(struct exfat_dev* dev, const void* buffer, size_t size);
+diff -ruN a/libexfat/io.c b/libexfat/io.c
+--- a/libexfat/io.c
++++ b/libexfat/io.c
+@@ -50,6 +50,7 @@
+ 	int fd;
+ 	enum exfat_mode mode;
+ 	off_t size; /* in bytes */
++	off_t offset; /* emergency-info: start of the file system in the file */
+ #ifdef USE_UBLIO
+ 	off_t pos;
+ 	ublio_filehandle_t ufh;
+@@ -118,6 +119,7 @@
+ 		exfat_error("failed to allocate memory for device structure");
+ 		return NULL;
+ 	}
++	dev->offset = 0;
+ 
+ 	switch (mode)
+ 	{
+@@ -284,6 +286,40 @@
+ 	return dev;
+ }
+ 
++/* emergency-info: use only bytes [offset, offset + size) of the file, so that
++   partition 1 of a whole-drive image file mounts in place (no loop device).
++   size 0 means to the end of the file. Reads and writes outside the window
++   are refused. */
++int exfat_set_window(struct exfat_dev* dev, off_t offset, off_t size)
++{
++	if (offset < 0 || size < 0 || offset % 512 != 0 || size % 512 != 0)
++	{
++		exfat_error("offset and size must be multiples of 512");
++		return -EINVAL;
++	}
++	if (offset >= dev->size || size > dev->size - offset)
++	{
++		exfat_error("offset %jd + size %jd is past the end (%jd bytes)",
++				(intmax_t) offset, (intmax_t) size, (intmax_t) dev->size);
++		return -EINVAL;
++	}
++	dev->offset = offset;
++	dev->size = size ? size : dev->size - offset;
++	return 0;
++}
++
++static bool in_window(const struct exfat_dev* dev, size_t size, off_t offset)
++{
++	if (offset < 0 || offset > dev->size || (off_t) size > dev->size - offset)
++	{
++		exfat_error("refused I/O outside the file system: %zu bytes at %jd "
++				"(size %jd)", size, (intmax_t) offset, (intmax_t) dev->size);
++		errno = EIO;
++		return false;
++	}
++	return true;
++}
++
+ int exfat_close(struct exfat_dev* dev)
+ {
+ 	int rc = 0;
+@@ -370,6 +406,9 @@
+ ssize_t exfat_pread(struct exfat_dev* dev, void* buffer, size_t size,
+ 		off_t offset)
+ {
++	if (!in_window(dev, size, offset))
++		return -1;
++	offset += dev->offset;
+ #ifdef USE_UBLIO
+ 	return ublio_pread(dev->ufh, buffer, size, offset);
+ #else
+@@ -380,6 +419,9 @@
+ ssize_t exfat_pwrite(struct exfat_dev* dev, const void* buffer, size_t size,
+ 		off_t offset)
+ {
++	if (!in_window(dev, size, offset))
++		return -1;
++	offset += dev->offset;
+ #ifdef USE_UBLIO
+ 	return ublio_pwrite(dev->ufh, (void*) buffer, size, offset);
+ #else
+diff -ruN a/libexfat/mount.c b/libexfat/mount.c
+--- a/libexfat/mount.c
++++ b/libexfat/mount.c
+@@ -199,6 +199,20 @@
+ 	ef->dev = exfat_open(spec, mode);
+ 	if (ef->dev == NULL)
+ 		return -ENODEV;
++	if (get_option(options, "offset") || get_option(options, "size"))
++	{
++		/* emergency-info: a file system inside a bigger file (drive image) */
++		const char* o = get_option(options, "offset");
++		const char* z = get_option(options, "size");
++		rc = exfat_set_window(ef->dev,
++				o ? (off_t) strtoll(o, NULL, 10) : 0,
++				z ? (off_t) strtoll(z, NULL, 10) : 0);
++		if (rc != 0)
++		{
++			exfat_close(ef->dev);
++			return rc;
++		}
++	}
+ 	if (exfat_get_mode(ef->dev) == EXFAT_MODE_RO)
+ 	{
+ 		if (mode == EXFAT_MODE_ANY)

@@ -1,0 +1,10 @@
+# Packages added to the laptop system from Mint's repositories (phase2/chroot-setup.sh installs them
+# with --no-install-recommends). One per line; "#" starts a comment.
+nginx        # web server: home page, PDF shelf, map page (HTTP Range for PMTiles and PDFs)
+libjs-pdf    # PDF.js viewer (/pdfjs/): phones read PDFs in the page instead of downloading them (Apache-2.0, about 12 MB installed)
+wmctrl       # maximizes the Firefox window at login
+dnsmasq-base # Phase 3 hotspot: NetworkManager's "shared" mode runs dnsmasq for DHCP and DNS (Mint has it; listed to be sure)
+nftables     # Phase 3 hotspot: firewall so phones reach only DHCP, DNS and the web server
+libavcodec60 # MP4 (H.264) video in Firefox: the Khan Academy pick keeps Khan's own mp4 files (DEV A1 2026-12-10); celluloid's removal may take it otherwise
+# Not packages: kiwix-serve and kiwix-manage come from Kiwix's official static build (/opt/kiwix),
+# pinned in build-mint.sh (KIWIX_VERSION).

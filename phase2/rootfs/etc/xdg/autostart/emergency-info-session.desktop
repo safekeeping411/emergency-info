@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=emergency-info session setup
+Exec=/usr/local/lib/emergency-info/session-setup.sh
+OnlyShowIn=XFCE;

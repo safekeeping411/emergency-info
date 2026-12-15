@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Shut down
+Comment=Turn the laptop off. Nothing needs saving.
+Exec=xfce4-session-logout --halt
+Icon=system-shutdown
+Terminal=false

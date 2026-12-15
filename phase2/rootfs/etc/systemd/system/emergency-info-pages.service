@@ -1,0 +1,13 @@
+[Unit]
+Description=emergency-info: mount the content read-only and build the home page
+After=local-fs.target systemd-udev-settle.service
+Before=nginx.service emergency-info-kiwix.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/emergency-info/start.sh
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

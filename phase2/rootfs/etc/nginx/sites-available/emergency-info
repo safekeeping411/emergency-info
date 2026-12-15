@@ -1,0 +1,12 @@
+# emergency-info home page, PDF shelf and content files, for this laptop (127.0.0.1 only).
+# What is served is in /etc/nginx/snippets/emergency-info-site.conf.
+server {
+    listen 127.0.0.1:80 default_server;
+    server_name _;
+    include /etc/nginx/snippets/emergency-info-site.conf;
+}
+
+# Phase 3: while the WiFi hotspot runs, hotspot.sh writes the phones' server here (and removes it when
+# the hotspot stops). A pattern that matches no file is fine for nginx, so nothing is served to the
+# WiFi without the hotspot.
+include /run/emergency-info/nginx-hotspot*.conf;

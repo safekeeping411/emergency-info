@@ -1,0 +1,26 @@
+/* Print style for START-HERE.pdf (rendered by WeasyPrint). Letter paper, black and white friendly. */
+@page {
+  size: Letter;
+  margin: 0.5in 0.55in 0.55in 0.55in;
+  @bottom-center { content: "START HERE  -  page " counter(page) " of " counter(pages); font-size: 8pt; color: #444; }
+}
+html { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 9.4pt; line-height: 1.25; color: #000; }
+body { margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 4pt 0; border-bottom: 2.5pt solid #000; padding-bottom: 2pt; }
+h2 { font-size: 12pt; margin: 7pt 0 3pt 0; border-bottom: 0.8pt solid #000; padding-bottom: 1pt; page-break-after: avoid; }
+p { margin: 3pt 0; }
+ul, ol { margin: 2pt 0 3pt 0; padding-left: 15pt; }
+li { margin: 1pt 0; }
+li > ul { margin: 1pt 0; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #eee; padding: 0 1.5pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0; page-break-inside: avoid; }
+th, td { border: 0.6pt solid #555; padding: 1pt 4pt; text-align: left; vertical-align: top; }
+th { background: #ddd; }
+.box { border: 1pt solid #000; padding: 3pt 6pt; margin: 5pt 0; page-break-inside: avoid; }
+.box.warn { border-width: 2pt; background: #f0f0f0; }
+.box p { margin: 1pt 0; }
+.page-break { page-break-after: always; height: 0; }
+.hint { font-style: italic; color: #333; }
+.notes p { margin: 10pt 0 0 0; }
+.notes .line { display: block; border-bottom: 0.6pt solid #000; height: 18pt; }
+.notes p > strong + .line { display: inline-block; width: 55%; height: 12pt; vertical-align: bottom; margin-left: 4pt; }

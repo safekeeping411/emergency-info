@@ -1,0 +1,21 @@
+{
+  "policies": {
+    "Homepage": {"URL": "http://localhost/", "StartPage": "homepage"},
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "DontCheckDefaultBrowser": true,
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableProfileImport": true,
+    "NoDefaultBookmarks": true,
+    "PDFjs": {"Enabled": true},
+    "UserMessaging": {"WhatsNew": false, "ExtensionRecommendations": false,
+                      "FeatureRecommendations": false, "SkipOnboarding": true,
+                      "MoreFromMozilla": false},
+    "Bookmarks": [
+      {"Title": "Emergency information", "URL": "http://localhost/", "Placement": "toolbar"},
+      {"Title": "PDF books", "URL": "http://localhost/pdfs.html", "Placement": "toolbar"}
+    ]
+  }
+}

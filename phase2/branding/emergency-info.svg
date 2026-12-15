@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- emergency-info boot splash, boot menu background and desktop wallpaper: ONE source for all three.
+     Edit this file (text, colors), then run phase2/branding/render.sh to remake the PNGs beside it.
+     Parts are shown or hidden per picture by render.sh with CSS, by id:
+       #title, #lead (the short line), #wait (splash only), #mark (the "i" badge).
+     Our own drawing; no Linux Mint or other artwork or trademarks. Fonts: DejaVu Sans (as the home page). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"
+     preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d4a8a"/>
+      <stop offset="1" stop-color="#062447"/>
+    </linearGradient>
+  </defs>
+  <!-- Wider and taller than the page, so other screen shapes (4:3, 16:10) are filled too. -->
+  <rect id="background" x="-960" y="-540" width="3840" height="2160" fill="url(#sky)"/>
+  <g id="mark" transform="translate(960 300)">
+    <circle r="92" fill="#ffffff"/>
+    <circle cx="0" cy="-48" r="17" fill="#0b3d75"/>
+    <rect x="-15" y="-18" width="30" height="88" rx="6" fill="#0b3d75"/>
+  </g>
+  <text id="title" x="960" y="530" text-anchor="middle" fill="#ffffff"
+        font-family="DejaVu Sans" font-weight="bold" font-size="120">Emergency Info</text>
+  <text id="lead" x="960" y="630" text-anchor="middle" fill="#d6e6fa"
+        font-family="DejaVu Sans" font-size="44">No Internet needed. Everything here is stored on this laptop.</text>
+  <text id="wait" x="960" y="900" text-anchor="middle" fill="#ffd54a"
+        font-family="DejaVu Sans" font-size="44">Starting up. Please wait, this can take a few minutes.</text>
+</svg>
