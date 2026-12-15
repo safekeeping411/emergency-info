@@ -17,7 +17,7 @@
 //
 // Search: ../search/ (made by `stage.py index`, content/map_search.py); see search.js.
 //
-// House numbers (DEV A1 2026-12-13; usb128 and up, NJ, PA, NY and ME first): maps.json "addresses" names the
+// House numbers (DEV A1 2026-12-13; usb128 and up; NJ, PA, NY, ME, CT, DE, MD, MA, NH and VT): maps.json "addresses" names the
 // house-number folder's index.json (content/address_index.py). Its addresses.pmtiles is drawn over every
 // background from zoom 17, and its lookup files put the pin on the house for "12 Main St, Camden, NJ".
 

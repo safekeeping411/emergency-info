@@ -354,7 +354,7 @@ export function whereText(row) {
 
 // ---- house numbers (DEV A1 2026-12-10 and 2026-12-13) ----------------------------------------------------
 // The drive's house-number folder (02-maps/house-numbers/, made by content/address_index.py; usb128 and up,
-// NJ, PA, NY and ME first) has lookup files filed by state and the first letters of the street's first real
+// NJ, PA, NY, ME, CT, DE, MD, MA, NH and VT) has lookup files filed by state and the first letters of the street's first real
 // word. A line: street, city, state, lat, lon (1/100000 degree), then "number,dlat,dlon;..." with each point
 // the change from the one before. Keep in step with content/address_index.py (street_key, clean_number).
 

@@ -150,6 +150,26 @@ only for the final good run. The tests below that write a real stick say so in t
       du -sh "$INFO_PREPPER_ROOT"/work/replaced/ && ls "$INFO_PREPPER_ROOT"/work/replaced/
       rm -r "$INFO_PREPPER_ROOT"/work/replaced/
       ```
+- [ ] **House numbers for CT, DE, MD, MA, NH and VT, first build** (about 20 minutes: 0.28 GB to download, then
+      a rebuild of all ten states, about 12 minutes **[GUESS]**). The house-number folder already in your store
+      is built again by itself, because its list of sources changed.
+      1. Download and build (leave it running):
+         ```
+         python3 content/stage.py download --profile all --only map-house-numbers 2>&1 | tee ~/house-numbers.log
+         ```
+      2. Check the log. The first line for the item should say `in store, build again (new sources: ...)`, and
+         every source should have a count of addresses. There should be no `WARNING` line (a WARNING means
+         OpenAddresses' newest run of that source has no house numbers, as Delaware's statewide file does now):
+         ```
+         grep -E "build again|addresses|WARNING" ~/house-numbers.log
+         ```
+      3. Write down the size and the states:
+         ```
+         du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/
+         python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['states'], d['count'])" "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/house-numbers/index.json
+         ```
+      4. Send back the output of steps 2 and 3. A session puts the real size in the manifest (guessed at 385 MB)
+         and re-checks usb512's 20% free (1.7 GB above the line with the guess).
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -202,6 +222,16 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          open the home page? Repeat with an **iPhone**.
       3. Print the phone card once (Ctrl+P): are both codes sharp and do they still scan from paper?
       4. Read the new "Phones and tablets" lines at the end of section 4 of START-HERE.pdf and note anything to change.
+- [ ] **House numbers for the six new states on the map** (about 5 minutes; after the "House numbers for CT, DE,
+      MD, MA, NH and VT, first build" test, on a usb128 or bigger practice image: `python3 make-stick.py --practice --boot`).
+      1. Open the street map and search each address below. The pin should land on the building, with no
+         "not on this drive" note **[GUESS: these state capitol addresses are in the address lists]**:
+         `210 Capitol Ave, Hartford, CT`; `411 Legislative Ave, Dover, DE`; `100 State Circle, Annapolis, MD`;
+         `24 Beacon St, Boston, MA`; `107 N Main St, Concord, NH`; `115 State St, Montpelier, VT`.
+      2. Zoom in to street level (zoom 17) in one of those towns: small house numbers should show on the houses.
+      3. Search `12 Main St, Providence, RI` (Rhode Island is not added): the note should say "House numbers for
+         Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, VT)". Write down any
+         address that put the pin in the wrong place.
 
 ## DEV: tests on other computers and phones (stick not booted)
 
@@ -250,4 +280,3 @@ Deferred on purpose or only if needed.
 - [ ] `make-stick.py --practice`: one rsync per top-level folder in parallel for the first (or `--fresh-image`) copy; about 2x faster in the cloud with exfat-fuse (2026-12-09), not measured on a kernel exFAT driver or a spinning disk. Repeat practice runs already copy only changes (kept image).
 - [ ] Revisit auto-merge for thread PRs into claude-project if the repo goes public or moves to GitHub Pro (skipped 2026-12-02 because the private free plan does not allow it; split out of the done auto-merge item)
 - [ ] "Browse Wikisource" page (DEV A1 2026-12-10, later): the "Explore Wikisource" links (authors and works by era, genre, nationality, type, subject) are plain text in the Kiwix ZIM because it leaves out Category: and Wikisource: pages. Build our own page at build time from Wikisource's category lists, each entry opening the book in Kiwix; size a few MB **[GUESS]**
-- [ ] House numbers for more states (DEV 2026-12-10: NJ, PA, NY, ME first, "other states later"): add their OpenAddresses sources to `map-house-numbers` (CT, DE, MD, MA, NH, VT statewide files where they exist); re-check sizes and the 20% free rule on usb512
