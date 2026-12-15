@@ -236,6 +236,7 @@ do_start() {
                 log "no WiFi device found; phones cannot connect"
                 set_status no-wifi
             fi
+            rebuild_pages     # the home page says why phones cannot connect
             exit 0
         fi
         sleep 1
@@ -255,6 +256,7 @@ do_start() {
         log "NetworkManager could not start the hotspot on $AP_DEV"
         remove_hotspot
         set_status failed
+        rebuild_pages
         exit 1
     fi
 
@@ -266,6 +268,7 @@ do_start() {
         log "nginx refused the hotspot server ($RUN/nginx-hotspot.conf)"
         remove_hotspot
         set_status failed
+        rebuild_pages
         exit 1
     fi
     reload_nginx

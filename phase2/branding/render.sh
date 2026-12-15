@@ -17,8 +17,12 @@ SVG=emergency-info.svg
 command -v rsvg-convert >/dev/null || { echo "ERROR: missing rsvg-convert (sudo apt install librsvg2-bin)" >&2; exit 1; }
 fc-match 'DejaVu Sans' 2>/dev/null | grep -q DejaVu || echo "WARNING: DejaVu Sans font not found; text may look different (sudo apt install fonts-dejavu-core)" >&2
 
+ICON=../../graphics/icon_512px.png   # the app icon (DEV 2026-12-15), drawn above the title
+[ -f "$ICON" ] || { echo "ERROR: missing the app icon $ICON (git checkout -- graphics/icon_512px.png)" >&2; exit 1; }
 css=$(mktemp)
-trap 'rm -f "$css"' EXIT
+# rsvg-convert only loads pictures from the SVG's own folder, so the icon is copied in while this runs.
+cp "$ICON" app-icon.png
+trap 'rm -f "$css" app-icon.png' EXIT
 
 render() {  # out width height hidden-ids...
     local out=$1 w=$2 h=$3 sw sh left top id

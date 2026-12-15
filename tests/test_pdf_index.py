@@ -193,7 +193,7 @@ class IndexCommand(unittest.TestCase):
             self.assertIn(f"  {rel}\n", sums)
         count, bad, extra = stage.verify_folder(self.content, progress=False)
         self.assertIn(f"  {stage.PERMISSIONS}\n", sums)       # written by link; checked like every file
-        self.assertEqual((count, bad, extra), (9, [], []))      # 3 PDFs + 3 ZIMs + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf
+        self.assertEqual((count, bad, extra), (12, [], []))     # 3 PDFs + 3 ZIMs + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf + 3 icon files
         self.assertIn("Total PDF text ZIMs for usb128", out)
 
     def test_second_run_keeps_unchanged_and_link_keeps_zims(self):

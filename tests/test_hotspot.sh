@@ -117,14 +117,18 @@ FAKE_WIFI=none run_hotspot nowifi start
 check "no WiFi: exits 0 so the laptop still boots normally" '[ "$RC" -eq 0 ]' "$OUT"
 check "no WiFi: status no-wifi, no phone card, no hotspot made" \
     '[ "$(status)" = no-wifi ] && [ ! -e "$CASE/run/hotspot-running" ] && ! grep -q "connection add" "$CALLS"'
+check "no WiFi: pages rebuilt so the home page says why (DEV A5 2026-12-15)" 'grep -qx "start.sh --pages-only" "$CALLS"' "$(cat "$CALLS")"
 FAKE_WIFI=noap run_hotspot noap start
 check "WiFi that cannot make a hotspot: status no-ap, exit 0" '[ "$RC" -eq 0 ] && [ "$(status)" = no-ap ]' "$OUT"
 check "WiFi that cannot make a hotspot: message suggests a USB WiFi adapter" 'grep -q "USB WiFi adapter" <<<"$OUT"'
+check "WiFi that cannot make a hotspot: pages rebuilt" 'grep -qx "start.sh --pages-only" "$CALLS"' "$(cat "$CALLS")"
 SETTINGS='HOTSPOT="off"' run_hotspot off start
 check "HOTSPOT=off: nothing started" '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && ! grep -q "^nmcli" "$CALLS"'
+check "HOTSPOT=off: no page rebuild (nothing to warn about)" '! grep -q "start.sh" "$CALLS"' "$(cat "$CALLS")"
 
 FAKE_UP_FAILS=1 run_hotspot upfails start
 check "NetworkManager fails: exit 1, status failed" '[ "$RC" -eq 1 ] && [ "$(status)" = failed ]' "$OUT"
+check "NetworkManager fails: pages rebuilt" 'grep -qx "start.sh --pages-only" "$CALLS"' "$(cat "$CALLS")"
 check "NetworkManager fails: cleaned up (no phone card, no nginx server, no dnsmasq file)" \
     '[ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/dnsmasq/emergency-info.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS"'
 FAKE_NGINX_BAD=1 run_hotspot nginxbad start

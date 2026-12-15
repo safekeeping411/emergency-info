@@ -112,7 +112,13 @@ class PageBuilderTest(unittest.TestCase):
         self.build()
         page = self.read("index.html")
         self.assertIn('<h1 class="name">Emergency Info</h1>', page)              # in the top bar
-        self.assertIn("No Internet needed. Everything here is stored on this laptop.", page)
+        self.assertIn("No Internet needed. Everything here runs from the bootable USB flash drive.", page)  # DEV A1 2026-12-15
+        self.assertIn('<link rel="icon" type="image/png" href="/icon-96.png">', page)               # DEV A3 2026-12-15
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-180.png">', page)
+        self.assertIn('<span class="mark"><img src="/icon-96.png" alt=""></span>', page)
+        self.assertNotIn("stored on this laptop", page)
+        for name in build_pages.ICON_FILES:                                      # the icon files are served too
+            self.assertEqual((self.out / name).read_bytes()[:4], b"\x89PNG", name)
         self.assertIn('<a class="card" id="s-medical" href="/medical.html">', page)    # Help now is there
         self.assertIn('<a class="card" id="s-maps" href="/files/02-maps/a.pdf">', page)       # one thing: direct
         self.assertEqual(page.count('<a class="card"'), 4)
@@ -210,7 +216,7 @@ class PageBuilderTest(unittest.TestCase):
             self.assertRegex(page, r'<a (class="here" )?href="/"( aria-current="page")?><svg', name)
             if name != "phone.html":
                 self.assertIn('href="/">&larr; Back to home', page, name)
-        for name in os.listdir(self.out):
+        for name in (n for n in os.listdir(self.out) if not n.endswith(".png")):
             for href in re.findall(r'href="([^"]*)"', self.read(name)):
                 self.assertTrue(href.startswith("/"), f"{name}: relative link {href}")
 
@@ -949,6 +955,30 @@ console.log(JSON.stringify(out));
         self.build()
         self.assertFalse((self.out / "phone.html").exists())
         self.assertNotIn("Use this on your phone", self.read("index.html"))
+
+    def test_hotspot_problem_notice(self):
+        """DEV A5 2026-12-15: when the hotspot could not start, the home page says why, with the adapter hint."""
+        self.make("01-medical/a.pdf")
+        for status, words in (("no-wifi", "no WiFi that works here"), ("no-ap", "cannot make a hotspot"),
+                              ("failed", "did not start")):
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                home = self.read("index.html")
+                self.assertIn(f'id="hotspot-problem" data-status="{status}"', home)
+                self.assertIn("Phones cannot connect to this laptop:", home)
+                self.assertIn(words, home)
+                self.assertIn("USB WiFi adapter", home)
+        for status in (None, "off", "running"):       # off is the family's choice; running needs no warning
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                self.assertNotIn("hotspot-problem", self.read("index.html"))
+        self.build(hotspot_ssid="X", hotspot_problem="failed")    # the hotspot runs after all: no warning
+        self.assertNotIn("hotspot-problem", self.read("index.html"))
+        rc = build_pages.main(["--content", str(self.content), "--out", str(self.out), "--hotspot-problem", "no-ap"])
+        self.assertEqual(rc, 0)
+        self.assertIn('data-status="no-ap"', self.read("index.html"))
+        start = (LIB / "start.sh").read_text()
+        self.assertIn('no-wifi|no-ap|failed) args+=(--hotspot-problem "$status")', start)
 
     def test_wifi_name_is_one_setting(self):
         settings = (LIB.parent.parent.parent.parent / "etc" / "emergency-info" / "settings").read_text()

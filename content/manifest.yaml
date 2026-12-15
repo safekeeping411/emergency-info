@@ -2866,7 +2866,12 @@ items:
     dest: 03-repair/
     viewer: kiwix
     sha256: ""
-    notes: Frozen at March 2023. Biggest usb512 addition; first to drop if usb512 runs short of space.
+    notes: >-
+      Frozen at March 2023. Biggest usb512 addition; first to drop if usb512 runs short of space.
+      Re-checked 2026-12-15 (DEV A10): still no current build (the Kiwix catalog lists no wikiHow), the
+      archive file is still there at 51,256,446,526 bytes, and usb512 keeps 89.4 GB of 438 GB free (20%)
+      with the real map sizes. The fit is at the 20% line, so a bigger Khan Academy pick (19.6 GB, a guess)
+      would push WikiHow off.
 
 # ---------------------------------------------------------------------------------------------
 # 7. USB1TB ADDITIONS  (DEV A1, 2026-12-06: the thread's pick in research/usb1tb-sources.md: the rest of
@@ -3899,24 +3904,25 @@ items:
 
   - id: rep-fcc-rules
     category: repair
-    name: "FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), CFR 2025 edition"
+    name: "FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), newest CFR edition"
     title: "Radio rules (FCC)"
     about: "The rules for ham, FRS, GMRS, CB and MURS radio."
     tier: nice
     profiles: [usb64, usb128, usb256, usb512, usb1tb]
     format: PDF
     multi_file: true
-    url: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part97.pdf
+    url: https://www.govinfo.gov/link/cfr/47/97?link-type=pdf
     extra_urls:
-      - https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part95.pdf
+      - https://www.govinfo.gov/link/cfr/47/95?link-type=pdf
     file_name: 47cfr-part97-amateur.pdf, 47cfr-part95-personal-radio.pdf
     latest_rule:
       type: fetch
       files:
-        # The yearly edition is in the link; bump the year when a newer CFR edition is out.
-        - get: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part97.pdf
+        # govinfo's link service sends these to the newest yearly CFR edition of the part (2025 on
+        # 2026-12-15), so no year needs bumping (DEV A9 2026-12-15).
+        - get: https://www.govinfo.gov/link/cfr/47/97?link-type=pdf
           save_as: 47cfr-part97-amateur.pdf
-        - get: https://www.govinfo.gov/content/pkg/CFR-2025-title47-vol5/pdf/CFR-2025-title47-vol5-part95.pdf
+        - get: https://www.govinfo.gov/link/cfr/47/95?link-type=pdf
           save_as: 47cfr-part95-personal-radio.pdf
     license: US government, public domain
     license_status: free

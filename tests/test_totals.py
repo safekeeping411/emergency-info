@@ -336,5 +336,19 @@ class TotalsTest(unittest.TestCase):
         self.assertIn("FITS", profile_block(out, "usb64"), "without --root the estimate is used")
 
 
+
+class NoYearlyLinks(unittest.TestCase):
+    def test_fcc_rules_follow_the_newest_cfr_edition(self):
+        """DEV A9 2026-12-15: the FCC rules come through govinfo's link service, which always gives the newest
+        CFR edition, not a link with the year in it that needs bumping every year."""
+        items = {it["id"]: it for it in yaml.safe_load(MANIFEST.read_text())["items"]}
+        fcc = [it for it in items.values() if "47 CFR" in it.get("name", "")]
+        self.assertEqual(len(fcc), 1)
+        gets = [f["get"] for f in fcc[0]["latest_rule"]["files"]]
+        self.assertEqual(gets, ["https://www.govinfo.gov/link/cfr/47/97?link-type=pdf",
+                                "https://www.govinfo.gov/link/cfr/47/95?link-type=pdf"])
+        self.assertNotRegex(MANIFEST.read_text(), r"govinfo\.gov/content/pkg/CFR-20\d\d")
+
+
 if __name__ == "__main__":
     unittest.main()

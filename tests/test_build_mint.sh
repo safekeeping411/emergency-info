@@ -146,7 +146,7 @@ for want in splash.png:1920x1080 shutdown.png:1920x1080 grub-background.png:1024
     if [ "$got" = "$size" ]; then ok "branding $f is a ${size} PNG"; else bad "branding $f is '${got:-not a PNG}', wanted $size"; fi
     if grep -q "render $f " "$BR/render.sh"; then ok "render.sh makes $f"; else bad "render.sh does not make $f"; fi
 done
-if grep -q 'Emergency Info' "$BR/emergency-info.svg" && grep -q 'No Internet needed. Everything here is stored on this laptop.' "$BR/emergency-info.svg"; then
+if grep -q 'Emergency Info' "$BR/emergency-info.svg" && grep -q 'Everything here runs from the bootable USB flash drive.' "$BR/emergency-info.svg" && grep -q 'href="app-icon.png"' "$BR/emergency-info.svg"; then
     ok "branding SVG has the home page title and line"
 else
     bad "branding SVG lacks the home page title or line"

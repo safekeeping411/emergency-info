@@ -137,7 +137,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | CPSC portable generator safety alert + What to know about generators | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | energypedia (maxi) | ZIM | 762 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Engineering Q&A | ZIM | 246 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), CFR 2025 edition | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), newest CFR edition | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA "Are You Ready?" (P-2064) | PDF | ~20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-234 Repairing Your Flooded Home (with American Red Cross) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-320 Taking Shelter from the Storm: building a safe room for your home (5th ed., March 2021) | PDF | 15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |

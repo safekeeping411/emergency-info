@@ -1087,12 +1087,37 @@ SYNOPSIS
 
 DESCRIPTION
     Renders splash.png, shutdown.png (1920x1080), grub-background.png (1024x768) and
-    wallpaper.png (3840x2160) from emergency-info.svg into phase2/branding/. Run it after
-    editing the SVG, then rebuild with build-mint.sh. Takes no options. Needs rsvg-convert
+    wallpaper.png (3840x2160) from emergency-info.svg and the app icon
+    (graphics/icon_512px.png) into phase2/branding/. Run it after editing the SVG or the
+    icon, then rebuild with build-mint.sh. Takes no options. Needs rsvg-convert
     (setup-dev.sh --with branding).
 
 EXIT STATUS
-    0 written, 1 rsvg-convert missing or a render failed.
+    0 written, 1 rsvg-convert or the icon missing, or a render failed.
+```
+
+#### graphics/make_icons.py(1)
+
+```text
+NAME
+    make_icons.py - make every copy of the app icon from graphics/icon_512px.png
+
+SYNOPSIS
+    python3 graphics/make_icons.py [--src PNG]
+
+DESCRIPTION
+    Writes the browser tab and top bar icon (icon-96.png), the phone home-screen icon
+    (icon-180.png), the desktop icon (usr/share/pixmaps/emergency-info.png), and the drive
+    icons usb/drive-icon/autorun.ico (Windows) and VolumeIcon.icns (Mac). stage.py link
+    copies the drive icons to the top of every staging folder with autorun.inf. Run it after
+    changing the icon, then commit the files. The boot splash takes the icon through
+    phase2/branding/render.sh. Needs rsvg-convert (setup-dev.sh --with branding).
+
+OPTIONS
+    --src PNG   the icon picture (default graphics/icon_512px.png).
+
+EXIT STATUS
+    0 written, 1 rsvg-convert missing.
 ```
 
 #### phase2/chroot-setup.sh(8)
@@ -1160,7 +1185,7 @@ SYNOPSIS
     python3 $LIB/build_pages.py --content DIR --out DIR [--kiwix-manage PATH
                                 [--library FILE] [--reuse-library]]
                                 [--hotspot-ssid NAME [--hotspot-address URL]
-                                [--hotspot-ip IP]]
+                                [--hotspot-ip IP]] [--hotspot-problem STATUS]
 
 DESCRIPTION
     Reads the drive's content (read-only) and writes the pages into memory. start.sh runs
@@ -1176,6 +1201,10 @@ OPTIONS
     --hotspot-ssid NAME    Phase 3: WiFi name; writes phone.html and links it
     --hotspot-address URL  Phase 3: address phones open (default http://info.lan/) [GUESS]
     --hotspot-ip IP        Phase 3: the laptop's hotspot address, shown as a fallback
+    --hotspot-problem STATUS
+                           Phase 3: why the hotspot could not start (no-wifi, no-ap or
+                           failed, from hotspot.sh); the home page says so, with the USB
+                           WiFi adapter hint
 
 EXAMPLES
     python3 phase2/rootfs/usr/local/lib/emergency-info/build_pages.py \

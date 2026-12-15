@@ -7,7 +7,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Open guesses
 
-None yet
+1. Firefox's toolbar layout, set as a default preference in `phase2/rootfs/etc/firefox/policies/policies.json`,
+   shows as planned on the booted stick. Suggested: A1 - yes, checked in the "New look" boot test in TODO.md.
+2. The Mac shows the drive icon (`.VolumeIcon.icns`) on the exFAT drive. Suggested: A2 - it does not; fine,
+   Windows is what matters.
 
 ## Build (make-stick)
 
@@ -19,6 +22,24 @@ None yet
   ticket keeper, once DEV's real-stick `--container` test passes (`--practice --container` already passed).
   PR #5.
 
+
+## Look (boot splash, home page, browser)
+
+- **[DEV]** 2026-12-15: the boot splash, shutdown splash, boot menu background, wallpaper and home page top bar
+  say "No Internet needed. Everything here runs from the bootable USB flash drive." (was "Everything here is
+  stored on this laptop."). Reason: the content and system run from the drive, not the laptop. PR: this
+  thread's look PR.
+- **[DEV + GUESS]** 2026-12-15: the app icon (`graphics/icon_512px.png`) goes on the browser tab (favicon), the
+  phone "add to home screen" icon, the desktop "Home page" icon, the home page top bar (replacing the shield),
+  the drive icon on Windows (`autorun.inf` + `autorun.ico`) and Mac (`.VolumeIcon.icns`), and the boot splash,
+  boot menu and wallpaper. `graphics/make_icons.py` makes every copy. [GUESS: the Mac drive icon may not show on
+  exFAT.] PR: this thread's look PR.
+- **[DEV + GUESS]** 2026-12-15: Firefox gets a trimmed toolbar, not kiosk mode: tabs, Back, Forward, Reload,
+  Home, address bar, zoom, Print, Downloads, and the bookmarks bar with our two links; no account, Firefox
+  View, extensions, sidebar, separate search box, new-tab tiles, suggestions or AI features. The address bar
+  searches our own search page. Rejected: kiosk mode (no address bar or tabs; our top bar would be the only
+  way around). [GUESS: the toolbar layout pref `browser.uiCustomization.state` set as a default holds across
+  Firefox versions.] PR: this thread's look PR.
 
 ## Working method
 
@@ -33,5 +54,27 @@ None yet
 
 ## Phase 3 (WiFi hotspot)
 
+- **[DEV]** 2026-12-15: START-HERE.pdf now has the phone steps (join `Emergency-Info`, stay connected, open
+  info.lan or scan the codes, the USB WiFi adapter hint), and the "coming later" box is gone. It stays three pages:
+  the section 4 booting text was made shorter to make room. PR: this thread's PR.
+- **[DEV]** 2026-12-15: when the hotspot could not start (`hotspot-status` `no-wifi`, `no-ap` or `failed`), the
+  home page shows a yellow box that says why, with the USB WiFi adapter hint ("AP mode"). It does not show when
+  the family turned the hotspot off (`HOTSPOT="off"`). `hotspot.sh` rebuilds the pages after a failure.
+  PR: this thread's PR.
+- **[DEV]** 2026-12-15: two QR codes on the phone card only (join the WiFi; open the home page), not on the
+  home page's phone strip. They are drawn at boot by our own standard-library encoder (`qrmake.py`, checked
+  against the python-qrcode package and a decoder). Reason: no new Python package on the laptop. PR: this
+  thread's PR.
+
 - **[DEV]** 2026-12-15: the hotspot's WiFi name stays `Emergency-Info` (`HOTSPOT_SSID`). It worked on DEV's
   phones and laptops, including the other kind of phone and more laptops. PR #4.
+
+## Content (manifest)
+
+- **[DEV]** 2026-12-15: the FCC rules item (47 CFR Parts 97 and 95) downloads through govinfo's link service
+  (`https://www.govinfo.gov/link/cfr/47/97?link-type=pdf`), which redirects to the newest yearly CFR edition,
+  so no one has to bump the year. Rejected: bumping the year by hand each edition. PR: this thread's PR.
+- **[DEV]** 2026-12-15: WikiHow stays on usb512 and usb1tb after a re-check. Kiwix still lists no current
+  wikiHow build, the 2023-03 archive file is unchanged (51.26 GB), and usb512 keeps 20.4% free with the real
+  map sizes. It is the first item to drop if the real Khan Academy size pushes usb512 under 20% free.
+  PR: this thread's PR.

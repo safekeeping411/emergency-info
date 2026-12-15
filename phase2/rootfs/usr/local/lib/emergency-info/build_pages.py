@@ -62,6 +62,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qrmake  # noqa: E402  pylint: disable=wrong-import-position  (QR codes for the phone card, beside this file)
 from urllib.parse import quote
 
 # Folder layout on info_partition (PLAN.md, decided 2026-12-02). Same names as `folders` in
@@ -90,10 +93,16 @@ KIWIX_URL = "/kiwix/"
 START_HERE_LIST = "start-here.json"      # per topic folder, from `stage.py link` (manifest `start_here`)
 TITLES_LIST = "titles.json"              # per topic folder, from `stage.py link` (manifest `title`, `about`)
 PDF_TEXT_PREFIX = "pdf-text-"            # PDF text ZIMs from `stage.py index` (content/pdf_index.py ZIM_PREFIX)
+LIB_DIR = Path(__file__).resolve().parent
 SEARCH_JS = Path(__file__).resolve().parent / "search.js"
 ASK_JS = Path(__file__).resolve().parent / "ask.js"
 ASK_DATA = Path(__file__).resolve().parent / "ask-data.json"
 PDF_VIEWER_JS = Path(__file__).resolve().parent / "pdf-viewer.js"
+# The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
+# and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
+ICON_FILES = ("icon-96.png", "icon-180.png")
+ICON_LINKS = ('<link rel="icon" type="image/png" href="/icon-96.png">\n'
+              '<link rel="apple-touch-icon" href="/icon-180.png">\n')
 
 
 # ---- scanning ------------------------------------------------------------------------------------
@@ -280,8 +289,8 @@ html.js .js-only { display: inline-flex !important; }
 .topbar .in { max-width: 62em; margin: 0 auto; padding: 0.4em 1em; display: flex; flex-wrap: wrap;
               align-items: center; gap: 0.4em 0.8em; }
 .brand { display: flex; align-items: center; gap: 0.5em; color: var(--text); text-decoration: none; margin-right: auto; }
-.brand .mark { width: 2em; height: 2em; border-radius: 10px; background: var(--accent); color: var(--on-accent);
-               display: flex; align-items: center; justify-content: center; }
+.brand .mark { width: 2.4em; height: 2.4em; display: flex; align-items: center; justify-content: center; }
+.brand .mark img { width: 100%; height: 100%; display: block; }
 .brand .name { display: block; font-weight: bold; font-size: 1.05em; line-height: 1.1; margin: 0; }
 .brand .sub { display: block; font-size: 0.7em; color: var(--muted); }
 .status { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.2em 0.8em; border-radius: 999px;
@@ -501,6 +510,8 @@ p.groupabout { margin: 0 0 0.3em; color: var(--text2); font-size: 0.9em; }
 .big a:hover, .helpnow p.meds a:hover { background: var(--accent-hover); }
 .big a.mapopen { font-size: 1.3em; min-height: 2.6em; }
 .notondrive { margin: 0.8em 0 0; color: var(--muted); }
+.hotspotwarn { padding: 0.6em 1em; border-radius: 14px; background: var(--amber-soft); color: var(--text);
+               border: 1px solid var(--amber-line); border-left: 6px solid var(--amber); margin: 0.8em 0; }
 .nodrive { padding: 0.6em 1em; border-radius: 14px; background: var(--card); border: 1px solid var(--red-line);
            border-left: 6px solid var(--red); font-size: 1.1em; }
 .emergency .read a { display: inline-block; padding: 0.3em 0; }
@@ -527,6 +538,10 @@ p.printit button { display: inline-flex; align-items: center; gap: 0.4em; font: 
 p.printit button:hover { background: var(--hover); }
 ol.steps.blue li::before { background: var(--accent); color: var(--on-accent); }
 ol.steps.blue { font-size: 1.1em; }
+.qrs h2 { font-size: 1.2em; margin: 1.2em 0 0.2em; }
+.qrrow { display: flex; flex-wrap: wrap; gap: 1.5em; }
+.qrrow figure { margin: 0; text-align: center; }
+.qrrow svg.qr { display: block; width: 180px; height: 180px; background: #fff; border-radius: 8px; }
 p.wifi { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1em; margin: 0 0 1em;
          padding: 0.7em 1em; border-radius: 14px; background: var(--amber-soft); border: 1px solid var(--amber-line);
          border-left: 6px solid var(--amber); color: var(--text2); font-size: 0.9em; }
@@ -623,7 +638,6 @@ ICONS = {
     "moon": '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
     "sun": '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2'
            'M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>',
-    "shield": '<path d="M12 2l8 4v6c0 5.5-3.8 9.7-8 10-4.2-.3-8-4.5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
     "chevron": '<polyline points="9 18 15 12 9 6"/>',
     "pill": '<rect x="6" y="7" width="12" height="14" rx="2"/><path d="M8 4h8v3H8z"/><path d="M12 11v6M9 14h6"/>',
     # Help now cards and the topic pages (second pass, DEV A1 2026-12-13)
@@ -707,7 +721,7 @@ def page(title, body, bar="", cls=""):
     the Help now page, for its one-sheet print layout)."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{html.escape(title)}</title>\n{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
+            f"<title>{html.escape(title)}</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
             + (f'<body class="{cls}">' if cls else "<body>") + f"\n{bar}\n<main>\n{body}\n</main>\n{THEME_SCRIPT + TEXT_SCRIPT if bar else ''}\n</body>\n</html>\n")
 
 
@@ -739,9 +753,9 @@ def topbar(search=True, here=None, home=False, status=""):
     at the top of the screen while the page scrolls."""
     esc = html.escape
     name_tag = "h1" if home else "span"
-    brand = (f'<a class="brand" href="{HOME}"><span class="mark">{icon("shield", 22)}</span><span>'
+    brand = (f'<a class="brand" href="{HOME}"><span class="mark"><img src="/icon-96.png" alt=""></span><span>'
              f'<{name_tag} class="name">Emergency Info</{name_tag}>'
-             '<span class="sub">No Internet needed. Everything here is stored on this laptop.</span></span></a>')
+             '<span class="sub">No Internet needed. Everything here runs from the bootable USB flash drive.</span></span></a>')
     pill = (f'<span class="status" id="drive-status"><span class="dot"></span>{esc(status)}</span>'
             if status else "")
     links = [("home", HOME, "Home", ""), ("medical", topic_url("medical"), "Medical", "med"),
@@ -1193,7 +1207,29 @@ def drive_status(found, books):
     return " · ".join(parts)
 
 
-def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=()):
+# Phase 3: why phones cannot connect, by hotspot.sh's /run/emergency-info/hotspot-status (DEV A5 2026-12-15). Shown
+# on the home page only then; the laptop is the only screen that sees it, since no phone can connect.
+ADAPTER_HINT = ("A USB WiFi adapter that can make a hotspot (\"AP mode\") may fix this: plug one in and restart "
+                "the laptop.")
+HOTSPOT_PROBLEMS = {
+    "no-wifi": "this laptop has no WiFi that works here. " + ADAPTER_HINT,
+    "no-ap": "this laptop's WiFi cannot make a hotspot. " + ADAPTER_HINT,
+    "failed": ("the WiFi hotspot did not start. Restart the laptop to try again. If it fails again, a USB WiFi "
+               "adapter that can make a hotspot (\"AP mode\") may help."),
+}
+
+
+def hotspot_notice(problem):
+    """The yellow box on the home page when the hotspot could not start (no-wifi, no-ap or failed)."""
+    why = HOTSPOT_PROBLEMS.get(problem)
+    if not why:
+        return ""
+    return (f'<p class="hotspotwarn" id="hotspot-problem" data-status="{html.escape(problem)}"><b>Phones cannot '
+            f"connect to this laptop:</b> {html.escape(why)} Everything else here works as usual.</p>")
+
+
+def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=(),
+              hotspot_problem=None):
     """The home page (DEV 2026-12-13 redesign, after DEV's UI concept): top bar; the red Medical help banner
     (its Help now buttons are on the Medical page, DEV A1 2026-12-13); one search box with "Search everything" and "Ask a question"; then the topic
     cards, or (second button) the books grouped as Wikis, Stack Exchange, Gutenberg, lessons and websites."""
@@ -1203,6 +1239,8 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if not any(found[key]["present"] for key, *_ in SECTIONS):
         parts.append('<p class="nodrive" id="no-drive"><b>The information drive was not found.</b> Shut down '
                      "this laptop, check that the USB drive is pushed in all the way, and start it again.</p>")
+    if hotspot_problem and not hotspot_ssid:
+        parts.append(hotspot_notice(hotspot_problem))
     med = found["medical"]
     items = topic_items("medical", med, content, books) if med["present"] else []
     if cards or items:
@@ -1626,7 +1664,7 @@ def pdf_viewer_page():
     the pages. The PDF comes from ?file=/files/....pdf, and #page=N opens that page."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>PDF guide</title>\n{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
+            f"<title>PDF guide</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
             '<div class="bar"><span class="name" id="title">PDF guide</span>'
             f'<a id="back" href="{HOME}">{icon("back", 16)} Back</a>'
             '<span class="where" id="page-now"></span>'
@@ -1652,9 +1690,25 @@ def phone_card(ssid, address, ip=None):
 <li>If the phone says &ldquo;no Internet&rdquo;, choose <b>stay connected</b> or <b>use anyway</b>.</li>
 <li>Open the web browser and go to any web page, or to <b>{esc(address)}</b>{alt}</li>
 </ol>
+{phone_qr_codes(ssid, address)}
 <p class="notice">Keep this laptop switched on and plugged in.</p>
 {BACK}"""
     return page("Use this on your phone", body, topbar(here="phone"))
+
+
+def phone_qr_codes(ssid, address):
+    """Two QR codes for the phone's camera (DEV A6 2026-12-15, phone card only): join the WiFi, then open the home
+    page. Black on white in Day and Night, so they scan and print the same; drawn at boot by qrmake.py."""
+    esc = html.escape
+    try:
+        join = qrmake.svg(qrmake.wifi_text(ssid), label=f"Join the WiFi {ssid}")
+        open_page = qrmake.svg(address, label=f"Open {address}")
+    except ValueError:
+        return ""
+    return (f'<section class="qrs" aria-label="Scan with the phone\'s camera"><h2>Or scan with the phone&rsquo;s '
+            "camera</h2><p>Point the phone&rsquo;s camera at each square in turn and tap the note that appears.</p>"
+            f'<div class="qrrow"><figure>{join}<figcaption>1. Join the WiFi <b>{esc(ssid)}</b></figcaption></figure>'
+            f'<figure>{open_page}<figcaption>2. Open the home page</figcaption></figure></div></section>')
 
 
 # ---- main ----------------------------------------------------------------------------------------
@@ -1667,7 +1721,7 @@ def write_atomic(path, text):
 
 
 def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
-          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None):
+          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None, hotspot_problem=None):
     log = log or (lambda msg: print(msg, file=sys.stderr))
     content = Path(content)
     out = Path(out)
@@ -1696,7 +1750,8 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     _BAR["map"] = FILES_URL + MAP_PAGE if found["maps"]["map_page"] else None
     _BAR["phone"] = bool(hotspot_ssid)
     _BAR["ask"] = bool(books)
-    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards))
+    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards,
+                                                  hotspot_problem))
     write_atomic(out / "help.html", help_page(cards, books, medical_start))
     for key, folder, title, blurb in SECTIONS:
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
@@ -1712,6 +1767,11 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     else:
         log(f"ask script not found: {ASK_JS}")
     write_atomic(out / PAGES_CSS, CSS + THEME_CSS)
+    for name in ICON_FILES:
+        if (LIB_DIR / name).is_file():
+            shutil.copyfile(LIB_DIR / name, out / name)
+        else:
+            log(f"app icon not found: {LIB_DIR / name}")
     write_atomic(out / MAP_BAR_JS, map_bar_script())
     write_atomic(out / "pdf.html", pdf_viewer_page())
     if PDF_VIEWER_JS.is_file():
@@ -1742,10 +1802,13 @@ def main(argv=None):
     ap.add_argument("--hotspot-address", default="http://info.lan/",
                     help="Phase 3: address phones open (default %(default)s) [GUESS]")
     ap.add_argument("--hotspot-ip", help="Phase 3: the laptop's address on the hotspot, shown as a fallback")
+    ap.add_argument("--hotspot-problem", choices=sorted(HOTSPOT_PROBLEMS),
+                    help="Phase 3: why the hotspot could not start (hotspot.sh's status); the home page says so")
     args = ap.parse_args(argv)
     try:
         build(args.content, args.out, args.kiwix_manage, args.library,
-              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip)
+              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip,
+              hotspot_problem=args.hotspot_problem)
     except ValueError as err:
         print(f"ERROR: {err}", file=sys.stderr)
         return 2
