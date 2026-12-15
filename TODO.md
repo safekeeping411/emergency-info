@@ -121,7 +121,12 @@ only for the final good run. The tests below that write a real stick say so in t
          ```
          Step 6 should say "It is your practice image", step 7 should copy almost nothing, and step 10 writes the
          stick. Write down the times of steps 7, 9 and 10.
-      4. Send back the notes and `tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`.
+      4. Send back the notes, `tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`, and the copy
+         speed lines from step 2's practice run (the index now gives way to the copy on a hard disk; it ran at
+         10.7 MB/s before):
+         ```
+         grep -E "MB/s of new data|computer: load" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 40
+         ```
 - [ ] **Clean up replaced files now and then** (seconds). Refreshed downloads move the old copy to
       `work/replaced/`, and nothing deletes it yet. After you have checked a refreshed file:
       ```

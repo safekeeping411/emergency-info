@@ -198,7 +198,8 @@ DESCRIPTION
      2  Workstation check: bash setup-dev.sh.
      3  Downloads: size and time estimate, "Continue? y/n", content/stage.py download.
      4  Staging: stage.py link, then index in the background during steps 5 to 7 (no full
-        re-read; step 9 checks every copied file).
+        re-read; step 9 checks every copied file). On a spinning hard disk the index runs 2
+        at a time with idle disk priority, so it does not slow step 7's copy.
      5  Boot system: phase2/build-mint.sh, in the background during steps 6 and 7.
      6  Drive: re-check the picked drive (serial number, size); make or reuse its image
         <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size (or the
