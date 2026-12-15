@@ -166,6 +166,8 @@ when a command gains an option or a script that this reference does not name.
 | [usb/make-usb.sh](#usbmake-usbsh8) | Partitions and formats a drive (erases it). |
 | [usb/self_test.py](#usbself_testpy1) | Read-only check of a finished drive. |
 | [usb/write_image.py](#usbwrite_imagepy8) | Writes a drive image to a drive and reads it back. |
+| [usb/archive_image.py](#usbarchive_imagepy1) | Keeps a drive image on an archive drive in checked chunks. |
+| [usb/restore_image.py](#usbrestore_imagepy8) | `restore.py` in an archive folder: checks it, makes the .img, writes a stick. |
 | [usb/build-start-here.sh](#usbbuild-start-heresh1) | Rebuilds `START-HERE.pdf`. |
 | [usb/build_profiles.py](#usbbuild_profilespy1) | Rebuilds `PROFILES.pdf` from the manifest. |
 | [phase2/build-mint.sh](#phase2build-mintsh8) | Builds the boot system from the Linux Mint ISO. |
@@ -183,7 +185,7 @@ NAME
 
 SYNOPSIS
     ./make-stick.py --profile PROFILE [--root DIR] [--out DIR]
-                    [--dry-run | --practice [--size BYTES|/dev/sdX] [--boot [--firmware uefi|bios]]]
+                    [--dry-run | --practice [--size BYTES|/dev/sdX|standard] [--boot [--firmware uefi|bios]]]
                     [--fresh-image] [--full-check] [--container]
 
 DESCRIPTION
@@ -233,12 +235,14 @@ OPTIONS
     --practice
         Steps 1 to 9 only, on <out>/work/make-stick/practice-<profile>.img (the profile's
         nominal size). No real drive is written. The image is kept for the next practice run.
-    --size BYTES|/dev/sdX
+    --size BYTES|/dev/sdX|standard
         With --practice: make the practice image exactly this size, a number of bytes or a
         plugged-in stick whose size is read (nothing is written to it). A later real run on a
         stick of exactly that size writes this practice image (step 6 picks it up), so only
         what changed since the last practice run is copied. Later practice runs keep the
-        kept image's size without --size.
+        kept image's size without --size. standard: the profile's archive size (usb64 60 GB,
+        usb128 120 GB, usb256 240 GB, usb512 480 GB, usb1tb 940 GB), which fits any stick of
+        its class; keep that image with usb/archive_image.py pack.
     --fresh-image
         Make a new drive image (format, copy everything) instead of reusing the kept one.
     --full-check
@@ -652,6 +656,117 @@ EXAMPLES
 
 SEE ALSO
     make-stick.py(1), usb/self_test.py(1)
+```
+
+### usb/archive_image.py(1)
+
+```text
+NAME
+    archive_image.py - keep a finished drive image on an archive drive, in checked chunks
+
+SYNOPSIS
+    python3 usb/archive_image.py pack IMAGE --to FOLDER [--profile PROFILE] [--chunk-size SIZE]
+                                 [--level 1-19] [--no-check]
+    python3 usb/archive_image.py verify | restore ...      (the same as usb/restore_image.py)
+
+DESCRIPTION
+    pack compresses IMAGE (a drive image made by make-stick.py) with zstd as one stream, cuts the
+    stream into chunks and writes a new folder FOLDER/<profile>-<bytes>-<date>/ with the chunks
+    (<profile>-<bytes>.img.zst.001, ...), MANIFEST.json (each chunk's size and SHA-256 and the whole
+    image's), SHA256SUMS (for sha256sum -c), restore.py (a copy of usb/restore_image.py, so a restore
+    needs no repository) and README.txt (the restore by hand). It then reads every chunk back and
+    checks it. The folder is <name>.partial until it is finished. Nothing is uploaded: copy or
+    sync the folder yourself (DEV 2026-12-15).
+
+    An image fits only sticks at least its size. Make the image to archive with
+        ./make-stick.py --profile PROFILE --practice --size standard
+    which gives the profile's standard size, a little under the smallest stick of its class [GUESS]:
+    usb64 60 GB, usb128 120 GB, usb256 240 GB, usb512 480 GB, usb1tb 940 GB (each keeps its class's
+    Phase 2 reserve). Written to a bigger stick, the space after the boot partitions stays unused.
+
+    Refuses an image that a make-stick run is using (it takes that output folder's run lock, so no
+    run starts while it packs) or that is attached as a loop device; stops if the image changes
+    while it is read; warns when the image's make-stick marker (<image>.json) is missing.
+
+OPTIONS
+    --to FOLDER        The folder on the archive drive (or a folder you sync); must exist.
+    --profile PROFILE  The image's profile (default: from its name, practice-<profile>.img or
+                       <profile>-<bytes>.img).
+    --chunk-size SIZE  Decimal size: 4G (default; under FAT32's 4 GiB file limit and most cloud
+                       upload limits), 1G for slow links, 500M, or bytes.
+    --level 1-19       zstd level (default 3). The content is mostly compressed already; empty
+                       space shrinks to almost nothing at any level.
+    --no-check         Do not read the chunks back after writing them.
+
+EXIT STATUS
+    0 packed and checked, 1 failed (the message names the cause and the command to run again),
+    2 refused or usage error.
+
+EXAMPLES
+    ./make-stick.py --profile usb512 --practice --size standard
+    python3 usb/archive_image.py pack "$INFO_PREPPER_OUT"/work/make-stick/practice-usb512.img \
+        --to /media/$USER/ARCHIVE/emergency-info
+    python3 /media/$USER/ARCHIVE/emergency-info/usb512-480000000000-20261215-2200/restore.py verify
+
+SEE ALSO
+    usb/restore_image.py(8), make-stick.py(1)
+```
+
+### usb/restore_image.py(8)
+
+```text
+NAME
+    restore_image.py (restore.py in an archive folder) - check an archived drive image and turn it
+    back into an .img or a USB stick
+
+SYNOPSIS
+    python3 restore.py verify [--archive FOLDER] [--full]
+    python3 restore.py restore [--archive FOLDER] --img OUT.img
+    sudo python3 restore.py restore [--archive FOLDER] --img OUT.img --write /dev/sdX [--allow-loop]
+
+DESCRIPTION
+    Standard library only, plus the zstd program; it is copied into every archive folder as
+    restore.py and works on the folder it is in unless --archive names another one.
+
+    verify checks every chunk's size and SHA-256 against MANIFEST.json and names every missing,
+    short or damaged chunk. --full also unpacks the chunks (writing nothing) and checks the whole
+    image's SHA-256.
+
+    restore streams the chunks through zstd into OUT.img (a sparse file: empty space takes no disk
+    space on ext4), checking each chunk on the way and the whole image's SHA-256 at the end; the
+    file is OUT.img.partial until it matches. An OUT.img that already exists is checked and used if
+    it is this image, else refused. Then it prints the steps to write it to a stick: find the stick
+    with lsblk (unplugged, then plugged in), check its size, dd, cmp, and sgdisk -e on a bigger
+    stick; or balenaEtcher / Rufus (DD image mode) on Windows and Mac.
+
+    Stick size: the stick must be at least the image's size. A smaller one is refused before
+    anything is unpacked. On a bigger one the partitions land in the same places and the space
+    after the boot partitions stays unused; only the partition table's backup copy, which belongs
+    at the disk's very end, is moved there (sgdisk -e).
+
+OPTIONS
+    --archive FOLDER   The archive folder (default: the folder restore.py is in).
+    --full             verify: also unpack and check the whole image.
+    --img OUT.img      restore: the image file to make.
+    --write /dev/sdX   restore: then write the image to this stick (Linux, root). Refuses anything
+                       that is not a whole USB or removable drive, a drive smaller than the image,
+                       and a drive that is mounted or in use, all before unpacking; you type the
+                       device path to confirm. Writes every byte, reads the whole image area back
+                       and compares its SHA-256 (a fake or failing stick fails here), then runs
+                       sgdisk -e on a bigger stick.
+    --allow-loop       Allow a loop device for --write (tests).
+
+EXIT STATUS
+    0 done and checked, 1 a check failed (the message names the chunk or the cause and the command
+    to run again), 2 refused or usage error.
+
+EXAMPLES
+    python3 restore.py verify
+    python3 restore.py restore --img ~/usb512-480000000000.img
+    sudo python3 restore.py restore --img ~/usb512-480000000000.img --write /dev/sdb
+
+SEE ALSO
+    usb/archive_image.py(1), usb/write_image.py(8)
 ```
 
 ### usb/build-start-here.sh(1)

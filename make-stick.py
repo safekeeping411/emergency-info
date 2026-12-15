@@ -63,6 +63,8 @@ next practice run; --fresh-image starts over) and steps 10 and 11 are left out: 
 --practice --size /dev/sdX (or a number of bytes) makes the practice image exactly that stick's size instead
 (the stick is only measured). A real run on a stick of exactly that size then uses the practice image at step 6,
 so after a good practice run the real run copies only what changed and goes on to write it (DEV 2026-12-15).
+--practice --size standard makes it the profile's archive size instead, which fits any stick of its class; keep
+that image with usb/archive_image.py pack, and write it to a stick later with the archive's restore.py.
 
 Nothing is erased unless every earlier step passed. Steps that finished are skipped when you run the
 same command again after a failure (a drive that was already written only gets step 11). After a PASS the
@@ -1336,6 +1338,10 @@ class Build:
         A practice image of the stick's exact size is the one the real run then writes to that stick."""
         nominal = NOMINAL_GB[self.profile]
         arg = self.args.size
+        if arg == "standard":                      # the archive size: fits any stick of the class (DEV 2026-12-15)
+            sys.path.insert(0, str(REPO / "usb"))
+            import archive_image  # pylint: disable=import-outside-toplevel
+            arg = str(archive_image.STANDARD_BYTES[self.profile])
         if arg:
             if arg.startswith("/dev/"):
                 found = [d for d in list_drives(self.run) if arg in (d["dev"], "/dev/" + d["name"])]
@@ -1349,6 +1355,9 @@ class Build:
                 d = {"dev": arg, "name": arg, "size": int(arg), "usb": True, "removable": True, "mounts": [],
                      "model": ""}
                 what = f"a pretend drive of exactly {d['size']:,} bytes (--size)"
+                if self.args.size == "standard":
+                    what = (f"the {self.profile} standard size, {d['size']:,} bytes (--size standard: fits any "
+                            f"\"{nominal} GB\" stick; for usb/archive_image.py)")
             _good, skipped = candidates([d], need, self.protected_mounts())
             if skipped:
                 raise Failed(f"--size {arg}: the {self.profile} profile cannot use it: {skipped[0][1]}. Pick another "
@@ -1962,10 +1971,12 @@ def parse_args(argv):
                                                            "change nothing")
     ap.add_argument("--practice", action="store_true", help="steps 1 to 9 only, on an image of the profile's "
                                                             "nominal size; no real USB drive is written")
-    ap.add_argument("--size", metavar="BYTES|/dev/sdX", help="with --practice: make the practice image exactly this "
-                    "size (a number of bytes, or a plugged-in stick whose size is read; nothing is written to it), so "
-                    "the real run for a stick of that size writes this image and copies only what changed. Kept "
-                    "for the next practice runs (default: the kept image's size, else the profile's nominal size)")
+    ap.add_argument("--size", metavar="BYTES|/dev/sdX|standard", help="with --practice: make the practice image exactly "
+                    "this size (a number of bytes, or a plugged-in stick whose size is read; nothing is written to it), so "
+                    "the real run for a stick of that size writes this image and copies only what changed; standard: "
+                    "the profile's archive size, a little under the smallest stick of its class, so the image fits "
+                    "any of them (usb/archive_image.py). Kept for the next practice runs (default: the kept image's "
+                    "size, else the profile's nominal size)")
     ap.add_argument("--fresh-image", action="store_true", help="make a new drive image from scratch (format, "
                     "copy everything) instead of keeping the one from the last run of the same size")
     ap.add_argument("--full-check", action="store_true", help="step 9 reads every file's checksum, also on a "
@@ -1986,8 +1997,9 @@ def parse_args(argv):
                  "drive is booted on a laptop)")
     if args.size and not args.practice:
         ap.error("--size goes with --practice (a real run makes the image at the size of the drive you pick)")
-    if args.size and not (args.size.isdigit() or args.size.startswith("/dev/")):
-        ap.error(f"--size {args.size}: give a number of bytes (lsblk -bdno SIZE /dev/sdX) or a drive like /dev/sdb")
+    if args.size and not (args.size.isdigit() or args.size.startswith("/dev/") or args.size == "standard"):
+        ap.error(f"--size {args.size}: give a number of bytes (lsblk -bdno SIZE /dev/sdX), a drive like /dev/sdb, "
+                 "or standard")
     if args.firmware and not args.boot:
         ap.error("--firmware goes with --boot")
     args.firmware = args.firmware or "uefi"

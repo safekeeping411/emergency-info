@@ -30,6 +30,12 @@ MAIN = {
     "phase2/test-container.sh": ["bash", "phase2/test-container.sh", "--help"],
     "build_pages.py": [sys.executable, f"{LIB}/build_pages.py", "--help"],
 }
+# Commands with subcommands: every subcommand's --help (their options are not in the main --help).
+SUBCOMMANDS = {
+    "usb/archive_image.py": [[sys.executable, "usb/archive_image.py", "pack", "--help"]],   # verify, restore: as
+    "usb/restore_image.py": [[sys.executable, "usb/restore_image.py", "verify", "--help"],
+                             [sys.executable, "usb/restore_image.py", "restore", "--help"]],
+}
 STAGE_COMMANDS = ["plan", "download", "manual", "guide", "check", "index", "link", "checksums",
                   "verify", "usb", "cleanup", "migrate"]
 # Scripts that are only imported or sourced, with no command line of their own.
@@ -67,6 +73,16 @@ class ReadmeReference(unittest.TestCase):
                 self.assertTrue(opts or name == "setup-dev.sh", f"no options found in {name} --help")
                 missing = sorted(o for o in opts if o not in self.entry(name))
                 self.assertEqual(missing, [], f"{name}: options missing from README.md")
+
+    def test_every_subcommand_option(self):
+        for name, cmds in SUBCOMMANDS.items():
+            for cmd in cmds:
+                with self.subTest(command=name, sub=cmd[2]):
+                    self.assertRegex(self.entry(name), r"\b" + cmd[2] + r"\b")
+                    opts = long_options(run_help(cmd))
+                    self.assertTrue(opts, f"no options found in {cmd}")
+                    missing = sorted(o for o in opts if o not in self.entry(name))
+                    self.assertEqual(missing, [], f"{name} {cmd[2]}: options missing from README.md")
 
     def test_every_stage_subcommand_and_option(self):
         entry = self.entry("content/stage.py")
