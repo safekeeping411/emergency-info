@@ -17,7 +17,7 @@ None yet
   `--container` run failed. PR: this thread's PR (fix Khan Academy download in `--container`).
 - **[DEV]** 2026-12-15: approved making `make-stick.py --container` (rootless) the default and removing the sudo
   ticket keeper, once DEV's real-stick `--container` test passes (`--practice --container` already passed).
-  PR: this thread's second PR.
+  PR #5.
 
 
 ## Working method
