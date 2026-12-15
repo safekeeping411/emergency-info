@@ -784,6 +784,39 @@ class StageTest(unittest.TestCase):
         rc, out = self.run_stage("download", "--quiet", "--jobs", "4")        # no variable: nothing written
         self.assertEqual(text, log.read_text())
 
+    def test_progress_log_counts_a_built_file_by_its_work_folder(self):
+        """DEV 2026-12-15: Khan Academy showed "0 B of 19.60 GB ... NO NEW BYTES" for 3 hours: kolibri2zim fills
+        work/kolibri/ and the .part file comes only at the end. A job with `watch` is reported by that folder."""
+        base = self.items[1]["url"].rsplit("/", 1)[0]
+        self.items.append({"id": "t-built", "category": "wikipedia", "name": "Built", "tier": "nice",
+                           "profiles": ["usb128"], "format": "ZIM", "url": f"{base}/x",
+                           "latest_rule": {"type": "fetch", "files": [{"get": f"{base}/built.zim"}]},
+                           "size_mb": 0.3, "dest": "05-wikipedia/", "viewer": "kiwix", "sha256": ""})
+        self.add_pdf_items(1)                             # two files: the parallel path, with its heartbeat
+        watch = self.root / "work" / "kolibri"
+
+        def make(part, quiet):
+            (watch / "build").mkdir(parents=True, exist_ok=True)
+            for n in range(4):                            # files land in the work folder while it runs
+                (watch / "build" / f"v{n}.mp4").write_bytes(b"v" * 100_000)
+                time.sleep(0.3)
+            Path(part).write_bytes(b"ZIM\x04built")
+
+        def jobs(entry, net, store):
+            job = stage.fetch.Job("built.zim", make, url=entry["get"], size=300_000)
+            job.watch = watch
+            return [job]
+        log = self.root / "progress.log"
+        with mock.patch.dict(os.environ, {"INFO_PREPPER_PROGRESS_LOG": str(log)}), \
+                mock.patch.object(stage.progress_log, "HEARTBEAT", 0.25), \
+                mock.patch.object(stage.fetch, "entry_jobs", jobs):
+            rc, out = self.run_stage("download", "--quiet", "--jobs", "4", "--only", "t-built,t-many-0")
+        self.assertEqual(rc, 0, out)
+        text = log.read_text()
+        self.assertIn(f"t-built/built.zim: building in {watch}", text)
+        self.assertRegex(text, r"t-built/built\.zim: building in .*so far, (?!0 B)[\d.]+ [kM]B of ")
+        self.assertNotIn("downloading into work/partial/built.zim", text)
+
     def test_jobs_1_downloads_one_at_a_time(self):
         self.add_pdf_items(3)
         RangeHandler.delay = 0.05

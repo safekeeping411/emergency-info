@@ -1435,6 +1435,16 @@ PHASES = {}
 HASHED = {}                                  # thread id -> (bytes hashed so far, file size), set by sha256_file
 
 
+def folder_bytes(folder):
+    """Real bytes of every file under folder (0 if it is missing); files that vanish meanwhile count 0."""
+    total = 0
+    for top, _dirs, files in os.walk(folder):
+        for name in files:
+            with contextlib.suppress(OSError):
+                total += os.lstat(os.path.join(top, name)).st_blocks * 512
+    return total
+
+
 def set_phase(text):
     PHASES[threading.get_ident()] = (text, time.monotonic())
     progress_log.log("stage.py", f"  {threading.current_thread().name}: {text}")
@@ -1500,11 +1510,16 @@ def fetch_parallel(state, jobs, workers, planned, failures, hand, dead):
         for n, (tid, start, rel, size, part) in sorted(running.items()):
             phase, since = PHASES.get(tid, ("starting", start))
             line = f"  {n + 1}/{len(jobs)} {rel}: {phase.split(': ', 1)[-1]}; {progress_log.elapsed(now - start)} so far"
-            if "downloading" in phase:
-                try:
-                    have = part.stat().st_blocks * 512           # real bytes (aria2c may reserve the full size)
-                except OSError:
-                    have = 0
+            watch = jobs[n][1].watch if " building in " in phase else None
+            if "downloading" in phase or watch:
+                if watch:                    # kolibri2zim: the bytes in its work folder (DEV 2026-12-15: "0 B")
+                    have = folder_bytes(watch)
+                    part = watch
+                else:
+                    try:
+                        have = part.stat().st_blocks * 512       # real bytes (aria2c may reserve the full size)
+                    except OSError:
+                        have = 0
                 last = seen.get(part)
                 rate = (have - last[0]) / (now - last[1]) if last and now > last[1] else 0
                 seen[part] = (have, now)
@@ -1621,8 +1636,12 @@ def stage_one(state, it, job, target, rel, part, quiet):
         else:
             if job.note:
                 print(f"  {job.note}")
-            set_phase(f"{rel}: downloading into work/partial/{part.name}"
-                      + (f" ({progress_log.size(job.size)})" if job.size else ""))
+            if job.watch:                    # built in its own work folder; the .part file comes at the end
+                set_phase(f"{rel}: building in {job.watch} (the files it fetches land there; the finished file "
+                          "comes at the end)")
+            else:
+                set_phase(f"{rel}: downloading into work/partial/{part.name}"
+                          + (f" ({progress_log.size(job.size)})" if job.size else ""))
             job.make(part, quiet)
         if (job.pdf if rule_type(it) == "fetch" else it.get("format") == "PDF"):
             with open(part, "rb") as f:

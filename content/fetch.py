@@ -125,6 +125,7 @@ class Job:
         self.printed = False        # True if make() prints a web page to PDF (no file to download)
         self.listed = False         # True if the file is a link found on a listing page (`crawl`)
         self.entry = None           # the manifest entry it came from (for a hand step if it fails)
+        self.watch = None           # a folder make() fills before the file appears (progress shows its size)
 
     @property
     def pdf(self):
@@ -1071,9 +1072,11 @@ def kolibri_jobs(net, entry):
         part.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(made), str(part))
         shutil.rmtree(build, ignore_errors=True)
-    return [Job(name, make, url=kolibri_zim.lookup_url(channel, studio),
-                note=f"Kolibri channel {channel} v{version} ({date}): {len(keep)} picked topics, built into one "
-                     "ZIM by kolibri2zim (podman)")]
+    job = Job(name, make, url=kolibri_zim.lookup_url(channel, studio),
+              note=f"Kolibri channel {channel} v{version} ({date}): {len(keep)} picked topics, built into one "
+                   "ZIM by kolibri2zim (podman)")
+    job.watch = net.work / "kolibri"     # kolibri2zim fetches into build/, writes out/; the .part comes last
+    return [job]
 
 
 def openaddresses_sources(net, entry):

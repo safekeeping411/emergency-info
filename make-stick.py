@@ -418,7 +418,9 @@ class ContainerRunner(Runner):
             raise Failed("the builder image is not ready (step 2 builds it).")
         # No --cpus, --cpuset-cpus or --cpu-quota: the container uses every processor of this computer, so
         # stage.py's and build-mint.sh's "all cores" defaults count the same cores as on the host (DEV 2026-12-13).
-        pod = [self.podman, "run", "--rm", "--cap-add", "SYS_ADMIN", "--device", "/dev/fuse",
+        # --tz=local: the container's clock shows your time zone, as the host's lines in progress.log do
+        # (DEV 2026-12-15: stage.py's lines were 5 hours ahead of make-stick's, in UTC).
+        pod = [self.podman, "run", "--rm", "--tz=local", "--cap-add", "SYS_ADMIN", "--device", "/dev/fuse",
                "--security-opt", "label=disable", "-v", f"{REPO}:{REPO}:ro"]
         if interactive:
             pod.append("-i")

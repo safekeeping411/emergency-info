@@ -1538,6 +1538,7 @@ class Container(Base):
         self.assertEqual(full[:3], ["podman", "run", "--rm"])
         joined = " ".join(full)
         self.assertIn("--cap-add SYS_ADMIN --device /dev/fuse", joined)
+        self.assertIn(" --tz=local ", joined)                          # DEV 2026-12-15: log times in your zone
         self.assertIn(f"-v {ms.REPO}:{ms.REPO}:ro", joined)              # the repo read-only
         self.assertEqual(joined.count(f"-v {self.root}:{self.root}"), 1)  # each folder once
         self.assertIn(f"-v {self.tmp / 'out'}:{self.tmp / 'out'}", joined)
