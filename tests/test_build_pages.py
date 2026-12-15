@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the Phase 2 boot-time page builder (phase2/rootfs/usr/local/lib/info-prepper/build_pages.py).
+"""Tests for the Phase 2 boot-time page builder (phase2/rootfs/usr/local/lib/emergency-info/build_pages.py).
 
 Offline: a fake drive folder in a temp directory and a fake kiwix-manage. No root needed.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-LIB = REPO / "phase2" / "rootfs" / "usr" / "local" / "lib" / "info-prepper"
+LIB = REPO / "phase2" / "rootfs" / "usr" / "local" / "lib" / "emergency-info"
 sys.path.insert(0, str(LIB))
 sys.dont_write_bytecode = True
 import build_pages  # noqa: E402  pylint: disable=wrong-import-position
@@ -517,7 +517,7 @@ console.log(JSON.stringify(out));
         self.assertEqual(self.read("pages.css"), build_pages.CSS + build_pages.THEME_CSS)
         js = self.read("map-bar.js")
         self.assertTrue(js.startswith("// Written by build_pages.py"))
-        self.assertIn("localStorage.getItem('info-prepper-theme')", js.split("window.infoPrepperBar")[0])
+        self.assertIn("localStorage.getItem('emergency-info-theme')", js.split("window.infoPrepperBar")[0])
         bar = json.loads(re.search(r"slot\.outerHTML=(\".*?(?<!\\)\");", js).group(1).replace("<\\/", "</"))
         self.assertTrue(bar.startswith('<header class="topbar">'))
         self.assertIn('<a class="here" href="/files/02-maps/viewer/index.html" aria-current="page">', bar)
@@ -542,7 +542,7 @@ console.log(JSON.stringify(out));
               addEventListener(e, f) { listeners[id] = f; } });
             const buttons = { theme: button("theme"), textsize: button("textsize") };
             const slot = { outerHTML: "" };
-            global.localStorage = { store: { "info-prepper-theme": "dark" }, getItem(k) { return this.store[k] || null; },
+            global.localStorage = { store: { "emergency-info-theme": "dark" }, getItem(k) { return this.store[k] || null; },
               setItem(k, v) { this.store[k] = v; }, removeItem(k) { delete this.store[k]; } };
             global.document = { documentElement: { classList: { add: (c) => classes.push(c) },
               setAttribute(k, v) { attrs[k] = v; }, getAttribute(k) { return k in attrs ? attrs[k] : null; },
@@ -591,7 +591,7 @@ console.log(JSON.stringify(out));
             self.assertLess(page.index(build_pages.HEAD_SCRIPT), page.index("<style>"), name)
             self.assertIn('<button type="button" class="theme js-only" id="theme"', page, name)
             self.assertIn(build_pages.THEME_SCRIPT, page, name)
-        self.assertIn("localStorage.setItem('info-prepper-theme','dark')", build_pages.THEME_SCRIPT)
+        self.assertIn("localStorage.setItem('emergency-info-theme','dark')", build_pages.THEME_SCRIPT)
         # No colour is written into the page styles outside the two themes (a Night page with a white box).
         rules = css.split(":root[data-theme=\"dark\"]")[1].split("}", 1)[1]
         self.assertEqual(re.findall(r"background: #(?!fff;)[0-9a-f]{3,6}", rules), [])
@@ -951,10 +951,10 @@ console.log(JSON.stringify(out));
         self.assertNotIn("Use this on your phone", self.read("index.html"))
 
     def test_wifi_name_is_one_setting(self):
-        settings = (LIB.parent.parent.parent.parent / "etc" / "info-prepper" / "settings").read_text()
+        settings = (LIB.parent.parent.parent.parent / "etc" / "emergency-info" / "settings").read_text()
         self.assertRegex(settings, r'(?m)^HOTSPOT_SSID="Emergency-Info"')
         start = (LIB / "start.sh").read_text()
-        self.assertIn(". /etc/info-prepper/settings", start)
+        self.assertIn(". /etc/emergency-info/settings", start)
         self.assertIn("hotspot-running", start)
 
     def test_main_cli(self):
@@ -1069,7 +1069,7 @@ console.log(JSON.stringify(out));
 
     def test_nginx_sends_phones_to_the_reader(self):
         # The map that nginx uses must point at the page build_pages writes.
-        conf = (REPO / "phase2/rootfs/etc/nginx/conf.d/info-prepper-pdf.conf").read_text()
+        conf = (REPO / "phase2/rootfs/etc/nginx/conf.d/emergency-info-pdf.conf").read_text()
         self.assertIn('"/pdf.html?file=$pdf"', conf)
         self.assertIn("libjs-pdf", (REPO / "phase2/packages-add.txt").read_text())
 

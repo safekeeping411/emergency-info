@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parent.parent
 CONTAINER = REPO / "phase2" / "container"
 ROOTFS = REPO / "phase2" / "rootfs"
 sys.path.insert(0, str(CONTAINER))
-sys.path.insert(0, str(ROOTFS / "usr" / "local" / "lib" / "info-prepper"))
+sys.path.insert(0, str(ROOTFS / "usr" / "local" / "lib" / "emergency-info"))
 sys.dont_write_bytecode = True
 import build_pages  # noqa: E402  pylint: disable=wrong-import-position
 import make_sample  # noqa: E402  pylint: disable=wrong-import-position
@@ -114,7 +114,7 @@ class ContainerfileTest(unittest.TestCase):
     def test_nginx_listen_line_still_matches_the_laptop(self):
         # The Containerfile's sed rewrites this exact line; if the laptop's nginx site changes it, the
         # container would silently listen on 127.0.0.1 only and podman could not publish it.
-        site = (ROOTFS / "etc" / "nginx" / "sites-available" / "info-prepper").read_text(encoding="utf-8")
+        site = (ROOTFS / "etc" / "nginx" / "sites-available" / "emergency-info").read_text(encoding="utf-8")
         line = "listen 127.0.0.1:80 default_server;"
         self.assertEqual(site.count(line), 1)
         self.assertIn(line, self.text)

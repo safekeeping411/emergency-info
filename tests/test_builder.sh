@@ -57,7 +57,7 @@ unset INFO_PREPPER_BUILD_CA
 
 expect "help" 0 "Builds the builder image" -- bash "$SCRIPT" --help
 expect "unknown option" 2 "Unknown option: --bogus" -- bash "$SCRIPT" --bogus
-expect "--tag prints the image name" 0 "^localhost/info-prepper-builder:[0-9a-f]{12}$" -- bash "$SCRIPT" --tag
+expect "--tag prints the image name" 0 "^localhost/emergency-info-builder:[0-9a-f]{12}$" -- bash "$SCRIPT" --tag
 tag=$(bash "$SCRIPT" --tag)
 if [ -z "$(cat "$LOG" 2>/dev/null)" ]; then ok "--tag runs no podman"; else bad "--tag runs no podman"; fi
 
@@ -78,12 +78,12 @@ done
 
 : >"$LOG"
 touch "$TMP/exists"
-expect "an existing image is not built again" 0 "^localhost/info-prepper-builder:" -- bash "$SCRIPT"
+expect "an existing image is not built again" 0 "^localhost/emergency-info-builder:" -- bash "$SCRIPT"
 if ! grep -q '^build' "$LOG"; then ok "no podman build when the image exists"; else bad "no podman build when the image exists" "$(cat "$LOG")"; fi
 
 : >"$LOG"
 rm -f "$TMP/exists"
-expect "a missing image is built" 0 "^localhost/info-prepper-builder:" -- bash "$SCRIPT"
+expect "a missing image is built" 0 "^localhost/emergency-info-builder:" -- bash "$SCRIPT"
 if grep -q "^build --pull=missing -f .*/phase2/builder/Containerfile -t $tag " "$LOG"; then
     ok "podman build gets the Containerfile and the tag"
 else

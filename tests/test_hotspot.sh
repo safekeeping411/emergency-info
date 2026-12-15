@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for phase2/rootfs/usr/local/lib/info-prepper/hotspot.sh (Phase 3 open WiFi hotspot).
+# Tests for phase2/rootfs/usr/local/lib/emergency-info/hotspot.sh (Phase 3 open WiFi hotspot).
 #
 #   bash tests/test_hotspot.sh
 #
@@ -14,9 +14,9 @@
 set -uo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-LIBDIR="$REPO/phase2/rootfs/usr/local/lib/info-prepper"
+LIBDIR="$REPO/phase2/rootfs/usr/local/lib/emergency-info"
 SCRIPT="$LIBDIR/hotspot.sh"
-SNIPPET="$REPO/phase2/rootfs/etc/nginx/snippets/info-prepper-site.conf"
+SNIPPET="$REPO/phase2/rootfs/etc/nginx/snippets/emergency-info-site.conf"
 TMP=$(mktemp -d)
 trap 'rm -rf --one-file-system "$TMP"' EXIT
 PASSED=0
@@ -44,7 +44,7 @@ case "$*" in
         case "$FAKE_WIFI" in ap|noap) echo "wlp2s0:wifi" ;; esac ;;
     "-g WIFI-PROPERTIES.AP device show wlp2s0")
         if [ "$FAKE_WIFI" = ap ]; then echo yes; else echo no; fi ;;
-    "--wait 60 connection up info-prepper-hotspot")
+    "--wait 60 connection up emergency-info-hotspot")
         [ "${FAKE_UP_FAILS:-0}" = 1 ] && exit 4 ;;
 esac
 exit 0
@@ -89,13 +89,13 @@ check "status is running" '[ "$(status)" = running ]'
 check "phone card switched on (hotspot-running)" '[ -e "$CASE/run/hotspot-running" ]'
 check "pages rebuilt, keeping the Kiwix library" 'grep -qx "start.sh --pages-only" "$CALLS"' "$(cat "$CALLS")"
 check "hotspot made on the WiFi device, in AP mode, kept in memory only" \
-    'grep -q "^nmcli connection add save no type wifi ifname wlp2s0 con-name info-prepper-hotspot autoconnect no" "$CALLS" && grep -q "802-11-wireless.mode ap" "$CALLS"' "$(cat "$CALLS")"
+    'grep -q "^nmcli connection add save no type wifi ifname wlp2s0 con-name emergency-info-hotspot autoconnect no" "$CALLS" && grep -q "802-11-wireless.mode ap" "$CALLS"' "$(cat "$CALLS")"
 check "WiFi name with a space stays one argument" 'grep -qx "  \[Family Info\]" "$CALLS"' "$(cat "$CALLS")"
 check "open network: no password or security settings" '! grep -qiE "wifi-sec|psk|password|key-mgmt" "$CALLS"' "$(cat "$CALLS")"
 check "NetworkManager shares DHCP and DNS on 10.42.0.1" \
     'grep -q "ipv4.method shared ipv4.addresses 10.42.0.1/24" "$CALLS"' "$(cat "$CALLS")"
 check "2.4 GHz channel 6" 'grep -q "802-11-wireless.band bg 802-11-wireless.channel 6 " "$CALLS"'
-check "every name leads to the laptop (dnsmasq)" 'grep -qx "address=/#/10.42.0.1" "$CASE/dnsmasq/info-prepper.conf"'
+check "every name leads to the laptop (dnsmasq)" 'grep -qx "address=/#/10.42.0.1" "$CASE/dnsmasq/emergency-info.conf"'
 check "firewall loaded for the WiFi device" 'grep -q "^nft -f $CASE/run/hotspot.nft" "$CALLS" && grep -q "iifname \"wlp2s0\" drop" "$CASE/run/hotspot.nft"'
 check "firewall passes nothing on to other networks" 'grep -q "oifname \"wlp2s0\" drop" "$CASE/run/hotspot.nft"'
 check "nginx server for phones written and nginx reloaded" \
@@ -126,7 +126,7 @@ check "HOTSPOT=off: nothing started" '[ "$RC" -eq 0 ] && [ "$(status)" = off ] &
 FAKE_UP_FAILS=1 run_hotspot upfails start
 check "NetworkManager fails: exit 1, status failed" '[ "$RC" -eq 1 ] && [ "$(status)" = failed ]' "$OUT"
 check "NetworkManager fails: cleaned up (no phone card, no nginx server, no dnsmasq file)" \
-    '[ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/dnsmasq/info-prepper.conf" ] && grep -q "connection delete info-prepper-hotspot" "$CALLS"'
+    '[ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/dnsmasq/emergency-info.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS"'
 FAKE_NGINX_BAD=1 run_hotspot nginxbad start
 check "nginx refuses the server: exit 1, server removed, no phone card" \
     '[ "$RC" -eq 1 ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/run/hotspot-running" ]' "$OUT"
@@ -150,7 +150,7 @@ NG="$CASE/run/nginx-hotspot.conf"
 check "HOTSPOT_PHONE_CHECK=online answers the phones' Internet checks" \
     'grep -q "location = /generate_204 { return 204; }" "$NG" && grep -q "hotspot-detect.html" "$NG"'
 check "address and name are settings" \
-    'grep -q "listen 192.168.50.1:80" "$NG" && grep -q "return 302 http://help.home/;" "$NG" && grep -qx "address=/#/192.168.50.1" "$CASE/dnsmasq/info-prepper.conf"'
+    'grep -q "listen 192.168.50.1:80" "$NG" && grep -q "return 302 http://help.home/;" "$NG" && grep -qx "address=/#/192.168.50.1" "$CASE/dnsmasq/emergency-info.conf"'
 
 # ---- stop ----------------------------------------------------------------------------------------
 
@@ -159,13 +159,13 @@ run_hotspot stop start
 OUT=$(PATH="$BIN:$PATH" CALLS="$CALLS" INFO_PREPPER_ETC="$CASE/etc" INFO_PREPPER_RUN="$CASE/run" \
     INFO_PREPPER_LIB="$FAKELIB" INFO_PREPPER_DNSMASQ_DIR="$CASE/dnsmasq" bash "$SCRIPT" stop 2>&1); RC=$?
 check "stop: hotspot removed, phone card hidden, pages rebuilt" \
-    '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && [ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && grep -q "connection delete info-prepper-hotspot" "$CALLS" && grep -qx "start.sh --pages-only" "$CALLS"' "$OUT"
+    '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && [ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS" && grep -qx "start.sh --pages-only" "$CALLS"' "$OUT"
 
 # ---- render, and the real nginx / nft where installed ----------------------------------------------
 
 run_hotspot render render "$TMP/rendered" --address 127.0.0.2 --iface wlx00
 check "render writes the three files and nothing else" \
-    '[ "$RC" -eq 0 ] && [ -f "$TMP/rendered/nginx-hotspot.conf" ] && [ -f "$TMP/rendered/dnsmasq-info-prepper.conf" ] && [ -f "$TMP/rendered/hotspot.nft" ] && [ ! -s "$CALLS" ] && [ ! -e "$CASE/run/hotspot-status" ]' "$OUT"
+    '[ "$RC" -eq 0 ] && [ -f "$TMP/rendered/nginx-hotspot.conf" ] && [ -f "$TMP/rendered/dnsmasq-emergency-info.conf" ] && [ -f "$TMP/rendered/hotspot.nft" ] && [ ! -s "$CALLS" ] && [ ! -e "$CASE/run/hotspot-status" ]' "$OUT"
 run_hotspot renderbad render "$TMP/r2" --address 1.2.3
 check "render refuses a bad address" '[ "$RC" -eq 2 ]'
 run_hotspot usage
@@ -191,7 +191,7 @@ error_log $NGTMP/logs/error.log;
 events {}
 http {
     access_log off;
-    include $REPO/phase2/rootfs/etc/nginx/conf.d/info-prepper-pdf.conf;
+    include $REPO/phase2/rootfs/etc/nginx/conf.d/emergency-info-pdf.conf;
     include $NGTMP/$mode.conf;
 }
 EOF
@@ -207,7 +207,7 @@ EOF
         echo "// pdf.js" >"$NGTMP/pdfjs/build/pdf.js"
         # As root, nginx's workers run as "nobody" and must be able to read the temp folder.
         [ "$(id -u)" -ne 0 ] || chmod -R a+rX "$TMP"
-        sed -i -e "s|/srv/info/|$NGTMP/info/|" -e "s|/run/info-prepper/www|$NGTMP/www|" \
+        sed -i -e "s|/srv/info/|$NGTMP/info/|" -e "s|/run/emergency-info/www|$NGTMP/www|" \
             -e "s|/usr/share/javascript/pdf/|$NGTMP/pdfjs/|" "$NGTMP/site.conf"
         nginx -p "$NGTMP" -c "$NGTMP/nginx-portal.conf" 2>"$NGTMP/start.log"
         sleep 0.5
@@ -249,15 +249,15 @@ fi
 
 ROOTFS="$REPO/phase2/rootfs"
 check "hotspot service runs hotspot.sh start/stop" \
-    'grep -q "^ExecStart=/usr/local/lib/info-prepper/hotspot.sh start$" "$ROOTFS/etc/systemd/system/info-prepper-hotspot.service" && grep -q "^ExecStop=/usr/local/lib/info-prepper/hotspot.sh stop$" "$ROOTFS/etc/systemd/system/info-prepper-hotspot.service"'
-check "hotspot service enabled in chroot-setup.sh" 'grep -q "systemctl enable .*info-prepper-hotspot.service" "$REPO/phase2/chroot-setup.sh"'
+    'grep -q "^ExecStart=/usr/local/lib/emergency-info/hotspot.sh start$" "$ROOTFS/etc/systemd/system/emergency-info-hotspot.service" && grep -q "^ExecStop=/usr/local/lib/emergency-info/hotspot.sh stop$" "$ROOTFS/etc/systemd/system/emergency-info-hotspot.service"'
+check "hotspot service enabled in chroot-setup.sh" 'grep -q "systemctl enable .*emergency-info-hotspot.service" "$REPO/phase2/chroot-setup.sh"'
 check "laptop's nginx site picks up the hotspot server" \
-    'grep -qx "include /run/info-prepper/nginx-hotspot\*.conf;" "$ROOTFS/etc/nginx/sites-available/info-prepper"'
+    'grep -qx "include /run/emergency-info/nginx-hotspot\*.conf;" "$ROOTFS/etc/nginx/sites-available/emergency-info"'
 check "hotspot.sh is executable" '[ -x "$SCRIPT" ]'
 has_settings() {
     local s
     for s in HOTSPOT HOTSPOT_SSID HOTSPOT_CHANNEL HOTSPOT_ADDRESS HOTSPOT_NAME HOTSPOT_PHONE_CHECK; do
-        grep -q "^$s=" "$ROOTFS/etc/info-prepper/settings" || return 1
+        grep -q "^$s=" "$ROOTFS/etc/emergency-info/settings" || return 1
     done
 }
 check "settings file has every hotspot setting" has_settings
