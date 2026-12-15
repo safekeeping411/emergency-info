@@ -22,15 +22,18 @@ only for the final good run. The tests below that write a real stick say so in t
 
 ## DEV: tests on the workstation
 
-- [ ] **Sizes from files already downloaded** (one command, a few seconds). Send back the output; a session then
-      puts the real sizes in content/manifest.yaml and content/README.md, re-checks usb128 free space (21% by
-      guessed sizes) and usb64's fit (if it drops under 10% free, drop Wikisource first, then Wikivoyage), and
-      re-checks that usb512 keeps 20% free:
+- [ ] **Khan Academy pick and topo map sizes** (seconds). The map and house-number sizes are real since
+      2026-12-15, but the Khan Academy pick was not in that list, and the two USGS topo sets came out about twice
+      the size the USGS list gave (Camden-Burlington 1,363 MiB against 688 MB, all of New Jersey 7,491 MiB
+      against 3,200 MB). Send back the output of:
       ```
-      du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/map-* "$INFO_PREPPER_ROOT"/downloads/wiki-kids-khan-household
+      ls "$INFO_PREPPER_ROOT"/downloads/ | grep -i -E "khan|kolibri"
+      du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/*khan*
+      ls "$INFO_PREPPER_ROOT"/downloads/map-topo-nj-all | wc -l
+      ls "$INFO_PREPPER_ROOT"/downloads/map-topo-nj-all | head -5
       ```
-      (Map sizes are guesses except the topo quads; the house numbers folder is guessed at 0.4 GB and the Khan
-      Academy pick at 19.6 GB.)
+      A session then puts the Khan size in the manifest (guessed at 19.6 GB) and finds out whether the topo
+      folders hold extra files (then `stage.py cleanup` removes them) or the quads really are that big.
 - [ ] **Boot partition sizes** (seconds). The docs guess about 1 GB for the EFI partition and 6.5 GB for Linux;
       they must stay within the 8 GB usb64 tail. Send back the partition table of your newest drive image:
       ```
@@ -96,7 +99,7 @@ only for the final good run. The tests below that write a real stick say so in t
       4. Send back the notes and `"$INFO_PREPPER_ROOT"/work/make-stick/progress.log` (every step's time is in
          it, which also gives the real copy, build and write times the docs still guess).
 - [ ] **Rootless build, real stick** (long). `--practice --container` worked (DEV, 2026-12-15); the real stick is
-      still to do. This decides whether `--container` becomes the default (see "Waiting on DEV's decision").
+      still to do. When it passes, a session makes `--container` the default (see Build work).
       1. Plug in the stick and check that you may write it without sudo: `getfacl /dev/sdX` should list your
          user name (find sdX with `lsblk -d -o NAME,SIZE,MODEL,TRAN`). If not: log out and back in once.
       2. `./make-stick.py --profile usb64 --container` (no password should be asked).
@@ -157,9 +160,8 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
 
 ## Waiting on DEV's decision
 
-Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses"; none today).
+Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses"; none today). Nothing is waiting today.
 
-- [ ] Rootless build: after DEV's workstation test passes, make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7; DEV A65 2026-12-13).
 
 ## Build work
 
@@ -169,13 +171,14 @@ Work a session can do without new decisions from DEV.
 - [ ] Update START-HERE.md section 4 (booting) and the "coming later" box when Phase 2 and Phase 3 ship (Phase 2 part done in PR #49; the WiFi part is still to do)
 - [ ] Phase 3: show on the home page when the hotspot could not start (`/run/emergency-info/hotspot-status` is `no-wifi`, `no-ap` or `failed`), with the USB WiFi adapter hint; START-HERE.pdf too
 - [ ] Phase 3: QR codes on the phone card (join the WiFi; open the home page), made offline without a new Python package
-- [ ] usb512: re-check WikiHow (archive only, 2023 build, no checksum published) and whether Kiwix starts building it again; re-check the fit once map sizes are real (keep 20% free; drop WikiHow first)
+- [ ] usb512: re-check WikiHow (archive only, 2023 build, no checksum published) and whether Kiwix starts building it again; usb512 is at 20.4% free with the real map sizes (2026-12-15), right at the 20% rule, so the Khan size may push it under: drop WikiHow first
 - [ ] FCC rules item uses the CFR 2025 edition link; bump the year (or write a govinfo `page` rule) when a newer edition is out
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
 - [ ] Flaky test seen once: `tests/test_write_image.py` `Plan.test_compare_writes_only_what_differs` failed in CI on PR #127 (2026-12-13; `--compare` wrote only the changed zeroed chunk, not the changed byte in partition 1), while 5 local runs and claude-project's CI passed. Find out whether `--compare` can miss a changed piece (the read-back in `verify_ranges` would still catch it on a real drive) or the test races the page cache
 - [ ] Change the boot up splash wording from "Everything   "   to "Everything ... from the bootable USB flash drive"
 - [ ] Clean up the UI - what options does Firefox provide to allow minimalistic browser visual interference?
 - [ ] Add app icon (currently stored in graphics/ folder)
+- [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
 
 ## Ideas and later
 

@@ -357,8 +357,8 @@ no Jefferson or Schuylkill county file). The `openaddresses` fetch kind download
 
 Sources other than OpenAddresses were compared on 2026-12-10: the US DOT National Address Database (public
 domain, but one 8.5 GB Deflate64 zip for the whole US, and Pennsylvania only through Montgomery County) and
-OpenStreetMap house numbers (patchy in all four states). **[GUESS: 0.3-0.6 GB on the drive (manifest says
-0.4 GB); about 8 minutes to build on a 4-core PC, from a made-up test of 1 million addresses in 28 s.]**
+OpenStreetMap house numbers (patchy in all four states). Real size 0.25 GB (DEV's build, 2026-12-15). **[GUESS: about 8 minutes to
+build on a 4-core PC, from a made-up test of 1 million addresses in 28 s.]**
 Licences: Maine E911 says "no restrictions"; NJ, NY and most PA counties give none (public government data),
 so the item is `ambiguous` and listed in PERMISSIONS.txt. More states later: add their sources to the item.
 
@@ -550,13 +550,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **344.5 GB, 93.5 GB (21%) free** for growth.
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.6 GB, 89.4 GB (20%) free** for growth (real map sizes, 2026-12-15).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 177 items, **695.9 GB, 221.1 GB (24%) free**. Research: project files
+Learning Self-Reliance video (4.0 GB). 177 items, **700.0 GB, 217.0 GB (24%) free** (real map sizes, 2026-12-15). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -570,13 +570,15 @@ Output of `totals.py` (GB):
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Apps (Kiwix readers) | **0.4** | 0.4 | 0.0 | **0.4** | 0.4 | 0.0 | **0.4** |
 | Medical | **6.5** | 4.4 | 2.1 | **6.5** | 4.4 | 2.1 | **6.5** |
-| Maps | **9.1** | 8.4 | 5.2 | **13.6** | 0.2 | 21.9 | **22.1** |
+| Maps | **8.9** | 7.8 | 5.8 | **13.7** | 0.1 | 26.5 | **26.6** |
 | Repair | **12.5** | 7.7 | 4.8 | **12.5** | 7.7 | 4.8 | **12.5** |
 | Food | **5.2** | 0.6 | 4.6 | **5.2** | 0.6 | 4.6 | **5.2** |
 | Wikipedia | **8.2** | 23.3 | 9.7 | **33.0** | 127.4 | 9.7 | **137.1** |
 | PDF text ZIMs (search, PDFs inside, estimate) | **0.8** | | | **0.8** | | | **0.8** |
-| **Total** | **42.7** | 44.8 | 26.5 | **72.1** | 140.7 | 43.2 | **184.7** |
-| **Free of usable** | **11.3 (21%)** | | | **20.9 (22%)** | | | **34.3 (16%)** |
+| **Total** | **42.5** | 44.3 | 27.1 | **72.2** | 140.7 | 47.7 | **189.2** |
+| **Free of usable** | **11.5 (21%)** | | | **20.8 (22%)** | | | **29.8 (14%)** |
+
+Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map.
 
 (Updated 2026-12-13, DEV: Simple English Wikipedia (`wiki-simple-maxi`, 3.1 GB) is on usb64 only now; the
 bigger drives already have the regular English Wikipedia. usb128 is now 72.1 GB (22% free), usb256 184.7 GB
@@ -630,8 +632,8 @@ which is why maps "must" looks smaller there.)
 
 ### Fit check
 
-- **usb64 fits**: 47.4 GB of about 54 GB leaves about 6.6 GB (12%), above the 10% the self-test wants.
-  10.0 GB of the sizes are estimates (mostly maps), so re-check once they are real. Many "64 GB" sticks
+- **usb64 fits**: 42.5 GB of about 54 GB leaves about 11.5 GB (21%), above the 10% the self-test wants.
+  Only 1.6 GB of the sizes are still estimates (the map sizes are real since 2026-12-15). Many "64 GB" sticks
   hold only about 62 GB **[GUESS]**; that gives about 52 GB usable and still about 10% free. If real sizes
   push it under 10%, drop nice-to-haves from the bottom of the priority list first: Wikisource (3.9 GB),
   then Wikivoyage (1.1 GB).
@@ -642,15 +644,16 @@ which is why maps "must" looks smaller there.)
   topics (about 270,000 articles **[GUESS]**) in plain, easy words, which suits a family and children.
   Regular English goes deeper on fewer topics, and the deep medical articles are already on every drive
   as WikiMed. Sizes are from download.kiwix.org on 2026-12-02 (2026-09 builds).
-- **usb128 fits easily**: 72.5 GB of about 93 GB, with every must-have and nice-to-have, leaves about
-  20.5 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 14.9 GB.
-- **usb256 fits**: 185.1 GB of about 219 GB leaves about 33.9 GB (15%), above the 10% headroom the
-  Wikipedia research suggested. The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
-  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**, and 20.9 GB of the
-  sizes are estimates (mostly maps), so re-check after the real sizes are known.
+- **usb128 fits easily**: 72.2 GB of about 93 GB, with every must-have and nice-to-have, leaves about
+  20.8 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 6.1 GB (mostly
+  the Southeast street map, 4.5 GB **[GUESS]**).
+- **usb256 fits**: 189.2 GB of about 219 GB leaves about 29.8 GB (14%), above the 10% headroom the
+  Wikipedia research suggested (real map sizes, 2026-12-15, took 4.1 GB more than the guesses). The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
+  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**; 1.6 GB of the sizes
+  are still estimates.
 - **usb512 fits** with 20% free (`tests/test_totals.py` keeps it at 20% or more). WikiHow is the first to
   drop if it runs short.
-- **usb1tb fits** with 25% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
+- **usb1tb fits** with 24% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
   the first to drop if it runs short.
 - The **large optional items** from the 2026-12-02 research are no longer in "no profile": Electronics Q&A,
   Gutenberg Agriculture and the full English Wiktionary are on usb512 and usb1tb; Army Publishing

@@ -15,6 +15,10 @@ None yet
   paste (`python3 <repo>/content/stage.py --root <build folder> download --profile <profile>`, same for
   `guide`). Reason: DEV could not paste "run `download` again, or `guide --profile usb512`" after the usb512
   `--container` run failed. PR: this thread's PR (fix Khan Academy download in `--container`).
+- **[DEV]** 2026-12-15: approved making `make-stick.py --container` (rootless) the default and removing the sudo
+  ticket keeper, once DEV's real-stick `--container` test passes (`--practice --container` already passed).
+  PR: this thread's second PR.
+
 
 ## Working method
 

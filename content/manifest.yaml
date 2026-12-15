@@ -682,8 +682,8 @@ items:
           save_as: northeast-z15.pmtiles
     license: ODbL (OpenStreetMap attribution required)
     license_status: free
-    size_mb: 3000
-    size_guess: true
+    size_mb: 2420   # measured on DEV's workstation 2026-12-15 (du of downloads/map-streets-northeast-z15: 2308 MiB)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -732,8 +732,8 @@ items:
           save_as: us-z13.pmtiles
     license: ODbL (OpenStreetMap attribution required)
     license_status: free
-    size_mb: 4500
-    size_guess: true
+    size_mb: 3845   # measured on DEV's workstation 2026-12-15 (du of downloads/map-streets-us-z13: 3667 MiB)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -755,8 +755,8 @@ items:
           save_as: us-z15.pmtiles
     license: ODbL (OpenStreetMap attribution required)
     license_status: free
-    size_mb: 18000
-    size_guess: true
+    size_mb: 17297   # measured on DEV's workstation 2026-12-15 (du of downloads/map-streets-us-z15: 16496 MiB)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -780,7 +780,7 @@ items:
         - usgs: camden-burlington.geojson
     license: Public domain
     license_status: free
-    size_mb: 688
+    size_mb: 1429   # measured on DEV's workstation 2026-12-15 (du of downloads/map-topo-camden-burlington: 1363 MiB)
     size_guess: false
     dest: 02-maps/topo/
     viewer: pdf-shelf
@@ -804,7 +804,7 @@ items:
         - usgs: new-jersey.geojson
     license: Public domain
     license_status: free
-    size_mb: 3200
+    size_mb: 7855   # measured on DEV's workstation 2026-12-15 (du of downloads/map-topo-nj-all: 7491 MiB)
     size_guess: false
     dest: 02-maps/topo/
     viewer: pdf-shelf
@@ -861,8 +861,8 @@ items:
     license: US federal work, likely public domain
     license_status: free
     guess: [license, "npmaps.com is an unofficial mirror of official NPS maps"]
-    size_mb: 120
-    size_guess: true
+    size_mb: 117   # measured on DEV's workstation 2026-12-15 (du of downloads/map-nps-parks: 112 MiB)
+    size_guess: false
     dest: 02-maps/parks/
     viewer: pdf-shelf
     sha256: ""
@@ -899,8 +899,8 @@ items:
     license: MapLibre BSD-3; pmtiles BSD-3; basemaps-assets per font license (OFL)
     license_status: free
     guess: [asset licenses not checked]
-    size_mb: 50
-    size_guess: true
+    size_mb: 14   # measured on DEV's workstation 2026-12-15 (du of downloads/map-viewer-files: 13 MiB)
+    size_guess: false
     dest: 02-maps/viewer/
     viewer: map-page
     sha256: ""
@@ -922,9 +922,9 @@ items:
           save_as: northeast-terrain.pmtiles
     license: Open, mixed sources (check per region)
     license_status: ambiguous
-    guess: [license, size]
-    size_mb: 750
-    size_guess: true
+    guess: [license]
+    size_mb: 1083   # measured on DEV's workstation 2026-12-15 (du of downloads/map-terrain-northeast: 1033 MiB)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -951,9 +951,9 @@ items:
     license: Mixed government sources; Maine E911 "no restrictions"; NJ, NY and most PA counties state no licence
     license_status: ambiguous
     permission: "Public address lists from the state and county GIS offices, gathered by OpenAddresses (openaddresses.io); fine for a household copy, ask the state or county GIS office before sharing it."
-    guess: [size on the drive, licence of the sources that state none]
-    size_mb: 400
-    size_guess: true
+    guess: [licence of the sources that state none]
+    size_mb: 251   # measured on DEV's workstation 2026-12-15 (du of downloads/map-house-numbers: 239 MiB)
+    size_guess: false
     dest: 02-maps/
     viewer: map-page
     sha256: ""
