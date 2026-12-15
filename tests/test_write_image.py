@@ -149,10 +149,18 @@ class Plan(unittest.TestCase):
         written and read back; every other chunk is read once and found equal. Plain writes rewrite all."""
         drive = self.tmp / "drive.bin"
         garbage_drive(drive)
+        # The byte to change is random (make_image). This test used to write b"Z" over it, which changed
+        # nothing 1 time in 256 (CI on PR #127, 2026-12-13): put a "Z" there first, so that case is always
+        # tested, and change it by flipping its bits.
+        with open(self.img, "r+b") as f:
+            f.seek(50 * MIB + 7)
+            f.write(b"Z")
         copy, zero, _d, total = self.write(drive)                    # first write: the whole image
         with open(self.img, "r+b") as f:                             # change one byte of the file in p1
             f.seek(50 * MIB + 7)
-            f.write(b"Z")
+            old = f.read(1)
+            f.seek(50 * MIB + 7)
+            f.write(bytes([old[0] ^ 0xFF]))
         with open(drive, "r+b") as f:                                # and spoil one byte of a zeroed range
             f.seek(P2[1] - 10)
             f.write(b"Q")

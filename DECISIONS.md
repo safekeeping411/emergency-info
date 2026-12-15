@@ -68,3 +68,13 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 - **[DEV]** 2026-12-15: the hotspot's WiFi name stays `Emergency-Info` (`HOTSPOT_SSID`). It worked on DEV's
   phones and laptops, including the other kind of phone and more laptops. PR #4.
+
+## Content (manifest)
+
+- **[DEV]** 2026-12-15: the FCC rules item (47 CFR Parts 97 and 95) downloads through govinfo's link service
+  (`https://www.govinfo.gov/link/cfr/47/97?link-type=pdf`), which redirects to the newest yearly CFR edition,
+  so no one has to bump the year. Rejected: bumping the year by hand each edition. PR: this thread's PR.
+- **[DEV]** 2026-12-15: WikiHow stays on usb512 and usb1tb after a re-check. Kiwix still lists no current
+  wikiHow build, the 2023-03 archive file is unchanged (51.26 GB), and usb512 keeps 20.4% free with the real
+  map sizes. It is the first item to drop if the real Khan Academy size pushes usb512 under 20% free.
+  PR: this thread's PR.

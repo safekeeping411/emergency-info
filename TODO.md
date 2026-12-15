@@ -193,10 +193,8 @@ Open choices. Session guesses waiting on DEV are numbered, with suggested answer
 Work a session can do without new decisions from DEV.
 
 - [ ] Ask a question, stage C "meaning search" (docs/ai-assistant.md; DEV A1 2026-12-08): waits on the first real `stage.py index --profile all` run, whose text sizes decide how big the passage vectors get (now 0.3-0.6 GB per profile, [GUESS]). Then: cut the medical, repair and food PDFs (and the medicine labels) into passages on the workstation, store one vector per passage with the same bge-small model, ship them read-only, search them on the laptop. Stages D and E are not planned (DEV: "Stop there")
-- [ ] usb512: re-check WikiHow (archive only, 2023 build, no checksum published) and whether Kiwix starts building it again; usb512 is at 20.4% free with the real map sizes (2026-12-15), right at the 20% rule, so the Khan size may push it under: drop WikiHow first
-- [ ] FCC rules item uses the CFR 2025 edition link; bump the year (or write a govinfo `page` rule) when a newer edition is out
+- [ ] usb512 fit: once the real Khan Academy size is in the manifest (workstation test above), run `python3 content/totals.py`; if usb512 drops under 20% free, take WikiHow off usb512 first (re-checked 2026-12-15: still no new Kiwix build, archive file unchanged, 20.4% free)
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
-- [ ] Flaky test seen once: `tests/test_write_image.py` `Plan.test_compare_writes_only_what_differs` failed in CI on PR #127 (2026-12-13; `--compare` wrote only the changed zeroed chunk, not the changed byte in partition 1), while 5 local runs and claude-project's CI passed. Find out whether `--compare` can miss a changed piece (the read-back in `verify_ranges` would still catch it on a real drive) or the test races the page cache
 - [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
 
 ## Ideas and later
