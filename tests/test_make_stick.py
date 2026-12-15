@@ -824,6 +824,23 @@ class OutFolder(Base):
                 self.assertNotIn("--jobs", line)
                 self.assertNotIn("spinning hard disk", out)
 
+    def test_bfq_hint_only_when_the_disk_could_use_bfq_but_does_not(self):
+        """2026-12-15: DEV's hard disk used mq-deadline, which ignores ionice -c3; with bfq the copy went from
+        10.7 to 72 MB/s. make-stick prints the switch command; it never runs it."""
+        q = self.tmp / "sys" / "queue"
+        q.mkdir(parents=True)
+        (q / "rotational").write_text("1\n")
+        with mock.patch.object(ms, "disk_queue", lambda path: str(q)):
+            for line, want in (("none [mq-deadline] bfq\n", f"echo bfq | sudo tee {q / 'scheduler'}"),
+                               ("mq-deadline kyber [bfq] none\n", ""), ("[mq-deadline] none\n", "")):
+                (q / "scheduler").write_text(line)
+                self.assertEqual(ms.bfq_hint("/x"), want, line)
+            (q / "scheduler").write_text("none [mq-deadline] bfq\n")
+            rc, out, r, _seen = self.practice(done=("tools", "download:{p}"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn(f"echo bfq | sudo tee {q / 'scheduler'}", out)
+        self.assertFalse(any("tee" in c for c in r.cmds), r.cmds)              # printed, never run
+
     def test_spinning_disk_reads_the_kernels_flag(self):
         self.assertIsInstance(ms.spinning_disk(self.tmp), bool)
         self.assertFalse(ms.spinning_disk(self.tmp / "no-such-folder"))
