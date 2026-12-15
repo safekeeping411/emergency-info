@@ -13,9 +13,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    Windows is what matters.
 3. The practice image is made at the stick's exact size with `--practice --size /dev/sdX`, and the real run on that
    stick writes it. Suggested: A3 - yes, keep `--size`.
-4. On a spinning build disk, step 4's background index runs 2 at a time (`ionice -c3`, `nice`) so step 7's copy gets
-   the disk; the progress log shows the copy speed every 30 s. Suggested: A4 - yes, keep it if the next run's
-   log shows the copy well above 10 MB/s.
+4. On a spinning build disk, step 4's background index runs 2 at a time (`ionice -c3`, `nice`) and make-stick
+   prints the `bfq` switch command when the disk uses another scheduler. Suggested: A4 - yes, keep it if the next
+   run's log shows the copy well above 10 MB/s also without switching to bfq.
 
 ## Build (make-stick)
 
@@ -32,12 +32,16 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   step 6 (step 8 rewrites the boot system, which also undoes `--boot`'s pretend-WiFi boot menu). Rejected:
   growing a nominal-size practice image to the stick (a stick smaller than the nominal size could not take it,
   and the boot partitions must sit at the drive's end).] PR: this thread's practice-to-stick PR.
-- **[GUESS]** 2026-12-15: step 7's copy into the practice image ran at 10.7 MB/s on DEV's usb512 `--container`
+- **[DEV + GUESS]** 2026-12-15: step 7's copy into the practice image ran at 10.7 MB/s on DEV's usb512 `--container`
   run because step 4's background index read the build folder's laptop hard disk (sde, ST1000LM024) with every
   core at once: 25 processes waiting on the disk, 63% of CPU time in I/O wait (vmstat, top). The exFAT FUSE path
   copies at about 430 MB/s in the cloud, so it is not the limit. Change: on a spinning build disk the index runs
   2 at a time with idle disk priority (`ionice -c3 -t nice -n 10`), and the progress log gives step 7's copy
-  speed, load and disk waits every 30 s. Rejected: tuning exfat-fuse (already 128 KiB writes). PR: this thread's PR.
+  speed, load and disk waits every 30 s. DEV measured it on the running build: with the disk switched from
+  mq-deadline to bfq (which honours the idle priority) and the index processes reniced, the copy went from
+  10.7 to 72 MB/s. So make-stick prints the one-line bfq switch when a spinning build disk has bfq available but
+  not in use; it never changes the setting itself. [GUESS: the 2-job limit alone helps without bfq.] Rejected:
+  tuning exfat-fuse (already 128 KiB writes). PR #10.
 
 
 ## Look (boot splash, home page, browser)

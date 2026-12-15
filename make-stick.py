@@ -232,20 +232,45 @@ def reserve_gb(size_gb):
     return 32 if size_gb < 400 else 64
 
 
-def spinning_disk(path):
-    """True when path is on a spinning hard disk (the kernel's queue/rotational is 1), else False (an SSD, or
-    unknown). 2026-12-15: DEV's build folder is on a laptop hard disk, where many readers at once make it seek."""
+def disk_queue(path):
+    """The /sys/.../queue folder of the disk holding path, or None if unknown."""
     try:
         st = os.stat(path)
         dev = os.path.realpath(f"/sys/dev/block/{os.major(st.st_dev)}:{os.minor(st.st_dev)}")
         for d in (dev, os.path.dirname(dev)):              # a partition's queue is its disk's
-            q = os.path.join(d, "queue", "rotational")
-            if os.path.exists(q):
-                with open(q) as f:
-                    return f.read().strip() == "1"
+            q = os.path.join(d, "queue")
+            if os.path.exists(os.path.join(q, "rotational")):
+                return q
     except OSError:
         pass
-    return False
+    return None
+
+
+def spinning_disk(path):
+    """True when path is on a spinning hard disk (the kernel's queue/rotational is 1), else False (an SSD, or
+    unknown). 2026-12-15: DEV's build folder is on a laptop hard disk, where many readers at once make it seek."""
+    q = disk_queue(path)
+    try:
+        with open(os.path.join(q, "rotational")) as f:
+            return f.read().strip() == "1"
+    except (OSError, TypeError):
+        return False
+
+
+def bfq_hint(path):
+    """A command that switches the disk holding path to the bfq scheduler, or "" when it already uses bfq, has
+    none, or is unknown. Only bfq honours the index's idle disk priority (ionice -c3); 2026-12-15 on DEV's laptop
+    hard disk (mq-deadline before): step 7's copy went from 10.7 to 72 MB/s with bfq and the idle priority.
+    make-stick.py only prints it: it never changes a system setting."""
+    q = disk_queue(path)
+    try:
+        with open(os.path.join(q, "scheduler")) as f:
+            line = f.read()
+    except (OSError, TypeError):
+        return ""
+    if "[bfq]" in line or "bfq" not in line.replace("[", " ").replace("]", " ").split():
+        return ""
+    return f"echo bfq | sudo tee {os.path.join(q, 'scheduler')}"
 
 
 def fs_type(path):
@@ -1056,6 +1081,10 @@ class Build:
             print(f"The build folder is on a spinning hard disk, so it runs {SPINNING_INDEX_JOBS} at a time and "
                   "gives way to step 7's copy (many readers at once make a hard disk seek, which slowed the "
                   "copy to about 10 MB/s).")
+            hint = bfq_hint(self.root)
+            if hint:
+                print("  Its disk scheduler ignores that low priority. For a faster copy, switch it (until the next "
+                      f"restart; nothing else changes):\n    {hint}")
         self.index_job = self.run.start(index, self.index_log())
         self.index_started = time.monotonic()
         self.index_key = key
