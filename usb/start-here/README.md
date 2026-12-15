@@ -21,6 +21,8 @@ usb/build-start-here.sh
 ```
 
 The script prints the page count. Keep it at 3; if an edit pushes it to 4, shorten the text.
+Commit the rebuilt PDF with the edit: CI runs `bash usb/build-start-here.sh --check`, which fails when the
+PDF was not built from the current `START-HERE.md` and `style.css` (their hash is in the PDF's Keywords).
 `content/stage.py download` and `link` copy it to the top of each profile's staging folder (a real file,
 not a link) and list it in `CHECKSUMS.sha256`. After rebuilding the PDF, refresh a staging folder with:
 

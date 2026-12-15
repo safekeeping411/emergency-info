@@ -71,7 +71,7 @@ Design: [PLAN.md](PLAN.md). Every decision, with date, reason and PR: [DECISIONS
 | `requirements.txt` | Pinned Python packages for `venv/` (workstation and CI). `tests/test_requirements.py` guards it. |
 | `setup-dev.sh`, `tests/test_setup_dev.sh` | Workstation setup: checks every tool and prints one command that installs all missing ones (default, changes nothing); `--install` installs apt packages and `venv/`; `pmtiles` is never downloaded, only its command printed (DEV A1 2026-12-05); `--all` adds optional `vm`/`container`/`tests` groups. The test (fake apt/sudo/curl) fails if a script checks for a tool missing from its `ITEMS` list. |
 | `.github/workflows/ci.yml`, `.github/actions/setup/` | CI: six parallel jobs and the summary job `checks`; helper scripts in `.github/scripts/`. |
-| `usb/start-here/`, `usb/build-start-here.sh` | Source and build script for `START-HERE.pdf`. |
+| `usb/start-here/`, `usb/build-start-here.sh` | Source and build script for `START-HERE.pdf`; rebuild after any edit to `START-HERE.md` or `style.css` (CI runs `--check`: source hash in the PDF's Keywords, as for PROFILES.pdf). |
 | `graphics/`, `graphics/make_icons.py`, `usb/drive-icon/`, `tests/test_make_icons.py` | The app icon (DEV A3 2026-12-15): `icon_512px.png` is the source; `make_icons.py` writes the browser/top-bar/phone icons beside `build_pages.py`, the desktop icon in `usr/share/pixmaps/`, and the drive icons `autorun.ico` + `VolumeIcon.icns` that `stage.py link` puts at the top of the drive with `autorun.inf`. The boot splash takes it via `phase2/branding/render.sh`. |
 | `usb/build_profiles.py`, `usb/profiles/`, `tests/test_profiles.py` | `PROFILES.pdf` (every drive size side by side, landscape), generated from the manifest with `totals.py` numbers; `PROFILES.md` is generated, never edited. Rebuild after any manifest change: `python3 usb/build_profiles.py`; CI runs `--check` (Markdown compare + source hash in the PDF's Keywords). |
 | `.claude/commands/handoff.md` | The `/handoff` command (step 6 of the working method). |
@@ -92,6 +92,7 @@ python3 -m unittest discover -s tests -v   # stage.py and self_test.py tests (of
 sudo venv/bin/python -m unittest discover -s tests -p 'test_self_test.py' -v   # self-test layout checks on loop devices (sudo drops the venv from PATH)
 python3 content/totals.py                  # after any manifest change; update totals in content/README.md
 python3 usb/build_profiles.py --check      # after any manifest change; without --check it rebuilds PROFILES.md/.pdf
+bash usb/build-start-here.sh --check       # after any START-HERE.md or style.css change; without --check it rebuilds the PDF
 bash tests/test_build_mint.sh && sudo bash tests/test_build_mint.sh   # Phase 2 build script (fake ISO; needs xorriso, squashfs-tools)
 bash tests/test_podman_container.sh        # Podman test container script (fake podman)
 bash tests/test_builder.sh                 # rootless builder image script (fake podman; INFO_PREPPER_PODMAN_TEST=1 as a plain user builds it)

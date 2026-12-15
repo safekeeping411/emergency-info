@@ -706,23 +706,32 @@ NAME
 
 SYNOPSIS
     bash usb/build-start-here.sh [OUT.pdf]
+    bash usb/build-start-here.sh --check
 
 DESCRIPTION
     Turns usb/start-here/START-HERE.md and style.css into a PDF with pandoc and WeasyPrint.
     The built PDF is committed to the repo, so you only need this after editing the
     Markdown or the CSS; stage.py link copies it to the top of each staging folder.
-    Takes no options: its only argument is the output file.
+    The PDF's Keywords field carries the sha256 of the Markdown and CSS it was built
+    from (the same stamp as PROFILES.pdf), because two WeasyPrint runs never give the
+    same bytes.
+
+OPTIONS
+    --check   change nothing; fail if START-HERE.pdf was not built from the current
+              START-HERE.md and style.css (CI runs it). Needs only pdfinfo.
 
 FILES
     usb/start-here/START-HERE.md, usb/start-here/style.css   the source
     usb/start-here/START-HERE.pdf                            the default output
 
 EXIT STATUS
-    0 written, 1 pandoc or weasyprint missing, or the build failed.
+    0 written (or up to date with --check), 1 pandoc or weasyprint missing, the build
+    failed, or --check found the PDF out of date; 2 unknown option.
 
 EXAMPLES
     bash usb/build-start-here.sh
     bash usb/build-start-here.sh /tmp/START-HERE.pdf
+    bash usb/build-start-here.sh --check
 
 SEE ALSO
     usb/build_profiles.py(1)
