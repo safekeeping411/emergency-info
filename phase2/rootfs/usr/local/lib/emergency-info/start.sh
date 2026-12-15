@@ -53,5 +53,11 @@ if [ -e "$RUN/hotspot-running" ] && [ -n "$HOTSPOT_SSID" ]; then
     args+=(--hotspot-ssid "$HOTSPOT_SSID" --hotspot-address "http://$HOTSPOT_NAME/"
            --hotspot-ip "$HOTSPOT_ADDRESS")
 fi
+# hotspot.sh writes why the hotspot could not start (no-wifi, no-ap, failed); the home page then says so
+# (DEV A5 2026-12-15).
+status=$(cat "$RUN/hotspot-status" 2>/dev/null || true)
+case "$status" in
+    no-wifi|no-ap|failed) args+=(--hotspot-problem "$status") ;;
+esac
 [ "$PAGES_ONLY" = 1 ] && args+=(--reuse-library)
 exec python3 "$LIB/build_pages.py" "${args[@]}"

@@ -54,5 +54,17 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Phase 3 (WiFi hotspot)
 
+- **[DEV]** 2026-12-15: START-HERE.pdf now has the phone steps (join `Emergency-Info`, stay connected, open
+  info.lan or scan the codes, the USB WiFi adapter hint), and the "coming later" box is gone. It stays three pages:
+  the section 4 booting text was made shorter to make room. PR: this thread's PR.
+- **[DEV]** 2026-12-15: when the hotspot could not start (`hotspot-status` `no-wifi`, `no-ap` or `failed`), the
+  home page shows a yellow box that says why, with the USB WiFi adapter hint ("AP mode"). It does not show when
+  the family turned the hotspot off (`HOTSPOT="off"`). `hotspot.sh` rebuilds the pages after a failure.
+  PR: this thread's PR.
+- **[DEV]** 2026-12-15: two QR codes on the phone card only (join the WiFi; open the home page), not on the
+  home page's phone strip. They are drawn at boot by our own standard-library encoder (`qrmake.py`, checked
+  against the python-qrcode package and a decoder). Reason: no new Python package on the laptop. PR: this
+  thread's PR.
+
 - **[DEV]** 2026-12-15: the hotspot's WiFi name stays `Emergency-Info` (`HOTSPOT_SSID`). It worked on DEV's
   phones and laptops, including the other kind of phone and more laptops. PR #4.

@@ -4,4 +4,6 @@ venv/
 .venv/
 sdb/
 local/
+# ...but not the live system's /usr/local (its files were added with -f before 2026-12-15).
+!phase2/rootfs/usr/local/
 

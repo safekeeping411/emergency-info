@@ -1185,7 +1185,7 @@ SYNOPSIS
     python3 $LIB/build_pages.py --content DIR --out DIR [--kiwix-manage PATH
                                 [--library FILE] [--reuse-library]]
                                 [--hotspot-ssid NAME [--hotspot-address URL]
-                                [--hotspot-ip IP]]
+                                [--hotspot-ip IP]] [--hotspot-problem STATUS]
 
 DESCRIPTION
     Reads the drive's content (read-only) and writes the pages into memory. start.sh runs
@@ -1201,6 +1201,10 @@ OPTIONS
     --hotspot-ssid NAME    Phase 3: WiFi name; writes phone.html and links it
     --hotspot-address URL  Phase 3: address phones open (default http://info.lan/) [GUESS]
     --hotspot-ip IP        Phase 3: the laptop's hotspot address, shown as a fallback
+    --hotspot-problem STATUS
+                           Phase 3: why the hotspot could not start (no-wifi, no-ap or
+                           failed, from hotspot.sh); the home page says so, with the USB
+                           WiFi adapter hint
 
 EXAMPLES
     python3 phase2/rootfs/usr/local/lib/emergency-info/build_pages.py \

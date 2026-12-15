@@ -956,6 +956,30 @@ console.log(JSON.stringify(out));
         self.assertFalse((self.out / "phone.html").exists())
         self.assertNotIn("Use this on your phone", self.read("index.html"))
 
+    def test_hotspot_problem_notice(self):
+        """DEV A5 2026-12-15: when the hotspot could not start, the home page says why, with the adapter hint."""
+        self.make("01-medical/a.pdf")
+        for status, words in (("no-wifi", "no WiFi that works here"), ("no-ap", "cannot make a hotspot"),
+                              ("failed", "did not start")):
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                home = self.read("index.html")
+                self.assertIn(f'id="hotspot-problem" data-status="{status}"', home)
+                self.assertIn("Phones cannot connect to this laptop:", home)
+                self.assertIn(words, home)
+                self.assertIn("USB WiFi adapter", home)
+        for status in (None, "off", "running"):       # off is the family's choice; running needs no warning
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                self.assertNotIn("hotspot-problem", self.read("index.html"))
+        self.build(hotspot_ssid="X", hotspot_problem="failed")    # the hotspot runs after all: no warning
+        self.assertNotIn("hotspot-problem", self.read("index.html"))
+        rc = build_pages.main(["--content", str(self.content), "--out", str(self.out), "--hotspot-problem", "no-ap"])
+        self.assertEqual(rc, 0)
+        self.assertIn('data-status="no-ap"', self.read("index.html"))
+        start = (LIB / "start.sh").read_text()
+        self.assertIn('no-wifi|no-ap|failed) args+=(--hotspot-problem "$status")', start)
+
     def test_wifi_name_is_one_setting(self):
         settings = (LIB.parent.parent.parent.parent / "etc" / "emergency-info" / "settings").read_text()
         self.assertRegex(settings, r'(?m)^HOTSPOT_SSID="Emergency-Info"')

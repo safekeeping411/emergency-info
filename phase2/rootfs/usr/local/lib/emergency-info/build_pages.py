@@ -62,6 +62,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qrmake  # noqa: E402  pylint: disable=wrong-import-position  (QR codes for the phone card, beside this file)
 from urllib.parse import quote
 
 # Folder layout on info_partition (PLAN.md, decided 2026-12-02). Same names as `folders` in
@@ -507,6 +510,8 @@ p.groupabout { margin: 0 0 0.3em; color: var(--text2); font-size: 0.9em; }
 .big a:hover, .helpnow p.meds a:hover { background: var(--accent-hover); }
 .big a.mapopen { font-size: 1.3em; min-height: 2.6em; }
 .notondrive { margin: 0.8em 0 0; color: var(--muted); }
+.hotspotwarn { padding: 0.6em 1em; border-radius: 14px; background: var(--amber-soft); color: var(--text);
+               border: 1px solid var(--amber-line); border-left: 6px solid var(--amber); margin: 0.8em 0; }
 .nodrive { padding: 0.6em 1em; border-radius: 14px; background: var(--card); border: 1px solid var(--red-line);
            border-left: 6px solid var(--red); font-size: 1.1em; }
 .emergency .read a { display: inline-block; padding: 0.3em 0; }
@@ -533,6 +538,10 @@ p.printit button { display: inline-flex; align-items: center; gap: 0.4em; font: 
 p.printit button:hover { background: var(--hover); }
 ol.steps.blue li::before { background: var(--accent); color: var(--on-accent); }
 ol.steps.blue { font-size: 1.1em; }
+.qrs h2 { font-size: 1.2em; margin: 1.2em 0 0.2em; }
+.qrrow { display: flex; flex-wrap: wrap; gap: 1.5em; }
+.qrrow figure { margin: 0; text-align: center; }
+.qrrow svg.qr { display: block; width: 180px; height: 180px; background: #fff; border-radius: 8px; }
 p.wifi { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1em; margin: 0 0 1em;
          padding: 0.7em 1em; border-radius: 14px; background: var(--amber-soft); border: 1px solid var(--amber-line);
          border-left: 6px solid var(--amber); color: var(--text2); font-size: 0.9em; }
@@ -1198,7 +1207,29 @@ def drive_status(found, books):
     return " · ".join(parts)
 
 
-def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=()):
+# Phase 3: why phones cannot connect, by hotspot.sh's /run/emergency-info/hotspot-status (DEV A5 2026-12-15). Shown
+# on the home page only then; the laptop is the only screen that sees it, since no phone can connect.
+ADAPTER_HINT = ("A USB WiFi adapter that can make a hotspot (\"AP mode\") may fix this: plug one in and restart "
+                "the laptop.")
+HOTSPOT_PROBLEMS = {
+    "no-wifi": "this laptop has no WiFi that works here. " + ADAPTER_HINT,
+    "no-ap": "this laptop's WiFi cannot make a hotspot. " + ADAPTER_HINT,
+    "failed": ("the WiFi hotspot did not start. Restart the laptop to try again. If it fails again, a USB WiFi "
+               "adapter that can make a hotspot (\"AP mode\") may help."),
+}
+
+
+def hotspot_notice(problem):
+    """The yellow box on the home page when the hotspot could not start (no-wifi, no-ap or failed)."""
+    why = HOTSPOT_PROBLEMS.get(problem)
+    if not why:
+        return ""
+    return (f'<p class="hotspotwarn" id="hotspot-problem" data-status="{html.escape(problem)}"><b>Phones cannot '
+            f"connect to this laptop:</b> {html.escape(why)} Everything else here works as usual.</p>")
+
+
+def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=(),
+              hotspot_problem=None):
     """The home page (DEV 2026-12-13 redesign, after DEV's UI concept): top bar; the red Medical help banner
     (its Help now buttons are on the Medical page, DEV A1 2026-12-13); one search box with "Search everything" and "Ask a question"; then the topic
     cards, or (second button) the books grouped as Wikis, Stack Exchange, Gutenberg, lessons and websites."""
@@ -1208,6 +1239,8 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if not any(found[key]["present"] for key, *_ in SECTIONS):
         parts.append('<p class="nodrive" id="no-drive"><b>The information drive was not found.</b> Shut down '
                      "this laptop, check that the USB drive is pushed in all the way, and start it again.</p>")
+    if hotspot_problem and not hotspot_ssid:
+        parts.append(hotspot_notice(hotspot_problem))
     med = found["medical"]
     items = topic_items("medical", med, content, books) if med["present"] else []
     if cards or items:
@@ -1657,9 +1690,25 @@ def phone_card(ssid, address, ip=None):
 <li>If the phone says &ldquo;no Internet&rdquo;, choose <b>stay connected</b> or <b>use anyway</b>.</li>
 <li>Open the web browser and go to any web page, or to <b>{esc(address)}</b>{alt}</li>
 </ol>
+{phone_qr_codes(ssid, address)}
 <p class="notice">Keep this laptop switched on and plugged in.</p>
 {BACK}"""
     return page("Use this on your phone", body, topbar(here="phone"))
+
+
+def phone_qr_codes(ssid, address):
+    """Two QR codes for the phone's camera (DEV A6 2026-12-15, phone card only): join the WiFi, then open the home
+    page. Black on white in Day and Night, so they scan and print the same; drawn at boot by qrmake.py."""
+    esc = html.escape
+    try:
+        join = qrmake.svg(qrmake.wifi_text(ssid), label=f"Join the WiFi {ssid}")
+        open_page = qrmake.svg(address, label=f"Open {address}")
+    except ValueError:
+        return ""
+    return (f'<section class="qrs" aria-label="Scan with the phone\'s camera"><h2>Or scan with the phone&rsquo;s '
+            "camera</h2><p>Point the phone&rsquo;s camera at each square in turn and tap the note that appears.</p>"
+            f'<div class="qrrow"><figure>{join}<figcaption>1. Join the WiFi <b>{esc(ssid)}</b></figcaption></figure>'
+            f'<figure>{open_page}<figcaption>2. Open the home page</figcaption></figure></div></section>')
 
 
 # ---- main ----------------------------------------------------------------------------------------
@@ -1672,7 +1721,7 @@ def write_atomic(path, text):
 
 
 def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
-          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None):
+          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None, hotspot_problem=None):
     log = log or (lambda msg: print(msg, file=sys.stderr))
     content = Path(content)
     out = Path(out)
@@ -1701,7 +1750,8 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     _BAR["map"] = FILES_URL + MAP_PAGE if found["maps"]["map_page"] else None
     _BAR["phone"] = bool(hotspot_ssid)
     _BAR["ask"] = bool(books)
-    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards))
+    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards,
+                                                  hotspot_problem))
     write_atomic(out / "help.html", help_page(cards, books, medical_start))
     for key, folder, title, blurb in SECTIONS:
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
@@ -1752,10 +1802,13 @@ def main(argv=None):
     ap.add_argument("--hotspot-address", default="http://info.lan/",
                     help="Phase 3: address phones open (default %(default)s) [GUESS]")
     ap.add_argument("--hotspot-ip", help="Phase 3: the laptop's address on the hotspot, shown as a fallback")
+    ap.add_argument("--hotspot-problem", choices=sorted(HOTSPOT_PROBLEMS),
+                    help="Phase 3: why the hotspot could not start (hotspot.sh's status); the home page says so")
     args = ap.parse_args(argv)
     try:
         build(args.content, args.out, args.kiwix_manage, args.library,
-              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip)
+              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip,
+              hotspot_problem=args.hotspot_problem)
     except ValueError as err:
         print(f"ERROR: {err}", file=sys.stderr)
         return 2

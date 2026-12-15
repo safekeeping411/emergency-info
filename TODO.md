@@ -155,6 +155,14 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       5. The browser tab and the top bar of the home page show the app icon; the desktop "Home page" icon is the
          app icon.
       6. On a phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
+- [ ] **Phone help** (about 10 minutes; DEV A4-A6 2026-12-15):
+      1. In the VM from the "New look" test (it has no WiFi): the home page should show a yellow box "Phones cannot
+         connect to this laptop: this laptop has no WiFi that works here..." near the top. Note the wording you want.
+      2. On a laptop with WiFi: press **Phone** in the top bar. Point an **Android** phone's camera at the first
+         square code: does it offer to join `Emergency-Info`, and does it join? Then the second code: does it
+         open the home page? Repeat with an **iPhone**.
+      3. Print the phone card once (Ctrl+P): are both codes sharp and do they still scan from paper?
+      4. Read the new "Phones and tablets" lines at the end of section 4 of START-HERE.pdf and note anything to change.
 
 ## DEV: tests on other computers and phones (stick not booted)
 
@@ -185,9 +193,6 @@ Open choices. Session guesses waiting on DEV are numbered, with suggested answer
 Work a session can do without new decisions from DEV.
 
 - [ ] Ask a question, stage C "meaning search" (docs/ai-assistant.md; DEV A1 2026-12-08): waits on the first real `stage.py index --profile all` run, whose text sizes decide how big the passage vectors get (now 0.3-0.6 GB per profile, [GUESS]). Then: cut the medical, repair and food PDFs (and the medicine labels) into passages on the workstation, store one vector per passage with the same bge-small model, ship them read-only, search them on the laptop. Stages D and E are not planned (DEV: "Stop there")
-- [ ] Update START-HERE.md section 4 (booting) and the "coming later" box when Phase 2 and Phase 3 ship (Phase 2 part done in PR #49; the WiFi part is still to do)
-- [ ] Phase 3: show on the home page when the hotspot could not start (`/run/emergency-info/hotspot-status` is `no-wifi`, `no-ap` or `failed`), with the USB WiFi adapter hint; START-HERE.pdf too
-- [ ] Phase 3: QR codes on the phone card (join the WiFi; open the home page), made offline without a new Python package
 - [ ] usb512: re-check WikiHow (archive only, 2023 build, no checksum published) and whether Kiwix starts building it again; usb512 is at 20.4% free with the real map sizes (2026-12-15), right at the 20% rule, so the Khan size may push it under: drop WikiHow first
 - [ ] FCC rules item uses the CFR 2025 edition link; bump the year (or write a govinfo `page` rule) when a newer edition is out
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
