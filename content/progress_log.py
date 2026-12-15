@@ -52,7 +52,7 @@ _PROCESS_START = time.monotonic()
 
 def elapsed(seconds):
     """1:02:03 / 2:03 style."""
-    seconds = int(seconds)
+    seconds = int(round(seconds))      # 2.0 s measured as 1.9999999 s is 0:02, not 0:01
     h, rest = divmod(seconds, 3600)
     m, s = divmod(rest, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"

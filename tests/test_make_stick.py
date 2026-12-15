@@ -1489,6 +1489,12 @@ class ProgressLog(Base):
         self.assertIn("boot system build (step 5) running, 2:05; at 4. Packages (chroot) (of 7 build steps)", text)
         self.assertIn("newest line of build-mint.log: Unpacking firefox (128.0) ...", text)
 
+    def test_elapsed_rounds_to_the_nearest_second(self):
+        """(t0 + 2) - t0 can come out as 1.9999999 s; that is 0:02 (CI on PR 13 showed 0:01)."""
+        self.assertEqual(progress_log.elapsed(1.9999999), "0:02")
+        self.assertEqual(progress_log.elapsed(61.2), "1:01")
+        self.assertEqual(progress_log.elapsed(3600 - 0.0001), "1:00:00")
+
     def test_step_7_report_gives_the_copy_speed_and_what_the_computer_is_busy_with(self):
         """2026-12-15: DEV's usb512 --container copy ran at 10.7 MB/s; the log must show the speed over time."""
         b = ms.Build(ms.parse_args(["--profile", "usb64", "--root", str(self.root)]), FakeRunner())
