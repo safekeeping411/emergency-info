@@ -126,6 +126,7 @@ class Job:
         self.listed = False         # True if the file is a link found on a listing page (`crawl`)
         self.entry = None           # the manifest entry it came from (for a hand step if it fails)
         self.watch = None           # a folder make() fills before the file appears (progress shows its size)
+        self.stale = None           # folder jobs: stale(stored folder) -> why it must be built again, or ""
 
     @property
     def pdf(self):
@@ -1144,9 +1145,23 @@ def openaddresses_jobs(net, entry):
             files.append((dest, address_index.state_of_source(src), src))
         part.parent.mkdir(parents=True, exist_ok=True)
         address_index.build(files, part, net.work / "address-build", log=lambda m: print(m, flush=True))
-    return [Job(name, make, url=entry.get("api", OPENADDRESSES_API), folder=True,
-                note=f"OpenAddresses: {len(sources)} sources ({', '.join(states)}), {total / 1e6:.0f} MB to download "
-                     "(kept in work/openaddresses/), built into house numbers for the street map")]
+    def stale(folder):
+        # A source added to (or taken from) the manifest builds the folder again (2026-12-15: CT, DE, MD, MA,
+        # NH and VT joined NJ, PA, NY and ME). A newer run of the same sources does not: that needs a refresh.
+        try:
+            built = {str(r["source"]) for r in json.loads((Path(folder) / "index.json").read_text())["sources"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            return "no readable index.json"
+        listed = {src for src, _, _ in sources}
+        added, gone = sorted(listed - built), sorted(built - listed)
+        return "; ".join(x for x in (added and f"new sources: {', '.join(added)}",
+                                     gone and f"sources no longer listed: {', '.join(gone)}") if x)
+
+    job = Job(name, make, url=entry.get("api", OPENADDRESSES_API), folder=True,
+              note=f"OpenAddresses: {len(sources)} sources ({', '.join(states)}), {total / 1e6:.0f} MB to download "
+                   "(kept in work/openaddresses/), built into house numbers for the street map")
+    job.stale = stale
+    return [job]
 
 
 KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri", "openaddresses")

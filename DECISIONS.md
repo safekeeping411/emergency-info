@@ -116,3 +116,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   wikiHow build, the 2023-03 archive file is unchanged (51.26 GB), and usb512 keeps 20.4% free with the real
   map sizes. It is the first item to drop if the real Khan Academy size pushes usb512 under 20% free.
   PR: this thread's PR.
+- **[DEV + GUESS]** 2026-12-15: house numbers (`map-house-numbers`, usb128 and up) now cover CT, DE, MD, MA, NH
+  and VT as well as NJ, PA, NY and ME (DEV: "work the house numbers for CT, DE, MD, MA, NH and VT"). Statewide
+  OpenAddresses files for CT, MD, MA, NH and VT; Delaware's three county files (Kent, New Castle, Sussex),
+  because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it (all 532 k rows fail
+  the number check). `download` builds the stored folder again when the list of sources changes, and a source
+  with no usable address is a WARNING whose state stays out of the page's list. Size 385 MB **[GUESS: 251 MB
+  measured plus 8.5 M addresses at the same bytes per address]**; usb512 keeps 20.4% free (1.7 GB above the
+  20% line). Rejected: Delaware statewide (no numbers); the MD county files (newer, but 23 files for the same
+  state). PR: this thread's PR.
