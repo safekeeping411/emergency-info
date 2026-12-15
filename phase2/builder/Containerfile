@@ -37,10 +37,14 @@ RUN apt-get update \
        gdisk exfatprogs dosfstools e2fsprogs mtools util-linux mount fdisk fuse3 \
        xorriso squashfs-tools cmake g++ make \
        poppler-utils tesseract-ocr zim-tools pandoc weasyprint fonts-dejavu-core chromium \
+       podman-remote \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=exfat /usr/local/sbin/mount.exfat-fuse /usr/local/sbin/mount.exfat-fuse
 RUN ln -s mount.exfat-fuse /usr/local/sbin/mount.exfat \
     && mount.exfat-fuse -V | head -1
+
+# podman-remote: the Khan Academy download (fetch kind `kolibri`) starts kolibri2zim with your own podman,
+# beside this container, through the socket make-stick.py step 3 gives it (CONTAINER_HOST).
 
 # Chromium runs as the container's root: its own sandbox needs --no-sandbox there (the container is the
 # sandbox; it sees only the build and output folders and the repo).

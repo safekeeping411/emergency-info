@@ -257,8 +257,9 @@ expect "a changed rule file is reported" 0 "MISSING +USB udev rule"
 
 # Ignored: always present on Debian/Ubuntu (bash, coreutils, tar, mount, udev), desktop helpers
 # stage.py works without (xdg-*), and kiwix-* which build-mint.sh takes from the Kiwix download.
-# systemctl and rfkill are only faked by test_hotspot.sh (they run on the laptop).
-IGNORE=" systemctl rfkill bash git sha256sum dd od cmp truncate tar chroot mount umount udevadm xdg-open xdg-user-dir kiwix-serve kiwix-manage "
+# systemctl and rfkill are only faked by test_hotspot.sh (they run on the laptop). podman-remote is only in the
+# builder image (phase2/builder/Containerfile; fetch.kolibri_podman uses it there), never on the workstation.
+IGNORE=" systemctl rfkill podman-remote bash git sha256sum dd od cmp truncate tar chroot mount umount udevadm xdg-open xdg-user-dir kiwix-serve kiwix-manage "
 mapfile -t sh_files < <(cd "$REPO" && git ls-files '*.sh' | grep -v '^phase2/rootfs/')
 mapfile -t py_files < <(cd "$REPO" && git ls-files '*.py' | grep -v '^phase2/rootfs/')
 mapfile -t wanted < <(cd "$REPO" && {

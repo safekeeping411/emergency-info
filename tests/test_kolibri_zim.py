@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -245,6 +246,23 @@ class FetchKindTest(unittest.TestCase):
         self.env["FAKE_PODMAN_RC"] = "1"
         with self.assertRaisesRegex(RuntimeError, r"kolibri2zim failed \(exit 1\)"):
             self.run_job(self.entry())
+
+    def test_in_the_builder_container_it_uses_your_podman_through_the_socket(self):
+        """DEV 2026-12-15: make-stick.py --container stopped at "podman is not installed": stage.py download runs
+        in the builder container, which has no podman. There it is podman-remote, through make-stick's socket."""
+        (self.bin / "podman").rename(self.bin / "podman-remote")
+        self.env.update(INFO_PREPPER_CONTAINER="1", CONTAINER_HOST="unix:///run/emergency-info-podman.sock")
+        part = self.run_job(self.entry())
+        self.assertEqual(part.read_bytes(), b"ZIM\x04fake")
+
+    def test_in_the_builder_container_without_the_socket_it_says_so(self):
+        (self.bin / "podman").rename(self.bin / "podman-remote")
+        self.env.update(INFO_PREPPER_CONTAINER="1")
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CONTAINER_HOST", None)
+            with self.assertRaisesRegex(RuntimeError, r"builder container, which cannot reach podman on your "
+                                                      r"computer.*Run make-stick\.py again"):
+                self.run_job(self.entry())
 
     def test_bad_channel_id_and_missing_keep(self):
         with self.assertRaisesRegex(RuntimeError, "32-character"):

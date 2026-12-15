@@ -73,6 +73,7 @@ Run it as yourself, not with sudo: it asks for your password once, before the do
 that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root.
 """
 import argparse
+import contextlib
 import fcntl
 import json
 import os
@@ -82,6 +83,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -324,6 +326,11 @@ class Runner:
         with f:
             return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
 
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Only --container needs this (ContainerRunner.host_podman); without it podman runs here directly."""
+        yield
+
     def query(self, cmd):
         """A read-only look-up (not printed). Returns stdout, or "" if it failed."""
         res = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -333,6 +340,7 @@ class Runner:
 LABEL_RUN = "emergency-info.run"          # podman label: which make-stick run started the container
 LABEL_ROOT = "emergency-info.root"        # podman label: its build folder
 BUILDER_IMAGE = "localhost/emergency-info-builder"
+INNER_PODMAN_SOCK = "/run/emergency-info-podman.sock"   # step 3: your podman, as the builder container sees it
 
 
 class ContainerRunner(Runner):
@@ -357,6 +365,43 @@ class ContainerRunner(Runner):
         self.run_id = f"{os.getpid()}-{int(time.time())}"
         self.root_label = ""             # the build folder (Build.step_root)
         self.count = 0
+        self.podman_sock = None          # step 3: socket of `podman system service` (host_podman)
+
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Step 3: the Khan Academy item (`kolibri` fetch kind) runs kolibri2zim in a podman container, and the
+        builder container has no podman of its own (DEV 2026-12-15: "podman is not installed" in --container,
+        although it was). For the length of step 3 your podman answers on a socket that the builder
+        container sees, so its podman-remote starts kolibri2zim beside it, as you (docs/rootless-build.md:
+        a sibling container, not podman inside podman). Its folders are the same paths in both."""
+        rt = os.environ.get("XDG_RUNTIME_DIR")
+        folder = Path(rt) if rt and os.path.isdir(rt) else Path(tempfile.mkdtemp(prefix="emergency-info-"))
+        sock = folder / f"emergency-info-podman-{self.run_id}.sock"
+        Path(log).parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "w") as f:
+            proc = subprocess.Popen([self.podman, "system", "service", "--time=0", f"unix://{sock}"],
+                                    stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(100):                      # it is ready within a second or so
+                if sock.exists() or proc.poll() is not None:
+                    break
+                time.sleep(0.1)
+            if sock.exists():
+                self.podman_sock = sock
+            else:
+                print(f"WARNING: podman's service did not start (messages: {log}); the Khan Academy item will "
+                      "fail and the other downloads go on.", file=sys.stderr, flush=True)
+            yield
+        finally:
+            self.podman_sock = None
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            with contextlib.suppress(OSError):
+                sock.unlink()
 
     def start_sudo(self, why=""):
         return None
@@ -389,6 +434,8 @@ class ContainerRunner(Runner):
             pod += ["--device", f"{d}:{d}"]
         for k, v in self.env.items():
             pod += ["-e", f"{k}={v}"]
+        if self.podman_sock:                          # step 3 (host_podman)
+            pod += ["-v", f"{self.podman_sock}:{INNER_PODMAN_SOCK}", "-e", f"CONTAINER_HOST=unix://{INNER_PODMAN_SOCK}"]
         return pod + ["-w", str(REPO), self.image] + self.inner(cmd)
 
     @staticmethod
@@ -907,8 +954,9 @@ class Build:
     def step_download(self):
         """Step 3, second half: the content downloads, as you (no sudo: DEV A1 2026-12-11 keeps every root
         command in steps 5 to 9). The Linux Mint ISO comes with the boot system build (step 5)."""
-        print(f"\n=== Step 3 of 9: {STEP_TITLES[3]} (downloading) ===", flush=True)
-        self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
+        print(f"\n=== Step 3 of {len(STEP_TITLES)}: {STEP_TITLES[3]} (downloading) ===", flush=True)
+        with self.run.host_podman(self.root / "work" / "make-stick" / "podman-service.log"):
+            self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
         self.mark(f"download:{self.profile}")
 
     def questions_first(self, downloading):

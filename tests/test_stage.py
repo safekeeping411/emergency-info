@@ -322,7 +322,7 @@ class StageTest(unittest.TestCase):
         self.assertRegex(out, r"\[\d/3 done\] t-big: page.pdf")               # files download side by side
         self.assertIn("Profile usb128 total:", out)
         self.assertIn("Profile usb256 total:", out)
-        self.assertIn("`guide --profile usb128`", out)                       # t-manual is only on usb128
+        self.assertIn(" guide --profile usb128`", out)                       # t-manual is only on usb128
         self.assertNotIn("`guide --profile usb256`", out)
         stored = self.store / "t-zim" / "fake_en_all_2026-10.zim"
         for prof in ("usb128", "usb256"):
@@ -797,6 +797,13 @@ class StageTest(unittest.TestCase):
         rc, out = self.run_stage("download", "--quiet", "--jobs", "4")
         self.assertEqual(rc, 1, out)
         self.assertIn("1 item(s) failed. Run the same command again to retry:\n  t-many-1:", out)
+        # DEV 2026-12-15: the hints are whole commands to copy and paste, not "`download` again"
+        root = re.escape(str(stage.Layout(self.root).root))
+        self.assertRegex(out, r"t-many-1 +download failed; run `python3 \S+/content/stage\.py --root " + root
+                         + r" download --profile \w+` again .*`python3 \S+/content/stage\.py --root " + root
+                         + r" guide --profile \w+`")
+        self.assertRegex(out, r"If a site keeps refusing, `python3 \S+/content/stage\.py --root " + root
+                         + r" guide --profile \w+` shows how")
         for n in (0, 2, 3):
             self.assertTrue((self.store / f"t-many-{n}" / f"many-{n}.pdf").is_file(), out)
         state = json.loads((self.root / "work" / "store.json").read_text())

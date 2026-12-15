@@ -68,6 +68,15 @@ class FakeRunner:
     def sudo(self):
         return ["sudo"]
 
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Step 3's podman service (ContainerRunner.host_podman): recorded as "PODMAN-SERVICE" / "-END"."""
+        self.cmds.append("PODMAN-SERVICE")
+        try:
+            yield
+        finally:
+            self.cmds.append("PODMAN-SERVICE-END")
+
     def start_sudo(self, why=""):
         """The password question: recorded in cmds as "ASK-SUDO" (once per run, like Runner)."""
         if not self.ticket:
@@ -578,7 +587,7 @@ class Overnight(Base):
         self.assertEqual(cmds.count("ASK-SUDO"), 1, cmds)
         ask, dl = cmds.index("ASK-SUDO"), next(i for i, c in enumerate(cmds) if " download --profile" in c)
         self.assertLess(ask, dl)                                   # password before the long part
-        self.assertLess(out.index("Type the drive's name"), out.index("=== Step 3 of 9: Downloads (downloading)"))
+        self.assertLess(out.index("Type the drive's name"), out.index("=== Step 3 of 11: Downloads (downloading)"))
         first_root = next(i for i, c in enumerate(cmds) if c.startswith("sudo "))
         self.assertIn("build-mint.sh", cmds[first_root])           # steps 1 to 4: nothing as root
         self.assertGreater(first_root, max(i for i, c in enumerate(cmds) if "stage.py" in c and not c.startswith("wait: ")))
@@ -1366,6 +1375,43 @@ class Container(Base):
         self.assertIn(f"write-tail.sh --root {self.root} --check --image {img}", joined)
         self.assertIn(img + "\n", r.inputs)          # make-usb.sh --image asks for the file name
         self.assertEqual(r.image, "localhost/emergency-info-builder:0123456789ab")
+
+    def test_downloads_reach_your_podman_through_a_socket(self):
+        """DEV 2026-12-15: --profile usb512 --container stopped at step 3 with "podman is not installed": the Khan
+        Academy item runs kolibri2zim with podman, and stage.py download runs in the builder container. Now
+        step 3's download runs while your podman answers on a socket the container sees."""
+        self.staging("usb64")
+        self.mark_done("stage:{p}", "build", profile="usb64")
+        r = FakeContainerRunner()
+        rc, out = self.build(["--profile", "usb64", "--practice", "--container", "--root", str(self.root)], r,
+                             answers="y\n")
+        self.assertEqual(rc, 0, out)
+        cmds = r.cmds
+        start, end = cmds.index("PODMAN-SERVICE"), cmds.index("PODMAN-SERVICE-END")
+        dl = next(i for i, c in enumerate(cmds) if " download --profile usb64" in c)
+        self.assertLess(start, dl)
+        self.assertLess(dl, end)
+        self.assertEqual(cmds.count("PODMAN-SERVICE"), 1)
+        self.assertFalse(any("make-usb.sh" in c for c in cmds[start:end]), cmds)   # only around the downloads
+
+    def test_podman_socket_is_given_to_the_container_only_while_it_runs(self):
+        fake = self.tmp / "podman"
+        fake.write_text("#!/bin/sh\n# podman system service --time=0 unix://PATH: make the socket, then wait\n"
+                        'sock="${4#unix://}"; : > "$sock"; exec sleep 30\n')
+        fake.chmod(0o755)
+        cr = ms.ContainerRunner(podman=str(fake))
+        cr.image = "localhost/emergency-info-builder:x"
+        self.assertNotIn("CONTAINER_HOST", " ".join(cr.wrap(["true"])))
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(self.tmp)}):
+            with cr.host_podman(self.tmp / "service.log"):
+                sock = cr.podman_sock
+                self.assertEqual(sock.parent, self.tmp)
+                joined = " ".join(cr.wrap(["true"]))
+                self.assertIn(f"-v {sock}:{ms.INNER_PODMAN_SOCK}", joined)
+                self.assertIn(f"-e CONTAINER_HOST=unix://{ms.INNER_PODMAN_SOCK}", joined)
+        self.assertIsNone(cr.podman_sock)
+        self.assertFalse(sock.exists())                                # removed, and the service stopped
+        self.assertNotIn("CONTAINER_HOST", " ".join(cr.wrap(["true"])))
 
     def test_kept_image_is_checked_in_place_and_written_with_replace(self):
         self.staging("usb64")

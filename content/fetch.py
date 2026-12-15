@@ -1001,6 +1001,24 @@ def openfda_jobs(net, entry):
                      "(kept in work/openfda/), built into one ZIM")]
 
 
+def kolibri_podman():
+    """The podman that runs kolibri2zim. In make-stick.py --container's builder container (no podman of its
+    own) it is podman-remote, talking to your own podman through the socket step 3 gives it (CONTAINER_HOST)."""
+    if os.environ.get("INFO_PREPPER_CONTAINER"):
+        remote = shutil.which("podman-remote")
+        if remote and os.environ.get("CONTAINER_HOST"):
+            return remote
+        raise RuntimeError("this runs in the builder container, which cannot reach podman on your computer "
+                           "(make-stick.py --container connects it during step 3; a builder image from before "
+                           "2026-12-15 lacks podman-remote and is rebuilt by the next make-stick run). Run "
+                           "make-stick.py again")
+    podman = shutil.which("podman")
+    if not podman:
+        raise RuntimeError("podman is not installed (sudo apt install podman, or bash setup-dev.sh "
+                           "--with container); it runs kolibri2zim. Then run download again")
+    return podman
+
+
 def kolibri_jobs(net, entry):
     """One Job: a ZIM of the picked topics of a Kolibri channel (content/kolibri_zim.py)."""
     import kolibri_zim
@@ -1020,10 +1038,7 @@ def kolibri_jobs(net, entry):
     version = info.get("version")
 
     def make(part, quiet):
-        podman = shutil.which("podman")
-        if not podman:
-            raise RuntimeError("podman is not installed (sudo apt install podman, or bash setup-dev.sh "
-                               "--with container); it runs kolibri2zim. Then run download again")
+        podman = kolibri_podman()
         top = net.work / "kolibri"
         top.mkdir(parents=True, exist_ok=True)
         db = top / f"{channel}-v{version}.sqlite3"
