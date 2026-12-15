@@ -183,6 +183,18 @@ only for the final good run. The tests below that write a real stick say so in t
          ```
       4. Send back the output of steps 2 and 3. A session puts the real size in the manifest (guessed at 385 MB)
          and re-checks usb512's 20% free (1.7 GB above the line with the guess).
+- [ ] **Kids page on your usb512 staging folder** (about 5 minutes, no stick needed). The home page has a new
+      Kids card (usb512 and usb1tb) that opens one page with the children's books.
+      1. Start the test container on the staged content:
+         ```
+         bash phase2/test-container.sh --content "$INFO_PREPPER_ROOT"/staging/usb512/info_partition
+         ```
+      2. Open the address it prints (http://127.0.0.1:8088/). The Kids card should be last in "By topic" and say
+         "6 books" on usb512 (Vikidia, Prunelle, Khan Academy household pick, TED kids, PhET, K-12 LibreTexts;
+         usb1tb adds Book Dash and TED-Ed) **[GUESS: the count is from the manifest, not a real build]**.
+      3. Open it. Write down any book you want added (for example Project Gutenberg "Fiction and children's
+         books", left out because it is mostly grown-up fiction) or taken off, and any wording to change.
+      4. Stop the container: `bash phase2/test-container.sh --stop`.
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -245,6 +257,15 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       3. Search `12 Main St, Providence, RI` (Rhode Island is not added): the note should say "House numbers for
          Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, VT)". Write down any
          address that put the pin in the wrong place.
+- [ ] **Kids card and page** (about 5 minutes, a usb512 or usb1tb stick; DEV TODO idea 2026-12-15):
+      1. On the laptop, the home page's "By topic" view should end with a purple **Kids** card ("Learn, read and
+         play (for children)"). Press it.
+      2. The Kids page lists the books under "Read and look things up", "Lessons and videos" and "Science and
+         school books". Open one book from each group: each should open in Kiwix.
+      3. Type `math` in the Filter box: only matching books stay.
+      4. Press **Night**, then **Text size** up to Extra large: note anything cut off.
+      5. Repeat steps 1-2 on a phone on the hotspot.
+      6. Write down anything to change (the card's words, the groups, books to add or drop).
 
 ## DEV: tests on other computers and phones (stick not booted)
 
@@ -285,7 +306,6 @@ Deferred on purpose or only if needed.
 
 - [ ] Add persistence to the bootable USB to retain bookmarks and other user persistent information. Persistence could use the ~24 GB left unallocated in the 32 GB tail on 128/256 GB sticks (see PLAN.md Phase 2 tail layout) (two earlier items merged)
 - [ ] Add a second access control for admin or user-specific features on the Phase 3 server
-- [ ] Phase 2/3 home page: kids' content lands in `05-wikipedia/` today; consider a "Kids" tile or topic page on usb512/usb1tb
 - [ ] Phase 2: optional fixes for picky firmware, only if a real laptop needs them: a 32-bit `BOOTIA32.EFI` for old 32-bit-UEFI tablets. (The protective MBR "boot" flag now exists as `write-tail.sh --bios-boot-flag`, off by default; not needed on DEV's laptops, 2026-12-08.)
 - [ ] Street map: "where am I" (phone GPS) needs a secure (https) page, which the open hotspot does not have; look at a local certificate or a manual "I am here" pin later
 - [ ] START-HERE.pdf: the same CI up-to-date check as PROFILES.pdf (source hash in the PDF's Keywords), so an edit to START-HERE.md without a rebuild fails CI (today only `tests/test_start_here.py` looks for a few words in the PDF)

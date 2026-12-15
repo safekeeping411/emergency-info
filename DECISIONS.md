@@ -18,6 +18,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    run's log shows the copy well above 10 MB/s also without switching to bfq.
 5. The fake-drive check (`usb/probe_drive.py`) puts back what it wrote, runs as root before the downloads, and is
    not run again on a drive already written. Suggested: A5 - yes, as built.
+6. The Kids card and page (Look, 2026-12-15): last card in "By topic", not in the top bar; Gutenberg "Fiction
+   and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
 
 ## Build (make-stick)
 
@@ -78,6 +80,17 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   searches our own search page. Rejected: kiosk mode (no address bar or tabs; our top bar would be the only
   way around). [GUESS: the toolbar layout pref `browser.uiCustomization.state` set as a default holds across
   Firefox versions.] PR: this thread's look PR.
+
+- **[GUESS]** 2026-12-15: a **Kids** card on the home page (last in "By topic", purple, compact like
+  "Encyclopedia and wikis") opens `kids.html`, which gathers the children's books by their Kiwix name wherever
+  their folder is: Vikidia, Book Dash, Prunelle ("Read and look things up"); Khan Academy (household pick or
+  whole), TED kids, TED-Ed ("Lessons and videos"); PhET, K-12 LibreTexts ("Science and school books"). The card
+  shows only when one of them is on the drive (usb512, usb1tb); with one book it opens that book. The books also
+  stay in the Wikipedia list and the collections view. A line on the page links to Medical help for a hurt or
+  sick child. Not in the top bar. Left out: Project Gutenberg "Fiction and children's books" (mostly grown-up
+  fiction) and Simple English Wikipedia (usb64 only, written for learners, not children). Reason: TODO idea
+  "kids' content lands in `05-wikipedia/` today". Rejected: a new `06-kids/` folder (DEV 2026-12-08: no new
+  top-level folder). PR: this thread's Kids tile PR.
 
 ## Working method
 

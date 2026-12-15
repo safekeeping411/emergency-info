@@ -743,6 +743,69 @@ console.log(JSON.stringify(out));
         panel = home[home.index('id="by-collection"'):]
         self.assertIn('<p class="alllist"><a href="/wikipedia.html">', panel)
 
+    def test_kids_card_and_page(self):
+        # TODO later idea (2026-12-15): the children's books sit in 05-wikipedia/ with everything else; a Kids card
+        # on the home page gathers them on one page, grouped, wherever their folder is.
+        kids = ("05-wikipedia/vikidia_en_all_maxi_2026-01.zim", "05-wikipedia/khanacademy_en_household_2026-12-01.zim",
+                "05-wikipedia/ted_mul_kids_2026-02.zim", "05-wikipedia/phet_en_all_2026-03.zim",
+                "05-wikipedia/libretexts.org_en_k12_2026-01.zim", "05-wikipedia/booksdash_en_all_2026-01.zim",
+                "05-wikipedia/prunelle_en_interactive-books_2026-01.zim", "03-repair/ted_mul_ted-ed_2026-02.zim")
+        for rel in kids:
+            self.make(rel, b"x" * 2_000_000)
+        for rel in ("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim", "05-wikipedia/gutenberg_en_lcc-pz_2026-01.zim",
+                    "05-wikipedia/broken_khanacademy_en_all_2026-01.zim", "05-wikipedia/pdf-text-wikipedia.zim",
+                    "01-medical/a.pdf"):
+            self.make(rel)
+        self.build()
+        home = self.read("index.html")
+        card = home[home.index('<a class="card compact" id="s-kids"'):]
+        card = card[:card.index("</a>")]
+        self.assertIn('href="/kids.html"', card)
+        self.assertIn('<span class="name">Kids</span>', card)
+        self.assertIn('<span class="need">Learn, read and play (for children)</span>', card)
+        self.assertIn('<span class="count">8 books</span>', card)
+        self.assertIn('<span class="badge c-purple">', card)
+        # The card comes after the five topic cards, in the By topic view.
+        topics = home[home.index('id="by-topic"'):home.index('id="by-collection"')]
+        self.assertLess(topics.index('id="s-wikipedia"'), topics.index('id="s-kids"'))
+        page = self.read("kids.html")
+        self.assertIn('<h1>Kids</h1>', page)
+        self.assertIn("16 MB · 8 books</p>", page)       # the lead: size and count of the eight books
+        headings = re.findall(r'<h2 class="part">([^<]+)</h2>', page)
+        self.assertEqual(headings, ["Read and look things up", "Lessons and videos", "Science and school books"])
+        names = re.findall(r'href="/kiwix/viewer#([^"]+)"', page)
+        self.assertEqual(sorted(names), sorted(Path(k).stem for k in kids))
+        for gone in ("wikipedia_en_all", "gutenberg_en_lcc-pz", "broken_", "pdf-text-"):
+            self.assertNotIn(gone, page)
+        self.assertIn('id="filter"', page)
+        self.assertIn(build_pages.FILTER_SCRIPT, page)
+        self.assertIn('<p class="kidsmed"><a href="/medical.html">', page)
+        self.assertIn('href="/">&larr; Back to home', page)
+        bar = page.split("</header>")[0]
+        self.assertIn('id="theme"', bar)          # Day / Night and text size like every page
+        self.assertIn('id="textsize"', bar)
+        # The books stay where they were too: the Wikipedia list and the collections view.
+        self.assertIn("vikidia_en_all_maxi_2026-01", self.read("wikipedia.html"))
+        self.assertIn("vikidia_en_all_maxi_2026-01", home[home.index('id="by-collection"'):])
+
+    def test_kids_card_opens_a_single_book_and_hides_without_books(self):
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim")
+        self.build()
+        self.assertNotIn('id="s-kids"', self.read("index.html"))
+        page = self.read("kids.html")             # still written, so an old link never breaks
+        self.assertIn("Not on this drive.", page)
+        self.assertNotIn('id="filter"', page)
+        self.assertNotIn('class="kidsmed"', page)  # no Medical folder on this drive
+        self.make("05-wikipedia/vikidia_en_all_maxi_2026-01.zim")
+        shutil.rmtree(self.out)
+        self.library.unlink()
+        self.build()
+        home = self.read("index.html")
+        card = home[home.index('id="s-kids"'):]
+        card = card[:card.index("</a>")]
+        self.assertIn('href="/kiwix/viewer#vikidia_en_all_maxi_2026-01"', card)
+        self.assertIn('<span class="count">1 book</span>', card)
+
     def test_wikis_and_collections(self):
         # DEV TODO.md: the landing page groups all the wikis together, each with its logo, and Stack Exchange
         # with all its sites, wherever their topic folder is.
