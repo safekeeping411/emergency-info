@@ -28,14 +28,14 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 | Number of items | 103 | 105 | 103 | 136 | 177 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
 | Medical help (`01-medical`) | 6.5 | 6.5 | 6.5 | 8.3 | 8.3 |
-| Maps (`02-maps`) | 9.1 | 14.0 | 22.5 | 22.5 | 22.5 |
+| Maps (`02-maps`) | 8.9 | 13.7 | 26.6 | 26.6 | 26.6 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
 | Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.0 | 137.1 | 216.0 | 555.2 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **42.7** | **72.5** | **185.1** | **344.5** | **695.9** |
-| **Free** | **11.3 (21%)** | **20.5 (22%)** | **33.9 (15%)** | **93.5 (21%)** | **221.1 (24%)** |
+| **Used** | **42.5** | **72.2** | **189.2** | **348.6** | **700.0** |
+| **Free** | **11.5 (21%)** | **20.8 (22%)** | **29.8 (14%)** | **89.4 (20%)** | **217.0 (24%)** |
 
 </div>
 
@@ -47,8 +47,8 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 
 |Drive|Adds|Takes out (replaced by a bigger version)|Change|
 |:-----------|:-----------------------------------------------|:-------------------------|---------:|
-| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search (~400 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
-| **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (~18.0 GB); USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) (3.2 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (~4.5 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (~3.0 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (688 MB) | 3 in, 5 out, +112.6 GB |
+| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search (251 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.6 GB |
+| **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (17.3 GB); USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) (7.9 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (3.8 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (2.4 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (1.4 GB) | 3 in, 5 out, +117.1 GB |
 | **512 GB** over 256 GB | WikiHow (maxi, last build March 2023) (51.3 GB); Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (~19.6 GB); English Wiktionary (no pictures) (14.8 GB); Project Gutenberg: Fiction and children's books (14.5 GB); Project Gutenberg: Science (12.9 GB); Project Gutenberg: Technology (building, engineering, crafts, cooking) (9.6 GB); Project Gutenberg: Geography, anthropology, recreation (6.3 GB); S2 Underground (video: communications and field radio) (5.5 GB); Electronics Q&A (4.3 GB); TED kids (videos) (4.0 GB); Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide) (3.5 GB); Project Gutenberg: Agriculture (3.4 GB); Urban Prepper (video) (2.2 GB); Project Gutenberg: Medicine (historical; follow modern medical guides first) (1.5 GB); Wikiquote (maxi): quotations (999 MB); Project Gutenberg: Military science (field skills) (906 MB); Project Gutenberg: Naval science (boats, seamanship) (812 MB); Project Gutenberg: Education (451 MB); Biology Q&A (425 MB); Chemistry Q&A (420 MB); Prunelle interactive books for children (376 MB); K-12 Education LibreTexts (school textbooks) (370 MB); Raspberry Pi Q&A (299 MB); Personal Finance & Money Q&A (254 MB); Earth Science Q&A (weather, floods, earthquakes) (133 MB); PhET interactive science and math simulations (115 MB); Pets Q&A (87 MB); Physical Fitness Q&A (80 MB); Vikidia (encyclopedia for children, maxi) (78 MB); Parenting Q&A (60 MB); Arts & Crafts Q&A (59 MB); Lifehacks Q&A (49 MB); Homebrewing Q&A (fermentation, sanitizing) (37 MB) | nothing | 33 in, 0 out, +159.3 GB |
 | **1 TB** over 512 GB | Khan Academy (English, US curriculum: videos and exercises) (180.0 GB); Project Gutenberg: History (46.9 GB); Crash Course (video lessons for teens) (24.8 GB); Project Gutenberg: Fine arts (16.7 GB); Project Gutenberg: English literature (13.0 GB); Book Dash picture books (read-aloud for young children) (11.7 GB); Project Gutenberg: American literature (11.6 GB); Project Gutenberg: General works (9.7 GB); Army Publishing Directorate (scrape of armypubs.army.mil) (8.2 GB); TED-Ed lessons (animated short lessons, video) (6.4 GB); Project Gutenberg: Philosophy, psychology, religion (5.4 GB); Wikibooks (maxi, includes the Cookbook) (4.7 GB); Project Gutenberg: Social sciences (4.1 GB); Learning Self-Reliance (video: gardening, beekeeping, homesteading) (4.0 GB); Project Gutenberg: Music and books on music (3.7 GB); Project Gutenberg: Literature (general) (3.1 GB); Project Gutenberg: French, Italian, Spanish, Portuguese literature (2.8 GB); Project Gutenberg: Bibliography, library science (2.5 GB); LibreTexts: Biology (college textbooks) (2.2 GB); LibreTexts: Chemistry (college textbooks) (2.2 GB); LibreTexts: Geology and Earth science (college textbooks) (1.2 GB); LibreTexts: Mathematics (college textbooks) (831 MB); LibreTexts: Engineering (college textbooks) (678 MB); Project Gutenberg: Germanic and Scandinavian literature (647 MB); Project Gutenberg: English language (620 MB); LibreTexts: Physics (college textbooks) (560 MB); LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) (514 MB); Project Gutenberg: Greek and Latin language and literature (503 MB); Project Gutenberg: Political science (478 MB); Project Gutenberg: Slavic, Baltic and Albanian languages (223 MB); Project Gutenberg: Law (218 MB); LibreTexts: Statistics (college textbooks) (216 MB); Project Gutenberg: Oriental languages and literatures (211 MB); Project Gutenberg: Romance languages (125 MB); Project Gutenberg: Eastern Asia, Africa, Oceania languages (100 MB); Project Gutenberg: Indo-Iranian languages and literatures (78 MB); Project Gutenberg: Modern and Celtic languages (62 MB); Project Gutenberg: Uralic and Basque languages (50 MB); Project Gutenberg: Hyperborean, Indian, and artificial languages (46 MB); Project Gutenberg: Language and literature (41 MB); Project Gutenberg: Germanic and Scandinavian languages (21 MB); Project Gutenberg: West Germanic languages (21 MB) | Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (~19.6 GB) | 42 in, 1 out, +351.5 GB |
 
@@ -110,17 +110,17 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
-| NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia) | PDF | ~120 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets) | HTML/JS | ~50 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Terrain shading for the Northeast (Mapterhorn elevation tiles) | PMTiles | ~750 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~3.0 GB | ✓ | ✓ |  |  |  |
-| Street map, whole US, zoom 0-13 (town and highway level) | PMTiles | ~4.5 GB | ✓ | ✓ |  |  |  |
-| USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) | PDF | 688 MB | ✓ | ✓ |  |  |  |
-| House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | ~400 MB |  | ✓ | ✓ | ✓ | ✓ |
+| NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia) | PDF | 117 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets) | HTML/JS | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Terrain shading for the Northeast (Mapterhorn elevation tiles) | PMTiles | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | 2.4 GB | ✓ | ✓ |  |  |  |
+| Street map, whole US, zoom 0-13 (town and highway level) | PMTiles | 3.8 GB | ✓ | ✓ |  |  |  |
+| USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) | PDF | 1.4 GB | ✓ | ✓ |  |  |  |
+| House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | 251 MB |  | ✓ | ✓ | ✓ | ✓ |
 | Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~4.5 GB |  | ✓ |  |  |  |
-| Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) | PMTiles | ~18.0 GB |  |  | ✓ | ✓ | ✓ |
-| USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) | PDF | 3.2 GB |  |  | ✓ | ✓ | ✓ |
-| **Total** |  |  | **9.1** | **14.0** | **22.5** | **22.5** | **22.5** |
+| Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) | PMTiles | 17.3 GB |  |  | ✓ | ✓ | ✓ |
+| USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) | PDF | 7.9 GB |  |  | ✓ | ✓ | ✓ |
+| **Total** |  |  | **8.9** | **13.7** | **26.6** | **26.6** | **26.6** |
 
 ### Repair and skills (`03-repair`)
 
