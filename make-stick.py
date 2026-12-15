@@ -22,7 +22,8 @@ Steps (it stops at the first one that fails, and prints the one command that car
      forgotten (sudo -k) when it ends, fails or is stopped. No sudo setting is changed.
   4. Staging: content/stage.py link (writes CHECKSUMS.sha256), then index (searchable PDFs and street
      map search), which runs in the background (messages in <root>/work/make-stick/index-<profile>.log)
-     while steps 5 to 7 go on (DEV A1 2026-12-13). The downloads are not all read again here: step 9 checks
+     while steps 5 to 7 go on (DEV A1 2026-12-13). On a spinning hard disk it runs 2 at a time with idle disk
+     priority, so it does not slow step 7's copy (2026-12-15). The downloads are not all read again here: step 9 checks
      every copied file against CHECKSUMS.sha256 anyway (DEV A1 2026-12-11; `stage.py verify` still does
      the full re-read when you want it).
   5. Boot system: phase2/build-mint.sh (as root; it also downloads the Linux Mint ISO and Kiwix tools the
@@ -130,6 +131,10 @@ INFO_NAME = "info_partition"         # GPT name of partition 1 (usb/make-usb.sh)
 INDEX_EXCLUDES = ["--exclude=/CHECKSUMS.sha256", "--exclude=/*/pdf-text-*.zim", "--exclude=/02-maps/search/",
                   "--exclude=/02-maps/search.new/"]
 RSYNC = ["rsync", "-rtL", "--delete", "--modify-window=1", "--info=progress2"]
+# Step 4's background index on a spinning build disk (2026-12-15, DEV's usb512 run: 25 index readers waiting on the
+# disk, 63% of CPU time waiting, step 7's copy at 10.7 MB/s): few readers, and only the disk time the copy leaves.
+SPINNING_INDEX_JOBS = 2
+GENTLE = ["ionice", "-c3", "-t", "nice", "-n", "10"]   # -t: go on where the disk scheduler has no idle class
 STEP_TITLES = {
     1: "Build folder", 2: "Workstation check", 3: "Downloads", 4: "Staging", 5: "Boot system",
     6: "Choose the USB drive", 7: "Make the drive image", 8: "Write the boot system into the image",
@@ -225,6 +230,22 @@ def reserve_gb(size_gb):
     if size_gb < 115:
         return 8
     return 32 if size_gb < 400 else 64
+
+
+def spinning_disk(path):
+    """True when path is on a spinning hard disk (the kernel's queue/rotational is 1), else False (an SSD, or
+    unknown). 2026-12-15: DEV's build folder is on a laptop hard disk, where many readers at once make it seek."""
+    try:
+        st = os.stat(path)
+        dev = os.path.realpath(f"/sys/dev/block/{os.major(st.st_dev)}:{os.minor(st.st_dev)}")
+        for d in (dev, os.path.dirname(dev)):              # a partition's queue is its disk's
+            q = os.path.join(d, "queue", "rotational")
+            if os.path.exists(q):
+                with open(q) as f:
+                    return f.read().strip() == "1"
+    except OSError:
+        pass
+    return False
 
 
 def fs_type(path):
@@ -801,6 +822,7 @@ class Build:
         lines = [f"still running: {NOW['step']}, {progress_log.elapsed(now - NOW['step_start'])} so far"]
         if NOW["cmd"]:
             lines.append(f"  in front: {NOW['cmd'][:200]}  ({progress_log.elapsed(now - NOW['cmd_start'])} so far)")
+        lines += self.copy_speed(now)
         for name, job, log, started in (("PDF and map search (step 4)", self.index_job, self.index_log(),
                                          getattr(self, "index_started", now)),
                                         ("boot system build (step 5)", self.build_job, self.build_log(),
@@ -822,6 +844,39 @@ class Build:
             if tail:
                 lines.append(f"    newest line of {log.name}: {tail[-1][:200]}")
         return lines
+
+    def copy_speed(self, now):
+        """Step 7's copy speed for the progress log (2026-12-15: DEV saw 10.7 MB/s on a usb512 --container run):
+        how much the sparse image grew since the last report, the computer's load and its disk pressure (the
+        share of time some program waited for a disk, /proc/pressure/io), so a slow copy shows what it shares
+        the computer with."""
+        img = self.image
+        if not (NOW["step"].startswith("step 7 ") and img and isinstance(img, Path)):
+            self.speed_mark = None
+            return []
+        try:
+            used = img.stat().st_blocks * 512
+        except OSError:
+            return []
+        last, self.speed_mark = getattr(self, "speed_mark", None), (now, used)
+        line = f"  image: {human(used)} on disk"
+        if last and now > last[0]:
+            rate = max(used - last[1], 0) / (now - last[0])
+            line += f", {rate / 1e6:.1f} MB/s of new data in the last {progress_log.elapsed(now - last[0])}"
+        out = [line]
+        facts = []
+        try:
+            facts.append("load " + Path("/proc/loadavg").read_text().split()[0] + f" on {os.cpu_count()} cores")
+        except OSError:
+            pass
+        try:
+            some = Path("/proc/pressure/io").read_text().split()[1]          # "avg10=12.34"
+            facts.append(f"disk waits {some.split('=')[1]}% of the last 10 s")
+        except (OSError, IndexError):
+            pass
+        if facts:
+            out.append("    computer: " + ", ".join(facts))
+        return out
 
     def not_yours(self):
         """--container: files the build writes that an earlier run with sudo left owned by root (or another user).
@@ -996,6 +1051,11 @@ class Build:
         # DEV A1 2026-12-13: index (OCR, ZIMs, map search) runs while the boot system build starts and the
         # content is copied into the image; step 7 waits for it before its last copy.
         print("Making the PDFs and the street map searchable runs in the background; step 7 waits for it.")
+        if spinning_disk(self.root):
+            index = GENTLE + index + ["--jobs", str(SPINNING_INDEX_JOBS)]
+            print(f"The build folder is on a spinning hard disk, so it runs {SPINNING_INDEX_JOBS} at a time and "
+                  "gives way to step 7's copy (many readers at once make a hard disk seek, which slowed the "
+                  "copy to about 10 MB/s).")
         self.index_job = self.run.start(index, self.index_log())
         self.index_started = time.monotonic()
         self.index_key = key

@@ -36,6 +36,7 @@ import stage  # noqa: E402  pylint: disable=wrong-import-position
 import progress_log  # noqa: E402  pylint: disable=wrong-import-position
 
 GB = 1000 ** 3
+MIB = 1024 ** 2
 FOLDERS = ["00-apps", "01-medical", "02-maps", "03-repair", "04-food", "05-wikipedia"]
 
 
@@ -777,6 +778,27 @@ class OutFolder(Base):
         self.assertIn("Step 5 of 11: Boot system (in the background)", out)
         self.assertIn("Boot system build (step 5) finished", out)
 
+    def test_index_on_a_spinning_disk_runs_few_at_a_time_and_gives_way_to_the_copy(self):
+        """2026-12-15, DEV's usb512 run: 25 index readers on the build folder's laptop hard disk, 63% waiting on
+        the disk, the step 7 copy at 10.7 MB/s. On a spinning disk the index runs 2 at a time, idle disk class."""
+        for spinning in (True, False):
+            with mock.patch.object(ms, "spinning_disk", lambda path, s=spinning: s):
+                rc, out, r, _seen = self.practice(done=("tools", "download:{p}"))
+            self.assertEqual(rc, 0, out)
+            line = [ln for ln, _log in r.background if " index --profile usb128" in ln][0]
+            if spinning:
+                self.assertTrue(line.startswith("ionice -c3 -t nice -n 10 "), line)
+                self.assertTrue(line.endswith(" index --profile usb128 --jobs 2"), line)
+                self.assertIn("spinning hard disk", out)
+            else:
+                self.assertNotIn("ionice", line)
+                self.assertNotIn("--jobs", line)
+                self.assertNotIn("spinning hard disk", out)
+
+    def test_spinning_disk_reads_the_kernels_flag(self):
+        self.assertIsInstance(ms.spinning_disk(self.tmp), bool)
+        self.assertFalse(ms.spinning_disk(self.tmp / "no-such-folder"))
+
     def test_index_runs_in_the_background_while_the_image_is_filled(self):
         """DEV A1 2026-12-13: step 4's index runs while steps 5 to 7 go on; the first copy leaves out what index
         writes, then step 7 waits for it and makes the same full copy as before."""
@@ -1420,6 +1442,29 @@ class ProgressLog(Base):
         self.assertIn("in front: make-usb.sh --yes --image x.img", text)
         self.assertIn("boot system build (step 5) running, 2:05; at 4. Packages (chroot) (of 7 build steps)", text)
         self.assertIn("newest line of build-mint.log: Unpacking firefox (128.0) ...", text)
+
+    def test_step_7_report_gives_the_copy_speed_and_what_the_computer_is_busy_with(self):
+        """2026-12-15: DEV's usb512 --container copy ran at 10.7 MB/s; the log must show the speed over time."""
+        b = ms.Build(ms.parse_args(["--profile", "usb64", "--root", str(self.root)]), FakeRunner())
+        b.root = b.out = self.root
+        b.image = self.root / "x.img"
+        b.image.parent.mkdir(parents=True, exist_ok=True)
+        with open(b.image, "wb") as f:
+            f.truncate(64 * GB)
+        t0 = ms.time.monotonic()
+        with mock.patch.dict(ms.NOW, {"step": "step 7 of 11 (Make the image)", "step_start": t0, "cmd": None}):
+            first = "\n".join(b.copy_speed(t0))
+            with open(b.image, "r+b") as f:
+                f.write(os.urandom(4 * MIB))
+                os.fsync(f.fileno())
+            second = "\n".join(b.copy_speed(t0 + 2))
+        self.assertIn("image: ", first)
+        self.assertNotIn("MB/s", first)                       # no speed before a second reading
+        self.assertRegex(second, r"[12]\.\d MB/s of new data in the last 0:02")   # 4 MiB in 2 s
+        if os.path.exists("/proc/loadavg"):
+            self.assertIn("computer: load ", second)
+        with mock.patch.dict(ms.NOW, {"step": "step 8 of 11 (Boot system)"}):
+            self.assertEqual(b.copy_speed(t0 + 4), [])       # only during step 7
 
 
 class Container(Base):
