@@ -1301,13 +1301,14 @@ def cmd_download(args, dry_run):
             rel = f"{it['id']}/{job.name}" + ("/" if job.folder else "")
             size = job.size or guess
             done = target.is_dir() if job.folder else (target.is_file() and state.cached_hash(target) is not None)
+            rebuild = folder_stale(job, target)
             part = lay.partial / it["id"] / (job.name + ".part")
             have = partial_bytes(part)
-            remaining = 0 if target.exists() else max(size - have, 0)
+            remaining = 0 if target.exists() and not rebuild else max(size - have, 0)
             item_size[it["id"]] = item_size.get(it["id"], 0) + size
             to_fetch += remaining
-            status = "in store" if done else ("in store, will verify" if target.exists()
-                                              else (f"resume at {gb(have)}" if have else "download"))
+            status = (f"in store, build again ({rebuild})" if rebuild else "in store" if done else
+                      ("in store, will verify" if target.exists() else (f"resume at {gb(have)}" if have else "download")))
             print(f"  {it['id']:<34} {gb(size):>9}  {status:<22} {dest_of(it)}/{job.name}")
             jobs.append((it, job, target, rel, size, part))
         if rule_type(it) == "kiwix":
@@ -1605,20 +1606,35 @@ def job_hand_step(job, error):
     return step
 
 
+def folder_stale(job, target):
+    """Why a folder already in the store must be built again (its job's `stale` check), or ""."""
+    if not (job.folder and job.stale and target.is_dir()):
+        return ""
+    return job.stale(target) or ""
+
+
 def stage_one(state, it, job, target, rel, part, quiet):
     """Make one Job's file (or folder) in the store: download/print/extract into work/partial/, check it,
     then move it into downloads/<id>/."""
     if job.folder:
-        if target.is_dir():
+        rebuild = folder_stale(job, target)
+        if target.is_dir() and not rebuild:
             print("  already in the store")
         else:
+            if rebuild:
+                print(f"  in the store, building it again: {rebuild}")
             job.make(part, quiet)
             target.parent.mkdir(parents=True, exist_ok=True)
+            if rebuild:                       # the new folder is complete; only now drop the old one
+                shutil.rmtree(target)
             os.replace(part, target)
             print(f"  unpacked into downloads/{rel}" + (f" ({job.note})" if job.note else ""))
         with state.lock:
-            state.data["files"].setdefault(rel, {"url": job.url, "sha256": None,
-                                                 "checked_against": job.note or "none"})
+            entry = {"url": job.url, "sha256": None, "checked_against": job.note or "none"}
+            if rebuild:
+                state.data["files"][rel] = entry
+            else:
+                state.data["files"].setdefault(rel, entry)
         return
     expected = job.expected
     if target.exists():

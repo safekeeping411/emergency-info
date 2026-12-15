@@ -137,6 +137,7 @@ jobs:
         run: |
           sudo venv/bin/python -m unittest discover -s tests -p 'test_make_stick.py' -v
           sudo venv/bin/python -m unittest discover -s tests -p 'test_write_image.py' -v
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_probe_drive.py' -v
 
   rootless:
     name: rootless make-stick (podman, no sudo)

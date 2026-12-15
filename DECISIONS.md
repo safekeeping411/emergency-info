@@ -16,8 +16,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 4. On a spinning build disk, step 4's background index runs 2 at a time (`ionice -c3`, `nice`) and make-stick
    prints the `bfq` switch command when the disk uses another scheduler. Suggested: A4 - yes, keep it if the next
    run's log shows the copy well above 10 MB/s also without switching to bfq.
-5. The Kids card and page (Look, 2026-12-15): last card in "By topic", not in the top bar; Gutenberg "Fiction
-   and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A5 - yes, as built.
+5. The fake-drive check (`usb/probe_drive.py`) puts back what it wrote, runs as root before the downloads, and is
+   not run again on a drive already written. Suggested: A5 - yes, as built.
+6. The Kids card and page (Look, 2026-12-15): last card in "By topic", not in the top bar; Gutenberg "Fiction
+   and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
 
 ## Build (make-stick)
 
@@ -50,6 +52,15 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   far). The old "[GUESS: about 30 MB/s to 100 MB/s]" text is gone. Reason: DEV saw only one "hashing X" line per
   big file and could not tell how far the check had got. Rejected: a line per file (too many on usb512). PR: this
   thread's checksum-progress PR.
+- **[DEV + GUESS]** 2026-12-15 (from DEV A33 2026-12-13, picked now): fake-drive check. Right after the drive's
+  name is typed, `usb/probe_drive.py` writes and reads back marked data at about 30 spots of 1 MiB (first and last
+  MiB, every 1/16 of the drive, every power of two from 1 GiB) and stops the run at step 6 if any comes back wrong,
+  so a fake drive is caught before the downloads and build instead of at step 10's read-back. Reason: a fake stick
+  would silently waste a 9-hour build. [GUESS: it puts back what was on every spot, so it changes nothing on the
+  drive (DEV's A33 only said "write and read back"); the power-of-two spots catch the common wrap-around fakes; it
+  runs as root (or as you with `--container`) before the downloads, the one root command before step 5; it is
+  not run again on a drive already written.] Rejected: f3probe (a new tool to install, minutes not seconds);
+  filling the whole drive (hours). PR: this thread's fake-stick PR.
 
 
 ## Look (boot splash, home page, browser)
@@ -118,3 +129,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   wikiHow build, the 2023-03 archive file is unchanged (51.26 GB), and usb512 keeps 20.4% free with the real
   map sizes. It is the first item to drop if the real Khan Academy size pushes usb512 under 20% free.
   PR: this thread's PR.
+- **[DEV + GUESS]** 2026-12-15: house numbers (`map-house-numbers`, usb128 and up) now cover CT, DE, MD, MA, NH
+  and VT as well as NJ, PA, NY and ME (DEV: "work the house numbers for CT, DE, MD, MA, NH and VT"). Statewide
+  OpenAddresses files for CT, MD, MA, NH and VT; Delaware's three county files (Kent, New Castle, Sussex),
+  because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it (all 532 k rows fail
+  the number check). `download` builds the stored folder again when the list of sources changes, and a source
+  with no usable address is a WARNING whose state stays out of the page's list. Size 385 MB **[GUESS: 251 MB
+  measured plus 8.5 M addresses at the same bytes per address]**; usb512 keeps 20.4% free (1.7 GB above the
+  20% line). Rejected: Delaware statewide (no numbers); the MD county files (newer, but 23 files for the same
+  state). PR: this thread's PR.

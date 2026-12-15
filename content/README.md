@@ -339,10 +339,13 @@ names. House numbers are not read from the map files (they have none; see "House
 ### House numbers (`map-house-numbers`, usb128 and up)
 
 DEV A1 2026-12-10 ("search plus numbers drawn on the map, NJ, PA, NY and ME first, on usb128 and larger") and
-A1 2026-12-13 ("OpenAddresses and the plan as written"). The street map files (Protomaps / OpenStreetMap)
-have no house numbers, so they come from [OpenAddresses](https://openaddresses.io): the state and county
-address lists (NJ Office of GIS, NYS GIS, Maine E911, 64 of the 67 Pennsylvania counties plus Allentown;
-no Jefferson or Schuylkill county file). The `openaddresses` fetch kind downloads them (`download`, not
+A1 2026-12-13 ("OpenAddresses and the plan as written"); CT, DE, MD, MA, NH and VT added 2026-12-15 (DEV). The street map
+files (Protomaps / OpenStreetMap) have no house numbers, so they come from [OpenAddresses](https://openaddresses.io):
+the state and county address lists (NJ Office of GIS, NYS GIS, Maine E911, 64 of the 67 Pennsylvania counties
+plus Allentown, no Jefferson or Schuylkill county file; the CT, MD, MA, NH and VT statewide files; Delaware's
+three counties, because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it).
+A source whose file has no usable address is logged as a WARNING and its state stays out of `index.json`,
+so the page says that state's numbers are not on the drive. The `openaddresses` fetch kind downloads them (`download`, not
 `index`) and [address_index.py](address_index.py) builds `02-maps/house-numbers/`:
 
 - `addresses.pmtiles`: zoom 16 vector tiles, layer `addresses`, one point per house with its number. The
@@ -357,10 +360,14 @@ no Jefferson or Schuylkill county file). The `openaddresses` fetch kind download
 
 Sources other than OpenAddresses were compared on 2026-12-10: the US DOT National Address Database (public
 domain, but one 8.5 GB Deflate64 zip for the whole US, and Pennsylvania only through Montgomery County) and
-OpenStreetMap house numbers (patchy in all four states). Real size 0.25 GB (DEV's build, 2026-12-15). **[GUESS: about 8 minutes to
-build on a 4-core PC, from a made-up test of 1 million addresses in 28 s.]**
-Licences: Maine E911 says "no restrictions"; NJ, NY and most PA counties give none (public government data),
-so the item is `ambiguous` and listed in PERMISSIONS.txt. More states later: add their sources to the item.
+OpenStreetMap house numbers (patchy in all four states). Real size 0.25 GB for NJ, PA, NY and ME (DEV's build,
+2026-12-15, 16.0 M addresses); with the six new states (8.5 M more addresses) about 0.39 GB **[GUESS: same
+bytes per address]**, and 0.28 GB more to download. **[GUESS: about 12 minutes to build on a 4-core PC, from a
+made-up test of 1 million addresses in 28 s.]**
+Licences: Maine E911 says "no restrictions"; CT and MA are public domain; NJ, NY, DE, MD, NH, VT and most PA
+counties give none (public government data), so the item is `ambiguous` and listed in PERMISSIONS.txt. More
+states later: add their sources to the item. `download` builds the folder again when the list of sources
+changes (a new run of the same sources needs a refresh: delete `downloads/map-house-numbers/` first).
 
 ### The street map page (`link`)
 
@@ -644,15 +651,15 @@ which is why maps "must" looks smaller there.)
   topics (about 270,000 articles **[GUESS]**) in plain, easy words, which suits a family and children.
   Regular English goes deeper on fewer topics, and the deep medical articles are already on every drive
   as WikiMed. Sizes are from download.kiwix.org on 2026-12-02 (2026-09 builds).
-- **usb128 fits easily**: 72.2 GB of about 93 GB, with every must-have and nice-to-have, leaves about
-  20.8 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 6.1 GB (mostly
-  the Southeast street map, 4.5 GB **[GUESS]**).
-- **usb256 fits**: 189.2 GB of about 219 GB leaves about 29.8 GB (14%), above the 10% headroom the
+- **usb128 fits easily**: 72.3 GB of about 93 GB, with every must-have and nice-to-have, leaves about
+  20.7 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 6.5 GB (mostly
+  the Southeast street map, 4.5 GB **[GUESS]**, and the house numbers of the six states added 2026-12-15).
+- **usb256 fits**: 189.4 GB of about 219 GB leaves about 29.6 GB (14%), above the 10% headroom the
   Wikipedia research suggested (real map sizes, 2026-12-15, took 4.1 GB more than the guesses). The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
-  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**; 1.6 GB of the sizes
+  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**; 2.0 GB of the sizes
   are still estimates.
-- **usb512 fits** with 20% free (`tests/test_totals.py` keeps it at 20% or more). WikiHow is the first to
-  drop if it runs short.
+- **usb512 fits** with 20.4% free (348.7 of 438 GB, 1.7 GB above the 20% line; `tests/test_totals.py` keeps
+  it at 20% or more). WikiHow is the first to drop if it runs short.
 - **usb1tb fits** with 24% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
   the first to drop if it runs short.
 - The **large optional items** from the 2026-12-02 research are no longer in "no profile": Electronics Q&A,
