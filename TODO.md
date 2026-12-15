@@ -105,6 +105,23 @@ only for the final good run. The tests below that write a real stick say so in t
       2. `./make-stick.py --profile usb64 --container` (no password should be asked).
       3. Send back `tail -n 60 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`, and say whether the screen
          was locked during step 10 (the write may need you logged in at the desktop **[GUESS]**).
+- [ ] **Practice image to real stick** (long: one practice run, then the write to the stick). A practice
+      image made at the stick's exact size is the one the real run writes, so the real run copies only what
+      changed since the practice run (PR "write the practice image to the stick").
+      1. Plug in the stick you will use. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
+      2. Practice at its exact size (it only reads the stick's size; nothing is written to it):
+         ```
+         ./make-stick.py --profile usb512 --practice --size /dev/sdX --container
+         ```
+         Step 6 should say "exactly the size of sdX (... bytes; nothing is written to it)". Write down the
+         time of step 7. Later practice runs keep that size without `--size`.
+      3. When you are happy with it, the real run on the same stick:
+         ```
+         ./make-stick.py --profile usb512 --container
+         ```
+         Step 6 should say "It is your practice image", step 7 should copy almost nothing, and step 10 writes the
+         stick. Write down the times of steps 7, 9 and 10.
+      4. Send back the notes and `tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`.
 - [ ] **Clean up replaced files now and then** (seconds). Refreshed downloads move the old copy to
       `work/replaced/`, and nothing deletes it yet. After you have checked a refreshed file:
       ```
@@ -212,4 +229,3 @@ Deferred on purpose or only if needed.
 - [ ] Revisit auto-merge for thread PRs into claude-project if the repo goes public or moves to GitHub Pro (skipped 2026-12-02 because the private free plan does not allow it; split out of the done auto-merge item)
 - [ ] "Browse Wikisource" page (DEV A1 2026-12-10, later): the "Explore Wikisource" links (authors and works by era, genre, nationality, type, subject) are plain text in the Kiwix ZIM because it leaves out Category: and Wikisource: pages. Build our own page at build time from Wikisource's category lists, each entry opening the book in Kiwix; size a few MB **[GUESS]**
 - [ ] House numbers for more states (DEV 2026-12-10: NJ, PA, NY, ME first, "other states later"): add their OpenAddresses sources to `map-house-numbers` (CT, DE, MD, MA, NH, VT statewide files where they exist); re-check sizes and the 20% free rule on usb512
-- [ ] `make-stick.py`: write the finished practice image to the real stick, so the final run after a good practice run copies nothing again (DEV's workflow, 2026-12-15: practice image, iterate, then one real stick). Today a real run builds its own image at the drive's exact size (`images/<profile>-<bytes>.img`), separate from `practice-<profile>.img`

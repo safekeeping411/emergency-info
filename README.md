@@ -45,6 +45,7 @@ bash setup-dev.sh --install                # once: installs the tools (asks for 
 ./make-stick.py --profile usb128 --dry-run # optional: shows every step and the drive it would erase
 ./make-stick.py --profile usb128 --practice  # optional: steps 1-9 on a pretend drive (disk image)
 ./make-stick.py --profile usb64 --practice --boot  # optional: ...then use that drive in a virtual machine
+./make-stick.py --profile usb64 --practice --size /dev/sdb  # optional: practice at the stick's exact size; the real run then writes that image
 ./make-stick.py --profile usb128           # the real thing
 ```
 
@@ -182,7 +183,7 @@ NAME
 
 SYNOPSIS
     ./make-stick.py --profile PROFILE [--root DIR] [--out DIR]
-                    [--dry-run | --practice [--boot [--firmware uefi|bios]]]
+                    [--dry-run | --practice [--size BYTES|/dev/sdX] [--boot [--firmware uefi|bios]]]
                     [--fresh-image] [--full-check] [--container]
 
 DESCRIPTION
@@ -200,7 +201,8 @@ DESCRIPTION
         re-read; step 9 checks every copied file).
      5  Boot system: phase2/build-mint.sh, in the background during steps 6 and 7.
      6  Drive: re-check the picked drive (serial number, size); make or reuse its image
-        <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size.
+        <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size (or the
+        practice image, when it is exactly the drive's size: see --size).
      7  usb/make-usb.sh on the image, then rsync the staging folder into it (while index
         still runs: a first copy without the search files, then the full copy once it ends).
      8  phase2/write-tail.sh on the image (waits for step 5).
@@ -230,6 +232,12 @@ OPTIONS
     --practice
         Steps 1 to 9 only, on <out>/work/make-stick/practice-<profile>.img (the profile's
         nominal size). No real drive is written. The image is kept for the next practice run.
+    --size BYTES|/dev/sdX
+        With --practice: make the practice image exactly this size, a number of bytes or a
+        plugged-in stick whose size is read (nothing is written to it). A later real run on a
+        stick of exactly that size writes this practice image (step 6 picks it up), so only
+        what changed since the last practice run is copied. Later practice runs keep the
+        kept image's size without --size.
     --fresh-image
         Make a new drive image (format, copy everything) instead of reusing the kept one.
     --full-check
