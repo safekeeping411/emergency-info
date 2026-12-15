@@ -293,6 +293,7 @@ class DryRun(Base):
         self.assertIn("make-usb.sh --yes --allow-loop --staging", out)
         self.assertIn("write-tail.sh", out)
         self.assertIn(f"write_image.py --yes {img} /dev/sdb", out)
+        self.assertIn(f"probe_drive.py --yes /dev/sdb   (answers its question with /dev/sdb)", out)
         self.assertIn("--device /dev/sdb --quick", out)
         self.assertNotIn("make-usb.sh --yes --staging", out)         # the drive itself is never formatted
         self.assertFalse(img.exists())
@@ -442,8 +443,11 @@ class Flow(Base):
                  "write-tail.sh --root " + str(self.root) + " --check /dev/sdb"]
         pos = [joined.find(o) for o in order]
         self.assertTrue(all(p >= 0 for p in pos) and pos == sorted(pos), (pos, joined))
+        probe = [c for c in r.cmds if "probe_drive.py" in c]
+        self.assertEqual(probe, [f"sudo {sys.executable} {ms.REPO / 'usb' / 'probe_drive.py'} --yes /dev/sdb"])
+        self.assertLess(r.cmds.index(probe[0]), next(i for i, c in enumerate(r.cmds) if "losetup" in c))
         writes_to_sdb = [c for c in r.cmds if "/dev/sdb" in c and "--check" not in c and "--device" not in c
-                         and "partx" not in c]
+                         and "partx" not in c and c not in probe]   # the probe puts back what it wrote
         self.assertEqual(len(writes_to_sdb), 1, writes_to_sdb)          # only write_image.py writes the drive
         self.assertTrue(writes_to_sdb[0].startswith("sudo "))
         self.assertIn("/dev/sdb\n", r.inputs)          # the typed name is passed on to write_image.py's question
@@ -458,7 +462,8 @@ class Flow(Base):
         rc, out, r = self.run_to_end(fail={"--device /dev/loop7": 1})
         self.assertEqual(rc, 1)
         self.assertIn("FAIL: the drive image did NOT pass the checks above. /dev/sdb was not written.", out)
-        self.assertFalse(any("write_image.py" in c or "/dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any("write_image.py" in c or ("/dev/sdb" in c and "probe_drive.py" not in c)
+                             for c in r.cmds), r.cmds)
         self.assertFalse((self.root / "images" / f"usb128-{128 * GB}.json").exists())   # next run: new image
         self.assertNotIn("stick", self.state())
 
@@ -467,12 +472,33 @@ class Flow(Base):
         self.assertEqual(rc, 1)
         self.assertIn("FAILED at step 8", out)
         self.assertIn("The USB drive was not changed", out)
-        self.assertFalse(any("/dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any("/dev/sdb" in c and "probe_drive.py" not in c for c in r.cmds), r.cmds)
         rc, out, r = self.run_to_end()
         self.assertEqual(rc, 0, out)
         joined = "\n".join(r.cmds)
         self.assertNotIn("make-usb.sh", joined)         # the image is kept, not formatted again
         self.assertIn("--replace", joined)
+
+    def test_fake_drive_stops_before_the_long_part(self):
+        """DEV A33 2026-12-13: usb/probe_drive.py runs right after the drive is picked; a fake drive (exit 1)
+        stops the run at step 6, before the image is made, and the next run asks for a drive again."""
+        self.staging()
+        self.mark_done("tools", "stage:{p}")
+        r = FakeRunner(drives=[disk("sdb", 128)], fail={"probe_drive.py": 1})
+        rc, out = self.build(["--profile", "usb128"], r, answers="y\nsdb\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAILED at step 6 (Choose the USB drive)", out)
+        self.assertIn("did not keep what was written to it: it is fake (smaller than it says) or damaged", out)
+        self.assertIn("To carry on (finished steps are skipped):  ./make-stick.py --profile usb128", out)
+        self.assertIn("/dev/sdb\n", r.inputs)                  # the typed name answers the probe's question
+        for never in (" download --profile", "build-mint.sh", "losetup", "make-usb", "write_image"):
+            self.assertFalse(any(never in c for c in r.cmds), (never, r.cmds))
+        self.assertNotIn("stick", self.state())
+        self.assertEqual(r.cmds[-1], "FORGET-SUDO")
+        rc, out = self.build(["--profile", "usb128"], FakeRunner(drives=[disk("sdb", 128)], fail={"probe_drive.py": 2}),
+                             answers="y\nsdb\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("the fake-drive check could not test /dev/sdb (exit code 2)", out)
 
     def test_failed_write_is_not_finished_and_is_written_again(self):
         rc, out, _r = self.run_to_end(fail={"write_image.py": 1})
@@ -497,6 +523,7 @@ class Flow(Base):
             rc, out = self.build(["--profile", "usb128"], r, answers="y\n")
         self.assertEqual(rc, 0, out)
         self.assertIn("only step 11 is left", out)
+        self.assertFalse(any("probe_drive.py" in c for c in r.cmds), r.cmds)   # not probed again once written
         joined = "\n".join(r.cmds)
         for step_cmd in ("make-usb.sh", "rsync", "--yes", "write_image.py", "losetup"):
             self.assertNotIn(step_cmd, joined)
@@ -589,8 +616,10 @@ class Overnight(Base):
         ask, dl = cmds.index("ASK-SUDO"), next(i for i, c in enumerate(cmds) if " download --profile" in c)
         self.assertLess(ask, dl)                                   # password before the long part
         self.assertLess(out.index("Type the drive's name"), out.index("=== Step 3 of 11: Downloads (downloading)"))
-        first_root = next(i for i, c in enumerate(cmds) if c.startswith("sudo "))
+        first_root = next(i for i, c in enumerate(cmds) if c.startswith("sudo ") and "probe_drive.py" not in c)
         self.assertIn("build-mint.sh", cmds[first_root])           # steps 1 to 4: nothing as root
+        probe = next(i for i, c in enumerate(cmds) if c.startswith("sudo ") and "probe_drive.py" in c)
+        self.assertTrue(ask < probe < dl)                          # but step 6's fake-drive check, asked early
         self.assertGreater(first_root, max(i for i, c in enumerate(cmds) if "stage.py" in c and not c.startswith("wait: ")))
         self.assertFalse(any("--download-only" in c for c in cmds), cmds)
         self.assertEqual(cmds[-1], "FORGET-SUDO")
@@ -632,7 +661,7 @@ class Overnight(Base):
         wr = [c for c in r.cmds if "write_image.py" in c]
         self.assertTrue(wr and wr[0].endswith(" /dev/sdc"), wr)
         self.assertIn("/dev/sdc\n", r.inputs)
-        self.assertFalse(any(" /dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any(" /dev/sdb" in c and "probe_drive.py" not in c for c in r.cmds), r.cmds)
 
     def test_drive_now_holding_a_system_folder_is_refused(self):
         r = self.unplug_during_download([disk("sdb", 128, children=[part("sdb1", mountpoint="/home")])])
@@ -1564,7 +1593,9 @@ class Container(Base):
         for never in ("sudo", "ASK-SUDO", "ROOT-ASKED", "losetup", "partx", "--allow-loop", "mount "):
             self.assertNotIn(never, joined)
         img = str(self.root / "images" / f"usb128-{128 * GB}.img")
-        sdb = [c for c in r.cmds if "/dev/sdb" in c]
+        probe = [c for c in r.cmds if "probe_drive.py" in c]
+        self.assertEqual(probe, [f"HOST: {sys.executable} {ms.REPO / 'usb' / 'probe_drive.py'} --yes /dev/sdb"])
+        sdb = [c for c in r.cmds if "/dev/sdb" in c and c not in probe]
         self.assertEqual(sdb[0], f"HOST: {sys.executable} {ms.REPO / 'usb' / 'write_image.py'} --yes {img} /dev/sdb")
         self.assertIn("/dev/sdb\n", r.inputs)          # the typed name answers write_image.py's question
         writes = [c for c in sdb if "--ro" not in c and "--check" not in c and "self_test.py" not in c]

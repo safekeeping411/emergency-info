@@ -34,6 +34,9 @@ Steps (it stops at the first one that fails, and prints the one command that car
      work (phase2/layers/) and redoes only what changed, so on later drives it usually finishes at once.
   6. Drive: lists removable USB drives big enough for the profile (never internal disks); you pick one
      and type its name to confirm. A drive that is already an EMERGENCY drive gets a special warning.
+     Right after that, usb/probe_drive.py checks that the drive is not fake (smaller than it says): about
+     30 spots of 1 MiB from its start to its end are written, read back and put back as they were, in a few
+     seconds (DEV A33 2026-12-13). A fake or damaged drive stops the run here, before the long part.
      A real run asks this before the downloads (step 3); here the drive is checked again (same serial
      number and size, still allowed) before its image is made. Its exact size in bytes
      sets the size of its drive image: a sparse file <out>/images/<profile>-<bytes>.img (it only uses disk
@@ -74,7 +77,8 @@ showing what a laptop booted from the drive shows, with working mouse and keyboa
 on its desktop) to finish; the practice image is kept for the next practice run. Needs QEMU
 (and OVMF for UEFI).
 Run it as yourself, not with sudo: it asks for your password once, before the downloads, for the steps
-that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root.
+that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root;
+only step 6's fake-drive check runs as root before the downloads, right after the drive is picked.
 """
 import argparse
 import contextlib
@@ -1028,9 +1032,39 @@ class Build:
         if not self.args.practice:
             self.step_choose(early=True)
         when = "after the downloads, " if downloading else ""
-        if self.container:          # rootless: nothing asks for a password
+        if not self.container:      # rootless: nothing asks for a password
+            self.run.start_sudo(f"Steps 5 to 11 (the boot system build, the image and the drive) run {when}as root.")
+        if not self.args.practice:
+            self.probe_drive()
+
+    def probe_cmd(self, dev):
+        return [sys.executable, str(REPO / "usb" / "probe_drive.py"), "--yes",
+                *(["--allow-loop"] if self.test_loop_drive() else []), dev]
+
+    def probe_drive(self):
+        """Step 6, right after the drive is picked (DEV A33 2026-12-13): usb/probe_drive.py tests about 30 spots
+        of 1 MiB from the drive's start to its end and puts their old data back, so a fake drive (smaller than
+        it says) is refused now, not at step 10's read-back hours later. Not again on a drive already written."""
+        if self.stick_done("written"):
             return
-        self.run.start_sudo(f"Steps 5 to 11 (the boot system build, the image and the drive) run {when}as root.")
+        dev = self.drive["dev"]
+        print(f"Checking that {dev} really holds {self.drive['size'] / GB:.0f} GB (a few seconds; "
+              "what is on it now is put back):")
+        cmd = self.probe_cmd(dev)
+        if self.container:      # as you, on this computer, like step 10 (the udev rule gives you the drive)
+            rc, _ = self.run.call(cmd, input_text=dev + "\n", host=True)
+        else:
+            rc, _ = self.run.call(cmd, root=True, input_text=dev + "\n")
+        if rc == 0:
+            return
+        self.state.pop("stick", None)
+        self.save_state()
+        if rc == 1:
+            raise Failed(f"{dev} ({describe(self.drive).strip()}) did not keep what was written to it: it is "
+                         "fake (smaller than it says) or damaged; the lines above say where. Do not use it. "
+                         "Nothing else was done. Plug in another drive and run again; it asks for the drive again.")
+        raise Failed(f"the fake-drive check could not test {dev} (exit code {rc}); the lines above say why "
+                     "(for example: mounted or in use). Nothing was written. Fix that and run again.")
 
     # ---- step 4 ----
 
@@ -1231,6 +1265,9 @@ class Build:
                          "sectors (as every USB stick so far). Use another drive.")
         if self.args.dry_run:
             print(f"\nA real run would ERASE {d['dev']}: {describe(d)}")
+            print("  It would first check the drive is not fake (a few spots written, read back and put back):")
+            print("  $ " + shlex.join(self.run.sudo() + self.probe_cmd(d["dev"]))
+                  + f"   (answers its question with {d['dev']})")
             self.drive = d
             self.prepare_image(d["size"], need, f"exactly the size of {d['name']} ({d['size']:,} bytes)")
             return d
@@ -1239,7 +1276,8 @@ class Build:
             print(f"!!! {d['name']} is ALREADY an emergency-info EMERGENCY drive. Making it again ERASES its content")
             print("!!! and boot system, and builds it fresh from this build folder (no in-place update).")
         print(f"!!! EVERYTHING ON {d['dev']} ({describe(d).strip()}) WILL BE ERASED. !!!")
-        print("(It is written only at step 10, after its image is made and checked; you can leave after this.)")
+        print("(It is written only at step 10, after its image is made and checked; you can leave after this.")
+        print(" Only a fake-drive check comes first: a few spots written, read back and put back as they were.)")
         self.drive_access(d)
         if ask(f"Type the drive's name ({d['name']}) to erase it, or anything else to cancel: ") != d["name"]:
             raise Failed("cancelled. Nothing was changed.")

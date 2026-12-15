@@ -127,6 +127,19 @@ only for the final good run. The tests below that write a real stick say so in t
          ```
          grep -E "MB/s of new data|computer: load" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 40
          ```
+- [ ] **Fake-drive check on a real stick** (about 1 minute; new in the fake-stick PR). It writes about 30 spots
+      of 1 MiB and puts back what was there, so the stick's content is unchanged.
+      1. Plug in a stick you can spare. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
+      2. Run the check by itself (type `/dev/sdX` when it asks):
+         ```
+         sudo venv/bin/python usb/probe_drive.py --yes /dev/sdX
+         ```
+         It should end with `OK: /dev/sdX kept all NN test spots`. Write down how many seconds it took.
+      3. If the stick had files on it, check they still open.
+      4. On the next real run (`./make-stick.py --profile <profile> --container`), right after you type the
+         drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
+      5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
+         step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
 - [ ] **Clean up replaced files now and then** (seconds). Refreshed downloads move the old copy to
       `work/replaced/`, and nothing deletes it yet. After you have checked a refreshed file:
       ```
@@ -225,7 +238,6 @@ Deferred on purpose or only if needed.
 
 - [ ] Add persistence to the bootable USB to retain bookmarks and other user persistent information. Persistence could use the ~24 GB left unallocated in the 32 GB tail on 128/256 GB sticks (see PLAN.md Phase 2 tail layout) (two earlier items merged)
 - [ ] Add a second access control for admin or user-specific features on the Phase 3 server
-- [ ] Fake-stick probe (DEV A33 2026-12-13: later): right after the drive's name is typed (step 6), write and read back a few MiB at its start, middle and end, so a fake drive (smaller than it says) is caught before the long image build instead of at step 10's read-back
 - [ ] Phase 2/3 home page: kids' content lands in `05-wikipedia/` today; consider a "Kids" tile or topic page on usb512/usb1tb
 - [ ] Phase 2: optional fixes for picky firmware, only if a real laptop needs them: a 32-bit `BOOTIA32.EFI` for old 32-bit-UEFI tablets. (The protective MBR "boot" flag now exists as `write-tail.sh --bios-boot-flag`, off by default; not needed on DEV's laptops, 2026-12-08.)
 - [ ] Street map: "where am I" (phone GPS) needs a secure (https) page, which the open hotspot does not have; look at a local certificate or a manual "I am here" pin later

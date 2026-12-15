@@ -23,6 +23,7 @@ MAIN = {
     "usb/make-usb.sh": ["bash", "usb/make-usb.sh", "--help"],
     "usb/self_test.py": [sys.executable, "usb/self_test.py", "--help"],
     "usb/write_image.py": [sys.executable, "usb/write_image.py", "--help"],
+    "usb/probe_drive.py": [sys.executable, "usb/probe_drive.py", "--help"],
     "usb/build_profiles.py": [sys.executable, "usb/build_profiles.py", "--help"],
     "phase2/build-mint.sh": ["bash", "phase2/build-mint.sh", "--help"],
     "phase2/write-tail.sh": ["bash", "phase2/write-tail.sh", "--help"],

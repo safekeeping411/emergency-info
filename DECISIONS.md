@@ -16,6 +16,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 4. On a spinning build disk, step 4's background index runs 2 at a time (`ionice -c3`, `nice`) so step 7's copy gets
    the disk; the progress log shows the copy speed every 30 s. Suggested: A4 - yes, keep it if the next run's
    log shows the copy well above 10 MB/s.
+5. The fake-drive check (`usb/probe_drive.py`) puts back what it wrote, runs as root before the downloads, and is
+   not run again on a drive already written. Suggested: A5 - yes, as built.
 
 ## Build (make-stick)
 
@@ -38,6 +40,15 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   copies at about 430 MB/s in the cloud, so it is not the limit. Change: on a spinning build disk the index runs
   2 at a time with idle disk priority (`ionice -c3 -t nice -n 10`), and the progress log gives step 7's copy
   speed, load and disk waits every 30 s. Rejected: tuning exfat-fuse (already 128 KiB writes). PR: this thread's PR.
+- **[DEV + GUESS]** 2026-12-15 (from DEV A33 2026-12-13, picked now): fake-drive check. Right after the drive's
+  name is typed, `usb/probe_drive.py` writes and reads back marked data at about 30 spots of 1 MiB (first and last
+  MiB, every 1/16 of the drive, every power of two from 1 GiB) and stops the run at step 6 if any comes back wrong,
+  so a fake drive is caught before the downloads and build instead of at step 10's read-back. Reason: a fake stick
+  would silently waste a 9-hour build. [GUESS: it puts back what was on every spot, so it changes nothing on the
+  drive (DEV's A33 only said "write and read back"); the power-of-two spots catch the common wrap-around fakes; it
+  runs as root (or as you with `--container`) before the downloads, the one root command before step 5; it is
+  not run again on a drive already written.] Rejected: f3probe (a new tool to install, minutes not seconds);
+  filling the whole drive (hours). PR: this thread's fake-stick PR.
 
 
 ## Look (boot splash, home page, browser)
