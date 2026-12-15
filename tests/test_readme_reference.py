@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 README = REPO / "README.md"
-LIB = "phase2/rootfs/usr/local/lib/info-prepper"
+LIB = "phase2/rootfs/usr/local/lib/emergency-info"
 
 # README heading (without "(N)") -> command that prints the help.
 MAIN = {
@@ -44,7 +44,7 @@ def long_options(text):
 
 
 def run_help(cmd):
-    env = dict(os.environ, XDG_CONFIG_HOME="/nonexistent-info-prepper-test")
+    env = dict(os.environ, XDG_CONFIG_HOME="/nonexistent-emergency-info-test")
     out = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, env=env, timeout=60)
     return out.stdout + out.stderr
 

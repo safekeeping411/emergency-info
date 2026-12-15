@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for the start-up timing log of the live system (docs/boot-timing.md):
-# phase2/rootfs/usr/local/lib/info-prepper/bootlog.sh, save-boot-logs.sh, session-setup.sh, open-home.sh
+# phase2/rootfs/usr/local/lib/emergency-info/bootlog.sh, save-boot-logs.sh, session-setup.sh, open-home.sh
 # and the service that runs bootlog.sh.
 #
 #   bash tests/test_bootlog.sh
@@ -15,7 +15,7 @@ set -uo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ROOTFS="$REPO/phase2/rootfs"
-LIBDIR="$ROOTFS/usr/local/lib/info-prepper"
+LIBDIR="$ROOTFS/usr/local/lib/emergency-info"
 TMP=$(mktemp -d)
 trap 'rm -rf --one-file-system "$TMP"' EXIT
 PASSED=0
@@ -35,18 +35,18 @@ cat >"$BIN/systemd-analyze" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
     time) echo "Startup finished in 4.1s (firmware) + 2.0s (loader) + 3.2s (kernel) + 40.5s (userspace) = 49.8s" ;;
-    blame) echo "31.0s info-prepper-pages.service"; echo " 2.0s NetworkManager.service" ;;
+    blame) echo "31.0s emergency-info-pages.service"; echo " 2.0s NetworkManager.service" ;;
     plot) echo '<svg xmlns="http://www.w3.org/2000/svg"></svg>' ;;
     critical-chain) echo "graphical.target @40.5s" ;;
 esac
 EOF
-# journalctl: the info-prepper-mark lines hold "home page shown" unless FAKE_NO_HOME=1.
+# journalctl: the emergency-info-mark lines hold "home page shown" unless FAKE_NO_HOME=1.
 cat >"$BIN/journalctl" <<'EOF'
 #!/usr/bin/env bash
-if [[ " $* " == *" -t info-prepper-mark "* ]]; then
-    echo "[   12.300000] mint info-prepper-mark[700]: start.sh: begin (waiting for info_partition)"
-    [ "${FAKE_NO_HOME:-0}" = 1 ] || echo "[   48.100000] mint info-prepper-mark[900]: open-home.sh: home page shown"
-elif [[ " $* " == *" -u info-prepper-pages.service "* ]]; then
+if [[ " $* " == *" -t emergency-info-mark "* ]]; then
+    echo "[   12.300000] mint emergency-info-mark[700]: start.sh: begin (waiting for info_partition)"
+    [ "${FAKE_NO_HOME:-0}" = 1 ] || echo "[   48.100000] mint emergency-info-mark[900]: open-home.sh: home page shown"
+elif [[ " $* " == *" -u emergency-info-pages.service "* ]]; then
     echo "[   20.000000] mint start.sh[701]: timing: kiwix-manage add wikipedia_en_all_maxi.zim: 9.5 s"
     echo "[   43.000000] mint start.sh[701]: timing: scan 1.0 s, Kiwix library 30.0 s, pages 0.5 s"
 else
@@ -94,13 +94,13 @@ export INFO_PREPPER_BOOTLOG_DIR="$TMP/bootlog"
 out=$(bash "$LIBDIR/bootlog.sh" collect 2>&1); rc=$?
 check "collect: exits 0" '[ "$rc" -eq 0 ]' "$out"
 tarball=$(cat "$TMP/bootlog/READY" 2>/dev/null)
-check "collect: READY names one .tar.gz that exists" '[[ "$tarball" == "$TMP/bootlog/info-prepper-boot-"*.tar.gz ]] && [ -s "$tarball" ]' "$tarball"
+check "collect: READY names one .tar.gz that exists" '[[ "$tarball" == "$TMP/bootlog/emergency-info-boot-"*.tar.gz ]] && [ -s "$tarball" ]' "$tarball"
 check "collect: prints the .tar.gz path" '[ "$(tail -n1 <<<"$out")" = "$tarball" ]' "$out"
 mkdir -p "$TMP/x"
 tar -xzf "$tarball" -C "$TMP/x" 2>/dev/null
 got=$(cd "$TMP/x"/boot-* 2>/dev/null && ls)
 for f in summary.txt system.txt systemd-time.txt systemd-blame.txt systemd-critical-chain.txt boot-chart.svg \
-         systemd-units.txt marks.txt info-prepper-services.txt journal.txt dmesg.txt disks.txt usb.txt \
+         systemd-units.txt marks.txt emergency-info-services.txt journal.txt dmesg.txt disks.txt usb.txt \
          read-speed.txt content.txt; do
     check "collect: bundle has $f" 'grep -qx "$f" <<<"$got"' "$got"
 done
@@ -111,7 +111,7 @@ check "summary: Kiwix library time per ZIM" 'grep -q "timing: kiwix-manage add w
 check "summary: read speed of both partitions" '[ "$(grep -c "64 MB in a row: .* MB/s" <<<"$S")" -eq 2 ] && [ "$(grep -c "200 scattered 4 KB reads" <<<"$S")" -eq 2 ]' "$S"
 check "summary: counts ZIM and PDF files" 'grep -qx "ZIM files: 2" <<<"$S" && grep -qx "PDF files: 1" <<<"$S"' "$S"
 check "collect: the bundle is readable by the desktop user" '[ "$(stat -c %a "$tarball")" = 644 ] || [ "$(stat -c %a "$tarball")" = 664 ]'
-check "collect: notes itself in the journal" 'grep -q "logger -t info-prepper-mark -- bootlog: ready: $tarball" "$CALLS"' "$(cat "$CALLS")"
+check "collect: notes itself in the journal" 'grep -q "logger -t emergency-info-mark -- bootlog: ready: $tarball" "$CALLS"' "$(cat "$CALLS")"
 check "collect: wrote nothing into the content folder" '[ "$(find "$TMP/info" -type f | wc -l)" -eq 3 ]'
 
 # A missing tool is noted in the file; collecting goes on.
@@ -167,15 +167,15 @@ check "save: says where it went" 'grep -q "on the stick \"KINGSTON\"" <<<"$out"'
 H="$TMP/home"
 mkdir -p "$H/Desktop"
 echo "boot=casper noprompt quiet splash" >"$TMP/cmdline-normal"
-echo "boot=casper noprompt info-prepper.bootlog log_buf_len=4M" >"$TMP/cmdline-bootlog"
-HOME="$H" INFO_PREPPER_CMDLINE="$TMP/cmdline-normal" INFO_PREPPER_SHARE="$ROOTFS/usr/local/share/info-prepper" \
+echo "boot=casper noprompt emergency-info.bootlog log_buf_len=4M" >"$TMP/cmdline-bootlog"
+HOME="$H" INFO_PREPPER_CMDLINE="$TMP/cmdline-normal" INFO_PREPPER_SHARE="$ROOTFS/usr/local/share/emergency-info" \
     bash "$LIBDIR/session-setup.sh" >/dev/null 2>&1
 check "session setup, normal start: no Save boot logs icon" '[ ! -e "$H/Desktop/save-boot-logs.desktop" ]'
-HOME="$H" INFO_PREPPER_CMDLINE="$TMP/cmdline-bootlog" INFO_PREPPER_SHARE="$ROOTFS/usr/local/share/info-prepper" \
+HOME="$H" INFO_PREPPER_CMDLINE="$TMP/cmdline-bootlog" INFO_PREPPER_SHARE="$ROOTFS/usr/local/share/emergency-info" \
     bash "$LIBDIR/session-setup.sh" >/dev/null 2>&1
 check "session setup, timing start: Save boot logs icon on the desktop, runnable" '[ -x "$H/Desktop/save-boot-logs.desktop" ]'
 check "Save boot logs icon runs save-boot-logs.sh" \
-    'grep -qx "Exec=/usr/local/lib/info-prepper/save-boot-logs.sh" "$ROOTFS/usr/local/share/info-prepper/save-boot-logs.desktop"'
+    'grep -qx "Exec=/usr/local/lib/emergency-info/save-boot-logs.sh" "$ROOTFS/usr/local/share/emergency-info/save-boot-logs.desktop"'
 
 cat >"$BIN/wmctrl" <<'EOF'
 #!/usr/bin/env bash
@@ -194,19 +194,19 @@ check "open-home, normal start: no extra waiting for the title" '! grep -q "home
 
 # ---- service and wiring --------------------------------------------------------------------------
 
-UNIT="$ROOTFS/etc/systemd/system/info-prepper-bootlog.service"
-check "service runs only with info-prepper.bootlog on the kernel command line" \
-    'grep -qx "ConditionKernelCommandLine=info-prepper.bootlog" "$UNIT"'
-check "service runs bootlog.sh watch" 'grep -qx "ExecStart=/usr/local/lib/info-prepper/bootlog.sh watch" "$UNIT"'
+UNIT="$ROOTFS/etc/systemd/system/emergency-info-bootlog.service"
+check "service runs only with emergency-info.bootlog on the kernel command line" \
+    'grep -qx "ConditionKernelCommandLine=emergency-info.bootlog" "$UNIT"'
+check "service runs bootlog.sh watch" 'grep -qx "ExecStart=/usr/local/lib/emergency-info/bootlog.sh watch" "$UNIT"'
 check "service is switched on by a link in the image" \
-    '[ "$(readlink "$ROOTFS/etc/systemd/system/multi-user.target.wants/info-prepper-bootlog.service")" = ../info-prepper-bootlog.service ]'
+    '[ "$(readlink "$ROOTFS/etc/systemd/system/multi-user.target.wants/emergency-info-bootlog.service")" = ../emergency-info-bootlog.service ]'
 check "nothing is ordered after the service (it cannot hold up the start-up)" \
-    '! grep -rq "info-prepper-bootlog" "$ROOTFS/etc/systemd/system/"*.service --exclude=info-prepper-bootlog.service'
+    '! grep -rq "emergency-info-bootlog" "$ROOTFS/etc/systemd/system/"*.service --exclude=emergency-info-bootlog.service'
 for s in start.sh kiwix-start.sh open-home.sh; do
-    check "$s writes start-up marks" 'grep -q "logger -t info-prepper-mark" "$LIBDIR/$s"'
+    check "$s writes start-up marks" 'grep -q "logger -t emergency-info-mark" "$LIBDIR/$s"'
 done
 check "bootlog.sh and save-boot-logs.sh are executable" '[ -x "$LIBDIR/bootlog.sh" ] && [ -x "$LIBDIR/save-boot-logs.sh" ]'
-check "the boot menu entry passes info-prepper.bootlog" 'grep -q "^BOOTLOG_ARGS=.*info-prepper.bootlog" "$REPO/phase2/build-mint.sh"'
+check "the boot menu entry passes emergency-info.bootlog" 'grep -q "^BOOTLOG_ARGS=.*emergency-info.bootlog" "$REPO/phase2/build-mint.sh"'
 
 echo
 echo "$PASSED passed, $FAILED failed"

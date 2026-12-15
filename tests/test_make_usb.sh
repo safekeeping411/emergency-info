@@ -185,7 +185,7 @@ else
     expect "partition path refused" 1 "is a partition"
 
     # Mounted drives: unmounted when under /mnt, refused elsewhere.
-    MNT="/mnt/info-prepper-test-$$"
+    MNT="/mnt/emergency-info-test-$$"
     mkdir -p "$MNT"
     if mount -t exfat "$P" "$MNT" 2>/dev/null; then
         MOUNTS+=("$MNT")

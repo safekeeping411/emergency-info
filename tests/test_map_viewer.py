@@ -74,7 +74,7 @@ class Offline(unittest.TestCase):
     def test_nginx_sends_mjs_as_javascript(self):
         # Browsers refuse a module script sent as application/octet-stream, which is what Ubuntu 24.04's
         # nginx sends for .mjs without this line (found by serving the page with the real nginx).
-        site = (REPO / "phase2" / "rootfs" / "etc" / "nginx" / "snippets" / "info-prepper-site.conf").read_text()
+        site = (REPO / "phase2" / "rootfs" / "etc" / "nginx" / "snippets" / "emergency-info-site.conf").read_text()
         self.assertRegex(site, r"types \{[^}]*text/javascript mjs;")
         self.assertRegex(site, r"types \{[^}]*application/vnd.pmtiles pmtiles;")
 

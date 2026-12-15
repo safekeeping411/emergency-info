@@ -252,7 +252,7 @@ class Root(Base):
     def test_empty_answer_uses_default(self):
         r = FakeRunner(fail={"setup-dev.sh": 1})
         rc, out = self.build(["--profile", "usb128"], r, answers="\n")
-        self.assertIn(str(Path(self.tmp / "home" / "info-prepper-data")), out)
+        self.assertIn(str(Path(self.tmp / "home" / "emergency-info-data")), out)
         self.assertEqual(rc, 1)
 
     def test_saved_root_is_printed_every_run(self):
@@ -397,7 +397,7 @@ class Flow(Base):
         self.assertIn("holds /", out)
         self.assertIn("1) sdd", out)
         self.assertIn("2) sde", out)
-        self.assertIn("sdd is ALREADY an info-prepper EMERGENCY drive", out)
+        self.assertIn("sdd is ALREADY an emergency-info EMERGENCY drive", out)
 
     def test_profile_too_big_for_drive(self):
         self.staging(profile="usb256")
@@ -1180,7 +1180,7 @@ class FakeContainerRunner(FakeRunner):
     def call(self, cmd, root=False, input_text=None, capture=False, host=False):
         if host and "build.sh" in " ".join(map(str, cmd)):
             self.cmds.append("HOST: " + " ".join(map(str, cmd)))
-            return 0, "Building ...\nlocalhost/info-prepper-builder:0123456789ab\n"
+            return 0, "Building ...\nlocalhost/emergency-info-builder:0123456789ab\n"
         if host:
             line = "HOST: " + " ".join(map(str, cmd))
             self.cmds.append(line)
@@ -1229,7 +1229,7 @@ class OneRunAtATime(Base):
 
     def test_containers_this_folder_left_running_are_stopped_first(self):
         r = FakeContainerRunner()
-        r.left = ([("abc123", "info-prepper-99-1-3", "localhost/info-prepper-builder:x", "2 hours")], [])
+        r.left = ([("abc123", "emergency-info-99-1-3", "localhost/emergency-info-builder:x", "2 hours")], [])
         r, (rc, out) = self.practice(r)
         self.assertEqual(rc, 0, out)
         self.assertIn("Stopping 1 builder container(s) an earlier run left running", out)
@@ -1238,7 +1238,7 @@ class OneRunAtATime(Base):
 
     def test_unlabelled_old_builder_containers_stop_the_run_with_the_command(self):
         r = FakeContainerRunner()
-        r.left = ([], [("def456", "jolly_babbage", "localhost/info-prepper-builder:x", "3 hours")])
+        r.left = ([], [("def456", "jolly_babbage", "localhost/emergency-info-builder:x", "3 hours")])
         r, (rc, out) = self.practice(r)
         self.assertEqual(rc, 1, out)
         self.assertIn("podman rm -f -t 10 def456", out)
@@ -1246,10 +1246,10 @@ class OneRunAtATime(Base):
 
     def test_containers_are_named_and_labelled(self):
         r = ms.ContainerRunner(podman="podman")
-        r.image, r.root_label = "localhost/info-prepper-builder:x", "/b"
+        r.image, r.root_label = "localhost/emergency-info-builder:x", "/b"
         cmd = r.wrap(["true"], name=r.new_name())
         self.assertIn("--name", cmd)
-        self.assertRegex(cmd[cmd.index("--name") + 1], r"^info-prepper-\d+-\d+-1$")
+        self.assertRegex(cmd[cmd.index("--name") + 1], r"^emergency-info-\d+-\d+-1$")
         self.assertIn(f"{ms.LABEL_RUN}={r.run_id}", cmd)
         self.assertIn(f"{ms.LABEL_ROOT}=/b", cmd)
         self.assertIn("--rm", cmd)
@@ -1262,7 +1262,7 @@ class OneRunAtATime(Base):
                 mock.patch.object(r, "remove") as remove, contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
                 r.call(["sleep", "100"])
-        remove.assert_called_once_with([f"info-prepper-{r.run_id}-1"])
+        remove.assert_called_once_with([f"emergency-info-{r.run_id}-1"])
 
     @unittest.skipUnless(os.environ.get("INFO_PREPPER_PODMAN_TEST") and shutil.which("podman"),
                          "real podman test (INFO_PREPPER_PODMAN_TEST=1, as a plain user)")
@@ -1365,7 +1365,7 @@ class Container(Base):
                          + re.escape(img) + r" .*@P1@")
         self.assertIn(f"write-tail.sh --root {self.root} --check --image {img}", joined)
         self.assertIn(img + "\n", r.inputs)          # make-usb.sh --image asks for the file name
-        self.assertEqual(r.image, "localhost/info-prepper-builder:0123456789ab")
+        self.assertEqual(r.image, "localhost/emergency-info-builder:0123456789ab")
 
     def test_kept_image_is_checked_in_place_and_written_with_replace(self):
         self.staging("usb64")
@@ -1485,7 +1485,7 @@ class Container(Base):
 
     def test_wrap_gives_the_container_only_what_it_needs(self):
         cr = ms.ContainerRunner(podman="podman")
-        cr.image = "localhost/info-prepper-builder:x"
+        cr.image = "localhost/emergency-info-builder:x"
         cr.folders = [self.root, self.root, self.tmp / "out"]
         cr.env = {"INFO_PREPPER_ROOT": str(self.root)}
         full = cr.wrap([sys.executable, "content/stage.py", "link"], interactive=True)

@@ -58,8 +58,8 @@ expect "refuses to delete a folder it did not make" 1 "not a sample folder made 
 if [ -f "$TMP/w1/sample/precious.txt" ]; then ok "that folder is untouched"; else bad "that folder was deleted"; fi
 
 : >"$LOG"
-expect "--stop" 0 "Stopped info-prepper-test" -- bash "$SCRIPT" --stop
-if grep -q "^rm -f -t 5 info-prepper-test$" "$LOG"; then ok "--stop removes the container"; else bad "--stop did not call podman rm" "$(cat "$LOG")"; fi
+expect "--stop" 0 "Stopped emergency-info-test" -- bash "$SCRIPT" --stop
+if grep -q "^rm -f -t 5 emergency-info-test$" "$LOG"; then ok "--stop removes the container"; else bad "--stop did not call podman rm" "$(cat "$LOG")"; fi
 
 # A Kiwix tools file with the wrong SHA-256 is refused and deleted, and nothing is built.
 version=$(sed -n 's/^KIWIX_VERSION="\(.*\)"$/\1/p' "$REPO/phase2/build-mint.sh")

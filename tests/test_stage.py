@@ -1191,7 +1191,7 @@ class ConfigFallbackTest(unittest.TestCase):
         self.saved = self.tmp / "saved-root"
 
     def save(self, text):
-        f = self.tmp / "config" / "info-prepper" / "config"
+        f = self.tmp / "config" / "emergency-info" / "config"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text)
         return f
@@ -1229,7 +1229,7 @@ class ConfigFallbackTest(unittest.TestCase):
 
     def test_under_sudo_reads_the_callers_config(self):
         caller_home = self.tmp / "ed-home"
-        f = caller_home / ".config" / "info-prepper" / "config"
+        f = caller_home / ".config" / "emergency-info" / "config"
         f.parent.mkdir(parents=True)
         f.write_text(f"INFO_PREPPER_ROOT={self.saved}\n")
         os.environ.pop("XDG_CONFIG_HOME")              # sudo drops it

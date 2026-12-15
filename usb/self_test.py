@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for a finished info-prepper USB drive (Phase 1). Read-only.
+"""Self-test for a finished emergency-info USB drive (Phase 1). Read-only.
 
 Checks a mounted drive (or any folder) and prints PASS, WARN, FAIL or SKIP for each check, in plain words,
 then one overall result. It never writes to the drive: it only reads the partition table through
@@ -448,7 +448,7 @@ def main(argv=None):
         print(f"ERROR: {root} is not a folder. Is the drive plugged in and mounted?", file=sys.stderr)
         return 2
 
-    print("info-prepper USB self-test (read-only: nothing on the drive is changed)")
+    print("emergency-info USB self-test (read-only: nothing on the drive is changed)")
     print(f"Checking: {root}\n", flush=True)
     report = Report()
     if args.image and args.device:
