@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -86,6 +87,33 @@ def make_channel(path):
     conn.commit()
     conn.close()
     return ids
+
+
+FAKE_KOLIBRI2ZIM = {
+    "requests/__init__.py": "class Session:\n    def request(self, method, url, *args, **kwargs):\n"
+                            "        return kwargs.get('timeout')\n",
+    "kolibri2zim/__init__.py": "",
+    "kolibri2zim/database.py": "class KolibriDB:\n    pass\n",
+    "kolibri2zim/entrypoint.py": "def main():\n    return 0\n",
+    "kolibri2zim/scraper.py": "class Kolibri2Zim:\n    pass\n",
+}
+
+
+class WrapperTest(unittest.TestCase):
+    def test_every_download_has_a_timeout(self):
+        """DEV 2026-12-15: the usb512 build hung for hours on a download that stopped sending (zimscraperlib asks
+        requests for no timeout). The wrapper gives every request one unless the caller set its own."""
+        tmp = Path(tempfile.mkdtemp())
+        for rel, text in FAKE_KOLIBRI2ZIM.items():
+            (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / rel).write_text(text)
+        code = ("import runpy, sys; sys.argv = ['wrap.py', 'pruned.sqlite3']; "
+                f"runpy.run_path({str(kolibri_zim.WRAPPER)!r}, run_name='wrapped'); import requests; "
+                "s = requests.Session(); print(s.request('GET', 'u'), s.request('GET', 'u', timeout=5))")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False,
+                             env=dict(os.environ, PYTHONPATH=str(tmp)))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.split(), ["(60,", "180)", "5"])
 
 
 class PruneTest(unittest.TestCase):
