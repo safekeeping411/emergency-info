@@ -211,6 +211,32 @@ class Build(unittest.TestCase):
             A.build([(empty, "NJ", "x")], self.tmp / "none", self.tmp / "w2", log=lambda *_: None)
         self.assertFalse((self.tmp / "none").exists())
 
+    def test_source_without_numbers_leaves_its_state_out(self):
+        # us/de/statewide's 2026-12-11 run has no house numbers at all: index.json must not list DE, so the
+        # page says "House numbers for Delaware are not on this drive" instead of "number not in the list".
+        de = oa_file(self.tmp / "de.geojson.gz", [feature("", "MAIN ST", "Dover", -75.52, 39.158)])
+        nj = oa_file(self.tmp / "nj2.geojson.gz", [feature("12", "MAIN ST", "Sampleton", -75.12, 39.926)])
+        logged = []
+        info = A.build([(nj, "NJ", "us/nj/statewide"), (de, "DE", "us/de/statewide")], self.tmp / "nd",
+                       self.tmp / "w3", log=logged.append)
+        self.assertEqual(info["states"], ["NJ"])
+        self.assertEqual(json.loads((self.tmp / "nd" / "index.json").read_text())["states"], ["NJ"])
+        self.assertTrue(any("WARNING: us/de/statewide has no usable address" in m for m in logged), logged)
+
+
+class ManifestSources(unittest.TestCase):
+    def test_ten_states_and_no_numberless_delaware_file(self):
+        import yaml
+        data = yaml.safe_load((REPO / "content" / "manifest.yaml").read_text())
+        item = next(it for it in data["items"] if it["id"] == "map-house-numbers")
+        names = [str(n) for f in item["latest_rule"]["files"] for n in f["openaddresses"]]
+        states = {A.state_of_source(n) for n in names}
+        self.assertEqual(states, {"NJ", "PA", "NY", "ME", "CT", "DE", "MD", "MA", "NH", "VT"})
+        # us/de/statewide's 2026-12-11 run has no house numbers (checked 2026-12-15): the counties instead.
+        self.assertNotIn("us/de/statewide", names)
+        self.assertEqual(sorted(n for n in names if n.startswith("us/de/")),
+                         ["us/de/kent", "us/de/new_castle", "us/de/sussex"])
+
 
 class MapPageFiles(unittest.TestCase):
     """The house-number folder is drawn over the street map, not taken for one of its map files."""
@@ -289,6 +315,25 @@ class OpenAddressesFetch(unittest.TestCase):
         self.assertTrue((self.root / "work" / "openaddresses" / "us-pa-adams-42.geojson.gz").is_file())
         self.assertNotIn("geojson", (self.content() / stage.CHECKSUMS).read_text(), "sources stay off the drive")
         self.assertIn("house-numbers/index.json", (self.content() / stage.CHECKSUMS).read_text())
+
+    def test_added_state_builds_the_folder_again(self):
+        # 2026-12-15: CT, DE, MD, MA, NH and VT joined the item. Before, a house-numbers folder already in
+        # the store was kept ("already in the store"), so the new states never reached DEV's drive.
+        self.oa_item(["us/nj/statewide"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        folder = self.store("map-house-numbers", "house-numbers")
+        self.assertEqual(json.loads((folder / "index.json").read_text())["states"], ["NJ"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("already in the store", out, "same sources: not built again")
+        self.oa_item(["us/nj/statewide", "us/ny/statewide"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("build again (new sources: us/ny/statewide)", out)
+        idx = json.loads((folder / "index.json").read_text())
+        self.assertEqual(idx["states"], ["NJ", "NY"])
+        self.assertFalse(folder.with_name("house-numbers.part").exists())
 
     def test_unknown_source_is_a_guide_step(self):
         self.oa_item(["us/nj/statewide", "us/zz/statewide"])

@@ -14,6 +14,7 @@ The archive folder holds:
   MANIFEST.json                  each chunk's size and SHA-256, and the whole image's size and SHA-256
   SHA256SUMS                     the chunk checksums in `sha256sum -c` form
   restore.py                     this script
+  probe_drive.py, write_image.py the fake-stick check that --write runs first (from the repository's usb/)
   README.txt                     the same steps by hand, without Python
 
 verify and restore look in the folder this script is in, unless --archive names another one.
@@ -382,15 +383,44 @@ def check_drive(m, dev, allow_loop):
     return name, sysdir, size
 
 
-def write_drive(img, m, dev, allow_loop):
-    name, sysdir, size = check_drive(m, dev, allow_loop)
+def confirm_drive(m, dev, allow_loop):
+    """--write, before the long unpack: the refusals, the typed device path, then the fake-stick check."""
+    _name, sysdir, size = check_drive(m, dev, allow_loop)
     model = " ".join((sysdir / "device" / f).read_text().strip() for f in ("vendor", "model")
                      if (sysdir / "device" / f).exists())
     print(f"\nThis ERASES {dev} ({size:,} bytes, {human(size)}, {model or 'unknown model'}) and writes "
-          f"{img.name} ({m['image_bytes']:,} bytes) to it.")
+          f"{m['image_name']} ({m['image_bytes']:,} bytes) to it.")
     answer = input(f"Type {dev} to go on, anything else to stop: ").strip()
     if answer != dev:
         raise Problem("Stopped; nothing was written.", code=2)
+    probe_drive(dev, allow_loop)
+
+
+def probe_drive(dev, allow_loop):
+    """The fake-stick check (probe_drive.py, saved in the archive folder by pack; PR 13): about 30 spots of 1 MiB
+    are written, read back and put back, so a stick smaller than it says is refused in seconds, not after hours
+    of writing. Without the file (an older archive) the read-back after the write still catches it."""
+    probe = Path(__file__).resolve().parent / "probe_drive.py"
+    if not probe.is_file() or not (probe.parent / "write_image.py").is_file():
+        print(f"(No probe_drive.py next to this script, so the quick fake-stick check is skipped; the read-back "
+              "after writing still checks every byte.)")
+        return
+    print(f"Checking that {dev} really holds what it says (a few seconds; what is on it now is put back):",
+          flush=True)
+    rc = subprocess.run([sys.executable, str(probe), "--yes", *(["--allow-loop"] if allow_loop else []), dev],
+                        input=dev + "\n", text=True, check=False).returncode
+    if rc == 1:
+        raise Problem(f"{dev} did not keep what was written to it: it is fake (smaller than it says) or damaged; "
+                      "the lines above say where. Do not use it. Nothing was unpacked or written. Plug in another "
+                      f"stick and run again with its name:  {retry_cmd()}")
+    if rc != 0:
+        raise Problem(f"the fake-stick check could not test {dev} (exit code {rc}); the lines above say why. "
+                      f"Nothing was written. Fix that and run again:  {retry_cmd()}", code=2)
+
+
+def write_drive(img, m, dev, allow_loop):
+    """After confirm_drive: write every byte, read the image area back, move the backup GPT on a bigger stick."""
+    name, _sysdir, size = check_drive(m, dev, allow_loop)
     try:
         fd = os.open(dev, os.O_WRONLY | os.O_EXCL)
     except OSError as e:
@@ -489,7 +519,7 @@ def main(argv=None):
             return 0
         img = Path(os.path.expanduser(args.img)).resolve()
         if args.write:
-            check_drive(m, args.write, args.allow_loop)      # refuse a wrong stick before the long unpack
+            confirm_drive(m, args.write, args.allow_loop)    # refusals, typed name, fake check: before the unpack
         restore_img(folder, m, img)
         if args.write:
             write_drive(img, m, args.write, args.allow_loop)

@@ -14,6 +14,7 @@ ARCHIVE_FOLDER/<profile>-<bytes>-<date>/ with:
                   it fits, the zstd and repository versions
   SHA256SUMS      the chunk checksums for  sha256sum -c SHA256SUMS
   restore.py      a copy of usb/restore_image.py: verify and restore with only this folder (no repository)
+  probe_drive.py, write_image.py   copies from usb/: the fake-stick check restore --write runs before writing
   README.txt      what the folder is and how to restore it by hand
 The folder is made as <name>.partial and renamed when every chunk has been read back and checked, so a pack
 that stops half way is never taken for a finished one. Nothing is uploaded: sync the folder yourself.
@@ -296,6 +297,8 @@ def pack(args):
         (work / ri.MANIFEST).write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
         (work / "SHA256SUMS").write_text("".join(f"{c['sha256']}  {c['name']}\n" for c in chunks), encoding="utf-8")
         shutil.copyfile(HERE / "restore_image.py", work / "restore.py")
+        for helper in ("probe_drive.py", "write_image.py"):         # restore --write's fake-stick check
+            shutil.copyfile(HERE / helper, work / helper)
         (work / "README.txt").write_text(README_TXT.format(
             base=base, profile=profile, packed=m["packed"], size=isize, fits=m["fits"], count=len(chunks),
             compressed=m["compressed_bytes"], sha=sha), encoding="utf-8")

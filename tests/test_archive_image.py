@@ -3,7 +3,7 @@
 Small sparse images in temp folders: pack, verify (chunks and --full), restore into a sparse .img, the
 by-hand steps in README.txt, damaged and missing chunks, the refusals, and the restore.py copy running
 alone from another folder. With root, --write on loop devices (a bigger "stick" gets the backup GPT moved to
-its end; a smaller one is refused before anything is unpacked). Needs zstd (skipped without).
+its end; a smaller one, or one the fake-stick check fails, is refused before anything is unpacked). Needs zstd (skipped without).
 """
 import fcntl
 import importlib.util
@@ -97,7 +97,7 @@ class PackAndRestore(unittest.TestCase):
         self.assertEqual(sum(c["bytes"] for c in m["chunks"]), m["compressed_bytes"])
         self.assertLess(m["compressed_bytes"], 12 * MB)          # holes compress to almost nothing
         self.assertIn('fits any "64 GB" stick', m["fits"])
-        for name in ("restore.py", "README.txt", "SHA256SUMS"):
+        for name in ("restore.py", "README.txt", "SHA256SUMS", "probe_drive.py", "write_image.py"):
             self.assertTrue((folder / name).exists(), name)
         self.assertEqual((folder / "restore.py").read_bytes(), (REPO / "usb" / "restore_image.py").read_bytes())
         rc, out = run(folder / "restore.py", "verify")
@@ -230,6 +230,14 @@ class PackAndRestore(unittest.TestCase):
         big = loop(96 * MB)
         rc, out = run(folder / "restore.py", "restore", "--img", dest, "--write", big)
         self.assertEqual(rc, 2, out)                               # loop devices only with --allow-loop
+        fake = self.tmp / "fake" / folder.name                     # a probe that finds a fake stick
+        shutil.copytree(folder, fake)
+        (fake / "probe_drive.py").write_text("import sys\nsys.exit(1)\n")
+        rc, out = run(fake / "restore.py", "restore", "--img", dest, "--write", big, "--allow-loop",
+                      stdin=big + "\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("fake (smaller than it says)", out)
+        self.assertFalse(dest.exists())                            # refused before the unpack
         rc, out = run(folder / "restore.py", "restore", "--img", dest, "--write", big, "--allow-loop",
                       stdin="/dev/nope\n")
         self.assertEqual(rc, 2, out)
@@ -237,6 +245,7 @@ class PackAndRestore(unittest.TestCase):
         rc, out = run(folder / "restore.py", "restore", "--img", dest, "--write", big, "--allow-loop",
                       stdin=big + "\n")
         self.assertEqual(rc, 0, out)
+        self.assertIn("really holds what it says", out)                # the fake-stick check ran first
         self.assertIn("The stick holds exactly the image", out)
         self.assertIn("sgdisk -e", out)
         v = subprocess.run(["sgdisk", "-v", big], capture_output=True, text=True)

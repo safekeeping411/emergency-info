@@ -930,11 +930,12 @@ items:
     sha256: ""
 
   # House numbers (DEV A1 2026-12-10 "search plus numbers drawn on the map", A1 2026-12-13 "OpenAddresses
-  # and the plan as written"): NJ, PA, NY and ME first, usb128 and up. More states later: add their
+  # and the plan as written"): NJ, PA, NY and ME first, usb128 and up; CT, DE, MD, MA, NH and VT added
+  # 2026-12-15 (DEV "work the house numbers for CT, DE, MD, MA, NH and VT"). More states later: add their
   # OpenAddresses sources below (and to `name`).
   - id: map-house-numbers
     category: maps
-    name: House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search
+    name: House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT and ME (OpenAddresses), on the street map and in its address search
     tier: nice
     profiles: [usb128, usb256, usb512, usb1tb]
     format: PMTiles + address lookup files
@@ -945,15 +946,25 @@ items:
       files:
         # Checked 2026-12-10: NJ statewide (NJ Office of GIS) 3.70 M addresses; PA has no statewide file, 64 of
         # 67 counties plus Allentown (no Jefferson, no Schuylkill) 5.94 M; NY statewide (NYS GIS) 5.58 M; ME
-        # statewide (Maine E911) 0.80 M. About 0.49 GB to download, kept in work/openaddresses/.
-        - openaddresses: [us/nj/statewide, us/pa/, us/ny/statewide, us/me/statewide]
+        # statewide (Maine E911) 0.80 M. Checked 2026-12-15 (batch.openaddresses.io/api/data and /api/job):
+        # CT statewide (CT 911 address points) 1.19 M; MD statewide (run of 2026-01-16, the newest that
+        # finished; the county runs are newer, one file is simpler) 2.14 M; MA statewide (MassGIS) 3.70 M; NH
+        # statewide 0.50 M (121 k rows with no number); VT statewide 0.35 M. DE: the statewide run of
+        # 2026-12-11 has NO house numbers (all 532 k rows fail "number"), so the three counties instead:
+        # Kent 0.09 M, New Castle 0.28 M, Sussex 0.21 M. About 0.77 GB to download (0.28 GB for the six new
+        # states), kept in work/openaddresses/.
+        - openaddresses: [us/nj/statewide, us/pa/, us/ny/statewide, us/me/statewide, us/ct/statewide,
+                          us/de/kent, us/de/new_castle, us/de/sussex, us/md/statewide, us/ma/statewide,
+                          us/nh/statewide, us/vt/statewide]
           save_as: house-numbers
-    license: Mixed government sources; Maine E911 "no restrictions"; NJ, NY and most PA counties state no licence
+    license: Mixed government sources; Maine E911 "no restrictions"; CT and MA public domain; NJ, NY, DE, MD, NH, VT and most PA counties state no licence
     license_status: ambiguous
     permission: "Public address lists from the state and county GIS offices, gathered by OpenAddresses (openaddresses.io); fine for a household copy, ask the state or county GIS office before sharing it."
     guess: [licence of the sources that state none]
-    size_mb: 251   # measured on DEV's workstation 2026-12-15 (du of downloads/map-house-numbers: 239 MiB)
-    size_guess: false
+    # 251 MB measured on DEV's workstation 2026-12-15 for NJ PA NY ME (16.0 M addresses, about 15.7 bytes
+    # each); the six new states add 8.5 M addresses, about 135 MB at the same rate [GUESS until rebuilt].
+    size_mb: 385
+    size_guess: true
     dest: 02-maps/
     viewer: map-page
     sha256: ""

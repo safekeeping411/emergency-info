@@ -144,12 +144,45 @@ only for the final good run. The tests below that write a real stick say so in t
          grep "checksums progress" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 5
          ```
       4. Send back the notes from step 2 (they replace the old 30-100 MB/s guess).
+- [ ] **Fake-drive check on a real stick** (about 1 minute; new in the fake-stick PR). It writes about 30 spots
+      of 1 MiB and puts back what was there, so the stick's content is unchanged.
+      1. Plug in a stick you can spare. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
+      2. Run the check by itself (type `/dev/sdX` when it asks):
+         ```
+         cd ~/emergency-info && sudo venv/bin/python usb/probe_drive.py --yes /dev/sdX
+         ```
+         It should end with `OK: /dev/sdX kept all NN test spots`. Write down how many seconds it took.
+      3. If the stick had files on it, check they still open.
+      4. On the next real run (`./make-stick.py --profile <profile> --container`), right after you type the
+         drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
+      5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
+         step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
 - [ ] **Clean up replaced files now and then** (seconds). Refreshed downloads move the old copy to
       `work/replaced/`, and nothing deletes it yet. After you have checked a refreshed file:
       ```
       du -sh "$INFO_PREPPER_ROOT"/work/replaced/ && ls "$INFO_PREPPER_ROOT"/work/replaced/
       rm -r "$INFO_PREPPER_ROOT"/work/replaced/
       ```
+- [ ] **House numbers for CT, DE, MD, MA, NH and VT, first build** (about 20 minutes: 0.28 GB to download, then
+      a rebuild of all ten states, about 12 minutes **[GUESS]**). The house-number folder already in your store
+      is built again by itself, because its list of sources changed.
+      1. Download and build (leave it running):
+         ```
+         python3 content/stage.py download --profile all --only map-house-numbers 2>&1 | tee ~/house-numbers.log
+         ```
+      2. Check the log. The first line for the item should say `in store, build again (new sources: ...)`, and
+         every source should have a count of addresses. There should be no `WARNING` line (a WARNING means
+         OpenAddresses' newest run of that source has no house numbers, as Delaware's statewide file does now):
+         ```
+         grep -E "build again|addresses|WARNING" ~/house-numbers.log
+         ```
+      3. Write down the size and the states:
+         ```
+         du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/
+         python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['states'], d['count'])" "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/house-numbers/index.json
+         ```
+      4. Send back the output of steps 2 and 3. A session puts the real size in the manifest (guessed at 385 MB)
+         and re-checks usb512's 20% free (1.7 GB above the line with the guess).
 - [ ] **Archive a drive image and restore it to a stick** (DEV 2026-12-15; about 3-5 hours, mostly unattended).
       Needs zstd (`sudo apt install zstd`), an archive folder with room (a usb512 image packs to roughly its
       content size, about 350 GB [GUESS]) and a spare stick of the same class. Do not start it while a
@@ -234,6 +267,16 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          open the home page? Repeat with an **iPhone**.
       3. Print the phone card once (Ctrl+P): are both codes sharp and do they still scan from paper?
       4. Read the new "Phones and tablets" lines at the end of section 4 of START-HERE.pdf and note anything to change.
+- [ ] **House numbers for the six new states on the map** (about 5 minutes; after the "House numbers for CT, DE,
+      MD, MA, NH and VT, first build" test, on a usb128 or bigger practice image: `python3 make-stick.py --practice --boot`).
+      1. Open the street map and search each address below. The pin should land on the building, with no
+         "not on this drive" note **[GUESS: these state capitol addresses are in the address lists]**:
+         `210 Capitol Ave, Hartford, CT`; `411 Legislative Ave, Dover, DE`; `100 State Circle, Annapolis, MD`;
+         `24 Beacon St, Boston, MA`; `107 N Main St, Concord, NH`; `115 State St, Montpelier, VT`.
+      2. Zoom in to street level (zoom 17) in one of those towns: small house numbers should show on the houses.
+      3. Search `12 Main St, Providence, RI` (Rhode Island is not added): the note should say "House numbers for
+         Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, VT)". Write down any
+         address that put the pin in the wrong place.
 
 ## DEV: tests on other computers and phones (stick not booted)
 
@@ -267,9 +310,6 @@ Work a session can do without new decisions from DEV.
 - [ ] usb512 fit: once the real Khan Academy size is in the manifest (workstation test above), run `python3 content/totals.py`; if usb512 drops under 20% free, take WikiHow off usb512 first (re-checked 2026-12-15: still no new Kiwix build, archive file unchanged, 20.4% free)
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
 - [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
-- [ ] Archive restore: run the fake-stick probe (PR 13, once merged) in `restore.py restore --write` before the
-      write, so a fake stick is refused before hours of writing (today the read-back after the write catches it).
-      restore.py must stay stand-alone, so copy the probe in rather than import it.
 - [ ] `make-stick.py --practice --size standard` replaces the kept stick-size practice image (one practice image
       per profile). If DEV archives often, keep the standard one as its own file (`practice-<profile>-standard.img`).
 
@@ -279,7 +319,6 @@ Deferred on purpose or only if needed.
 
 - [ ] Add persistence to the bootable USB to retain bookmarks and other user persistent information. Persistence could use the ~24 GB left unallocated in the 32 GB tail on 128/256 GB sticks (see PLAN.md Phase 2 tail layout) (two earlier items merged)
 - [ ] Add a second access control for admin or user-specific features on the Phase 3 server
-- [ ] Fake-stick probe (DEV A33 2026-12-13: later): right after the drive's name is typed (step 6), write and read back a few MiB at its start, middle and end, so a fake drive (smaller than it says) is caught before the long image build instead of at step 10's read-back
 - [ ] Phase 2/3 home page: kids' content lands in `05-wikipedia/` today; consider a "Kids" tile or topic page on usb512/usb1tb
 - [ ] Phase 2: optional fixes for picky firmware, only if a real laptop needs them: a 32-bit `BOOTIA32.EFI` for old 32-bit-UEFI tablets. (The protective MBR "boot" flag now exists as `write-tail.sh --bios-boot-flag`, off by default; not needed on DEV's laptops, 2026-12-08.)
 - [ ] Street map: "where am I" (phone GPS) needs a secure (https) page, which the open hotspot does not have; look at a local certificate or a manual "I am here" pin later
@@ -287,4 +326,3 @@ Deferred on purpose or only if needed.
 - [ ] `make-stick.py --practice`: one rsync per top-level folder in parallel for the first (or `--fresh-image`) copy; about 2x faster in the cloud with exfat-fuse (2026-12-09), not measured on a kernel exFAT driver or a spinning disk. Repeat practice runs already copy only changes (kept image).
 - [ ] Revisit auto-merge for thread PRs into claude-project if the repo goes public or moves to GitHub Pro (skipped 2026-12-02 because the private free plan does not allow it; split out of the done auto-merge item)
 - [ ] "Browse Wikisource" page (DEV A1 2026-12-10, later): the "Explore Wikisource" links (authors and works by era, genre, nationality, type, subject) are plain text in the Kiwix ZIM because it leaves out Category: and Wikisource: pages. Build our own page at build time from Wikisource's category lists, each entry opening the book in Kiwix; size a few MB **[GUESS]**
-- [ ] House numbers for more states (DEV 2026-12-10: NJ, PA, NY, ME first, "other states later"): add their OpenAddresses sources to `map-house-numbers` (CT, DE, MD, MA, NH, VT statewide files where they exist); re-check sizes and the 20% free rule on usb512

@@ -74,7 +74,10 @@ as root. It:
 6. lists the removable USB drives big enough for the profile (internal disks are never offered); you pick one
    and type its name to confirm. It warns you specially if that drive is already an EMERGENCY drive. This
    question comes right after `Continue? y/n`; at step 6 the run checks it is still the same drive (serial
-   number and size) first. Nothing is written to the drive yet. Its exact size in bytes sets the size of its
+   number and size) first. Right after you pick it, a few seconds' **fake-drive check** (`usb/probe_drive.py`)
+   writes about 30 spots of 1 MiB from the drive's start to its end, reads them back and puts back what was
+   there, so a drive that is smaller than it says stops the run now instead of after hours of building.
+   Nothing else is written to the drive yet. Its exact size in bytes sets the size of its
    **drive image**, a sparse file `<out>/images/<profile>-<bytes>.img` (it uses disk space only for the
    content: about 78 GB for usb128, 700 GB for usb1tb, on the output folder's disk, which must be a Linux
    file system such as ext4);
@@ -166,6 +169,7 @@ when a command gains an option or a script that this reference does not name.
 | [usb/make-usb.sh](#usbmake-usbsh8) | Partitions and formats a drive (erases it). |
 | [usb/self_test.py](#usbself_testpy1) | Read-only check of a finished drive. |
 | [usb/write_image.py](#usbwrite_imagepy8) | Writes a drive image to a drive and reads it back. |
+| [usb/probe_drive.py](#usbprobe_drivepy8) | Checks in seconds that a drive is not fake (smaller than it says). |
 | [usb/archive_image.py](#usbarchive_imagepy1) | Keeps a drive image on an archive drive in checked chunks. |
 | [usb/restore_image.py](#usbrestore_imagepy8) | `restore.py` in an archive folder: checks it, makes the .img, writes a stick. |
 | [usb/build-start-here.sh](#usbbuild-start-heresh1) | Rebuilds `START-HERE.pdf`. |
@@ -203,7 +207,8 @@ DESCRIPTION
         re-read; step 9 checks every copied file). On a spinning hard disk the index runs 2
         at a time with idle disk priority, so it does not slow step 7's copy.
      5  Boot system: phase2/build-mint.sh, in the background during steps 6 and 7.
-     6  Drive: re-check the picked drive (serial number, size); make or reuse its image
+     6  Drive: picked before step 3 and checked for fakes then (usb/probe_drive.py); here
+        re-check it (serial number, size); make or reuse its image
         <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size (or the
         practice image, when it is exactly the drive's size: see --size).
      7  usb/make-usb.sh on the image, then rsync the staging folder into it (while index
@@ -298,7 +303,8 @@ EXAMPLES
 
 SEE ALSO
     setup-dev.sh(1), content/stage.py(1), phase2/build-mint.sh(8), usb/make-usb.sh(8),
-    phase2/write-tail.sh(8), usb/self_test.py(1), usb/write_image.py(8), phase2/vm-test.sh(8)
+    phase2/write-tail.sh(8), usb/self_test.py(1), usb/write_image.py(8), usb/probe_drive.py(8),
+    phase2/vm-test.sh(8)
 ```
 
 ### setup-dev.sh(1)
@@ -655,7 +661,45 @@ EXAMPLES
     sudo venv/bin/python usb/write_image.py --yes --compare IMAGE /dev/sdb   # same stick again
 
 SEE ALSO
-    make-stick.py(1), usb/self_test.py(1)
+    make-stick.py(1), usb/self_test.py(1), usb/probe_drive.py(8)
+```
+
+### usb/probe_drive.py(8)
+
+```text
+NAME
+    probe_drive.py - check in seconds that a USB drive really holds as much as it says
+
+SYNOPSIS
+    sudo venv/bin/python usb/probe_drive.py [--yes] [--allow-loop] DEVICE
+
+DESCRIPTION
+    A fake drive says it holds more than it does; what is written past its real size is
+    lost or lands on top of earlier data ("wraps around"). make-stick.py runs this right
+    after you pick the drive (DEV A33 2026-12-13). About 30 spots of 1 MiB are tested: the
+    first and last MiB, every sixteenth of the drive and every power of two from 1 GiB up.
+    It reads and keeps what is there, writes marked data to every spot, reads it all back
+    from the drive itself (O_DIRECT), then puts the kept data back: nothing on the drive
+    changes. A few seconds. A fake that wraps at a size that is not a power of two can slip
+    through; make-stick's step 10 read-back still catches it. Dry run unless --yes.
+    Standard library only.
+
+OPTIONS
+    --yes          Really test (you type the device path to confirm).
+    --allow-loop   Allow a loop device as the drive (tests).
+
+    Refuses (as write_image.py): anything that is not a whole USB or removable drive,
+    and a drive that is mounted or in use.
+
+EXIT STATUS
+    0 every spot kept, 1 fake or damaged (or an I/O error), 2 refused or usage error.
+
+EXAMPLES
+    sudo venv/bin/python usb/probe_drive.py /dev/sdb          # dry run
+    sudo venv/bin/python usb/probe_drive.py --yes /dev/sdb
+
+SEE ALSO
+    make-stick.py(1), usb/write_image.py(8)
 ```
 
 ### usb/archive_image.py(1)
@@ -674,7 +718,8 @@ DESCRIPTION
     stream into chunks and writes a new folder FOLDER/<profile>-<bytes>-<date>/ with the chunks
     (<profile>-<bytes>.img.zst.001, ...), MANIFEST.json (each chunk's size and SHA-256 and the whole
     image's), SHA256SUMS (for sha256sum -c), restore.py (a copy of usb/restore_image.py, so a restore
-    needs no repository) and README.txt (the restore by hand). It then reads every chunk back and
+    needs no repository; with probe_drive.py and write_image.py for its fake-stick check) and
+    README.txt (the restore by hand). It then reads every chunk back and
     checks it. The folder is <name>.partial until it is finished. Nothing is uploaded: copy or
     sync the folder yourself (DEV 2026-12-15).
 
@@ -751,7 +796,10 @@ OPTIONS
     --write /dev/sdX   restore: then write the image to this stick (Linux, root). Refuses anything
                        that is not a whole USB or removable drive, a drive smaller than the image,
                        and a drive that is mounted or in use, all before unpacking; you type the
-                       device path to confirm. Writes every byte, reads the whole image area back
+                       device path to confirm. Then the fake-stick check (usb/probe_drive.py, saved
+                       in the archive folder with write_image.py) tests about 30 spots in seconds
+                       and refuses a stick smaller than it says, still before unpacking. Writes
+                       every byte, reads the whole image area back
                        and compares its SHA-256 (a fake or failing stick fails here), then runs
                        sgdisk -e on a bigger stick.
     --allow-loop       Allow a loop device for --write (tests).

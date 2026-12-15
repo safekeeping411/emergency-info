@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""House numbers for the offline street map (DEV A1 2026-12-10/13: NJ, PA, NY and ME first, usb128 and up).
+"""House numbers for the offline street map (DEV A1 2026-12-10/13: NJ, PA, NY and ME first;
+CT, DE, MD, MA, NH and VT added 2026-12-15; usb128 and up).
 
 Built by the `openaddresses` fetch kind (content/fetch.py) from OpenAddresses' per-source files
 (https://openaddresses.io, one gzip GeoJSON line per address: number, street, city, point). Output, one
@@ -320,6 +321,10 @@ def build(sources, out_dir, work, log=print):
             lon0, lat0, lon1, lat1 = min(lon0, lon), min(lat0, lat), max(lon1, lon), max(lat1, lat)
             n += 1
         log(f"    {label}: {n} addresses")
+        if not n:
+            # A run can finish with every number missing (us/de/statewide, 2026-12-11): say so, and leave
+            # the state out of index.json unless another source has it, so the page says "not on this drive".
+            log(f"    WARNING: {label} has no usable address (no house numbers in this OpenAddresses run)")
         per_source.append({"source": label, "state": state, "addresses": n})
         count += n
     tiles.close()
@@ -330,7 +335,7 @@ def build(sources, out_dir, work, log=print):
         raise ValueError("no usable address in the source files")
     ntiles = _write_tiles(tiles, tmp / TILES_FILE, (lon0, lat0, lon1, lat1), log)
     shards = _write_lookup(look, tmp, log)
-    states = sorted({s for _, s, _ in sources if s})
+    states = sorted({r["state"] for r in per_source if r["state"] and r["addresses"]})
     index = {"version": FORMAT_VERSION, "built": time.strftime("%Y-%m-%d"), "count": count, "states": states,
              "tiles": TILES_FILE, "shards": dict(sorted(shards.items())), "sources": per_source}
     (tmp / INDEX_FILE).write_text(json.dumps(index, indent=1) + "\n")
