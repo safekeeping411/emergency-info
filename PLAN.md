@@ -103,7 +103,7 @@ Plain storage, no software.
 ## Phase 2: bootable Linux USB to browse the information
 
 Design approved by DEV, 2026-12-03. Build script and tail write script (`phase2/write-tail.sh`) written 2026-12-04
-([phase2/](phase2/README.md)); not yet tried on a real stick or laptop.
+([phase2/](phase2/README.md)); first real stick booted a laptop 2026-12-06, and a 512 GB stick works completely (DEV, 2026-12-15).
 
 ### Requirements
 

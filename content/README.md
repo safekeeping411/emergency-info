@@ -218,8 +218,8 @@ Research with the size of every subject: [docs/khan-trim.md](../docs/khan-trim.m
   database is at `https://studio.learningequality.org/content/databases/<channel id>.sqlite3`, 120 MB).
 - Videos go in as Khan's own mp4 files (854x480; DEV A1 2026-12-10: keep MP4), so the build takes about as long as
   the download. They play in browsers (phones on the hotspot, and the booted laptop, whose system now has
-  `libavcodec60` for Firefox) and on Android and Mac; Kiwix on Windows and Linux
-  probably does not play mp4 **[GUESS]**. `use_webm: true` would re-encode them to WebM (plays everywhere,
+  `libavcodec60` for Firefox) and on Android and Mac, and in Kiwix on Windows (DEV checked a video and an exercise there, 2026-12-15); Kiwix on
+  Linux probably does not play mp4 **[GUESS]**. `use_webm: true` would re-encode them to WebM (plays everywhere,
   about 10% bigger, 480 wide, roughly 3x real time per process: about 35 CPU hours here **[GUESS]**).
 - Exercises run offline in the page (Khan's Perseus player inside the ZIM). Nothing is saved between visits.
 - Tested 2026-12-10 in the cloud with small picks (6 to 47 videos, 45 exercises) built from the real channel:

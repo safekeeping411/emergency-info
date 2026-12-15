@@ -13,7 +13,7 @@ mounted read-only, the pages built, nginx serving them, and Firefox opening the 
 `self_test.py` (PASS) on a real stick. One laptop booted it into the Emergency Info home page; another,
 set to boot from USB (an Acer Aspire 5349 from 2011), silently skipped the stick and started its own disk:
 its firmware is legacy BIOS only (no UEFI or Boot Mode setting), which the stick could not use then. Since
-2026-12-06 the stick also has legacy BIOS boot (see "Legacy BIOS boot" below); not yet tried on that laptop. Not reported yet: Kiwix books and search on a real laptop, and real timings.
+2026-12-06 the stick also has legacy BIOS boot (see "Legacy BIOS boot" below); a 64 GB stick boots the old BIOS laptop and a newer UEFI laptop (DEV, 2026-12-08). A 512 GB stick works completely, and Kiwix with real ZIM files works on a booted laptop (DEV, 2026-12-15). Not reported yet: real timings.
 Offline tests use a fake miniature ISO (`tests/test_build_mint.sh`).
 
 It never writes to a USB drive. It writes only into your build folder. `write-tail.sh` (below) puts the
@@ -128,8 +128,8 @@ people to remove a disc.
 
 `build_pages.py` writes the "Use this on your phone" strip on the home page and `phone.html` only when it
 is given a WiFi name (`--hotspot-ssid`), so both stay hidden until the hotspot runs (DEV, 2026-12-04).
-`start.sh` passes the name from `/etc/emergency-info/settings` (`HOTSPOT_SSID`, today `Emergency-Info`
-**[GUESS]**) only when `/run/emergency-info/hotspot-running` exists, which `hotspot.sh` creates once the
+`start.sh` passes the name from `/etc/emergency-info/settings` (`HOTSPOT_SSID`, `Emergency-Info`,
+confirmed by DEV 2026-12-15) only when `/run/emergency-info/hotspot-running` exists, which `hotspot.sh` creates once the
 hotspot is up (it then runs `start.sh --pages-only`, which rebuilds the pages and keeps the Kiwix library).
 
 ## The WiFi hotspot (Phase 3 groundwork)

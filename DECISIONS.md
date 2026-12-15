@@ -8,3 +8,19 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 ## Open guesses
 
 None yet
+
+## Working method
+
+- **[DEV]** 2026-12-15: TODO.md lists DEV's hand tests by where they run: on the workstation, on a laptop booted
+  from the stick, and on other computers and phones (stick not booted). Every test run from a command line
+  gives the exact command to copy, and a long test is split into numbered steps that say what to write down,
+  because each step runs long and DEV walks away. Reason: makes a testing sitting efficient and easy to pick up
+  again. PR: PR_NUMBER.
+- **[DEV]** 2026-12-15: DEV's usual build loop is a `make-stick.py --practice` image first, changes tried on it,
+  and a real stick only for the final good run. A TODO idea asks to write the practice image itself to the
+  stick. PR: PR_NUMBER.
+
+## Phase 3 (WiFi hotspot)
+
+- **[DEV]** 2026-12-15: the hotspot's WiFi name stays `Emergency-Info` (`HOTSPOT_SSID`). It worked on DEV's
+  phones and laptops, including the other kind of phone and more laptops. PR: PR_NUMBER.

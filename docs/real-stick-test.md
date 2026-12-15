@@ -12,7 +12,8 @@ Use a stick that holds nothing you need.
 
 **Results so far:** on 2026-12-08 DEV ran `usb/make-usb.sh` and `phase2/write-tail.sh` on a real **64 GB**
 stick (`usb64`), and it works on three Linux hosts: his workstation, an old laptop (legacy BIOS) and a newer
-laptop (UEFI). 128, 256 and 512 GB sticks are still untested; use this checklist again when they arrive.
+laptop (UEFI). On 2026-12-15 DEV reported that a **512 GB** stick works completely and a **1 TB** stick had
+trouble (not yet known what). 128 and 256 GB sticks are still untested; use this checklist again for them.
 
 Times marked **[GUESS]** are estimates; please write down the real ones (see "What to report back").
 
