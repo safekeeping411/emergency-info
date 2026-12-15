@@ -1,14 +1,14 @@
 # Boot splash, boot menu and wallpaper pictures
 
 One picture, in one place, for the three things a family sees before the home page (DEV A1, 2026-12-06):
-a dark-blue screen with **Emergency Info** and the home page's line "No Internet needed. Everything here is
-stored on this laptop." It replaces Linux Mint's logo and wallpaper. It is our own drawing; no Linux Mint
+a dark-blue screen with the app icon (`graphics/icon_512px.png`, DEV A3 2026-12-15), **Emergency Info** and the
+home page's line "No Internet needed. Everything here runs from the bootable USB flash drive." (DEV A1 2026-12-15) It replaces Linux Mint's logo and wallpaper. It is our own drawing; no Linux Mint
 artwork or trademarks are copied.
 
 | File | What it is | Used by `build-mint.sh` as |
 |---|---|---|
 | `emergency-info.svg` | **The source.** Edit the text or colors here. | (not copied) |
-| `render.sh` | Remakes the four PNGs below from the SVG (`sudo apt install librsvg2-bin fonts-dejavu-core`). | (not copied) |
+| `render.sh` | Remakes the four PNGs below from the SVG and the app icon `../../graphics/icon_512px.png` (`sudo apt install librsvg2-bin fonts-dejavu-core`). | (not copied) |
 | `splash.png` | 1920x1080, with "Starting up. Please wait, this can take a few minutes." | boot splash (Plymouth theme `emergency-info`, in the system and the initrd) |
 | `shutdown.png` | 1920x1080, the same without the "Starting up" line | splash while shutting down or restarting |
 | `grub-background.png` | 1024x768, title only (the menu sits below it) | boot menu background, `esp/boot/grub/themes/emergency-info/background.png` |

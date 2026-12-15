@@ -2,5 +2,6 @@
 Type=Application
 Name=Emergency information home page
 Exec=/usr/local/lib/emergency-info/open-home.sh
+Icon=/usr/share/pixmaps/emergency-info.png
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true

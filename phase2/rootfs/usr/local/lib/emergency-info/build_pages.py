@@ -90,10 +90,16 @@ KIWIX_URL = "/kiwix/"
 START_HERE_LIST = "start-here.json"      # per topic folder, from `stage.py link` (manifest `start_here`)
 TITLES_LIST = "titles.json"              # per topic folder, from `stage.py link` (manifest `title`, `about`)
 PDF_TEXT_PREFIX = "pdf-text-"            # PDF text ZIMs from `stage.py index` (content/pdf_index.py ZIM_PREFIX)
+LIB_DIR = Path(__file__).resolve().parent
 SEARCH_JS = Path(__file__).resolve().parent / "search.js"
 ASK_JS = Path(__file__).resolve().parent / "ask.js"
 ASK_DATA = Path(__file__).resolve().parent / "ask-data.json"
 PDF_VIEWER_JS = Path(__file__).resolve().parent / "pdf-viewer.js"
+# The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
+# and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
+ICON_FILES = ("icon-96.png", "icon-180.png")
+ICON_LINKS = ('<link rel="icon" type="image/png" href="/icon-96.png">\n'
+              '<link rel="apple-touch-icon" href="/icon-180.png">\n')
 
 
 # ---- scanning ------------------------------------------------------------------------------------
@@ -280,8 +286,8 @@ html.js .js-only { display: inline-flex !important; }
 .topbar .in { max-width: 62em; margin: 0 auto; padding: 0.4em 1em; display: flex; flex-wrap: wrap;
               align-items: center; gap: 0.4em 0.8em; }
 .brand { display: flex; align-items: center; gap: 0.5em; color: var(--text); text-decoration: none; margin-right: auto; }
-.brand .mark { width: 2em; height: 2em; border-radius: 10px; background: var(--accent); color: var(--on-accent);
-               display: flex; align-items: center; justify-content: center; }
+.brand .mark { width: 2.4em; height: 2.4em; display: flex; align-items: center; justify-content: center; }
+.brand .mark img { width: 100%; height: 100%; display: block; }
 .brand .name { display: block; font-weight: bold; font-size: 1.05em; line-height: 1.1; margin: 0; }
 .brand .sub { display: block; font-size: 0.7em; color: var(--muted); }
 .status { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.2em 0.8em; border-radius: 999px;
@@ -623,7 +629,6 @@ ICONS = {
     "moon": '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
     "sun": '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2'
            'M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>',
-    "shield": '<path d="M12 2l8 4v6c0 5.5-3.8 9.7-8 10-4.2-.3-8-4.5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
     "chevron": '<polyline points="9 18 15 12 9 6"/>',
     "pill": '<rect x="6" y="7" width="12" height="14" rx="2"/><path d="M8 4h8v3H8z"/><path d="M12 11v6M9 14h6"/>',
     # Help now cards and the topic pages (second pass, DEV A1 2026-12-13)
@@ -707,7 +712,7 @@ def page(title, body, bar="", cls=""):
     the Help now page, for its one-sheet print layout)."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{html.escape(title)}</title>\n{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
+            f"<title>{html.escape(title)}</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
             + (f'<body class="{cls}">' if cls else "<body>") + f"\n{bar}\n<main>\n{body}\n</main>\n{THEME_SCRIPT + TEXT_SCRIPT if bar else ''}\n</body>\n</html>\n")
 
 
@@ -739,9 +744,9 @@ def topbar(search=True, here=None, home=False, status=""):
     at the top of the screen while the page scrolls."""
     esc = html.escape
     name_tag = "h1" if home else "span"
-    brand = (f'<a class="brand" href="{HOME}"><span class="mark">{icon("shield", 22)}</span><span>'
+    brand = (f'<a class="brand" href="{HOME}"><span class="mark"><img src="/icon-96.png" alt=""></span><span>'
              f'<{name_tag} class="name">Emergency Info</{name_tag}>'
-             '<span class="sub">No Internet needed. Everything here is stored on this laptop.</span></span></a>')
+             '<span class="sub">No Internet needed. Everything here runs from the bootable USB flash drive.</span></span></a>')
     pill = (f'<span class="status" id="drive-status"><span class="dot"></span>{esc(status)}</span>'
             if status else "")
     links = [("home", HOME, "Home", ""), ("medical", topic_url("medical"), "Medical", "med"),
@@ -1626,7 +1631,7 @@ def pdf_viewer_page():
     the pages. The PDF comes from ?file=/files/....pdf, and #page=N opens that page."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>PDF guide</title>\n{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
+            f"<title>PDF guide</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
             '<div class="bar"><span class="name" id="title">PDF guide</span>'
             f'<a id="back" href="{HOME}">{icon("back", 16)} Back</a>'
             '<span class="where" id="page-now"></span>'
@@ -1712,6 +1717,11 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     else:
         log(f"ask script not found: {ASK_JS}")
     write_atomic(out / PAGES_CSS, CSS + THEME_CSS)
+    for name in ICON_FILES:
+        if (LIB_DIR / name).is_file():
+            shutil.copyfile(LIB_DIR / name, out / name)
+        else:
+            log(f"app icon not found: {LIB_DIR / name}")
     write_atomic(out / MAP_BAR_JS, map_bar_script())
     write_atomic(out / "pdf.html", pdf_viewer_page())
     if PDF_VIEWER_JS.is_file():

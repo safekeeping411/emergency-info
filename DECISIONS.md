@@ -7,7 +7,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Open guesses
 
-None yet
+1. Firefox's toolbar layout, set as a default preference in `phase2/rootfs/etc/firefox/policies/policies.json`,
+   shows as planned on the booted stick. Suggested: A1 - yes, checked in the "New look" boot test in TODO.md.
+2. The Mac shows the drive icon (`.VolumeIcon.icns`) on the exFAT drive. Suggested: A2 - it does not; fine,
+   Windows is what matters.
 
 ## Build (make-stick)
 
@@ -19,6 +22,24 @@ None yet
   ticket keeper, once DEV's real-stick `--container` test passes (`--practice --container` already passed).
   PR #5.
 
+
+## Look (boot splash, home page, browser)
+
+- **[DEV]** 2026-12-15: the boot splash, shutdown splash, boot menu background, wallpaper and home page top bar
+  say "No Internet needed. Everything here runs from the bootable USB flash drive." (was "Everything here is
+  stored on this laptop."). Reason: the content and system run from the drive, not the laptop. PR: this
+  thread's look PR.
+- **[DEV + GUESS]** 2026-12-15: the app icon (`graphics/icon_512px.png`) goes on the browser tab (favicon), the
+  phone "add to home screen" icon, the desktop "Home page" icon, the home page top bar (replacing the shield),
+  the drive icon on Windows (`autorun.inf` + `autorun.ico`) and Mac (`.VolumeIcon.icns`), and the boot splash,
+  boot menu and wallpaper. `graphics/make_icons.py` makes every copy. [GUESS: the Mac drive icon may not show on
+  exFAT.] PR: this thread's look PR.
+- **[DEV + GUESS]** 2026-12-15: Firefox gets a trimmed toolbar, not kiosk mode: tabs, Back, Forward, Reload,
+  Home, address bar, zoom, Print, Downloads, and the bookmarks bar with our two links; no account, Firefox
+  View, extensions, sidebar, separate search box, new-tab tiles, suggestions or AI features. The address bar
+  searches our own search page. Rejected: kiosk mode (no address bar or tabs; our top bar would be the only
+  way around). [GUESS: the toolbar layout pref `browser.uiCustomization.state` set as a default holds across
+  Firefox versions.] PR: this thread's look PR.
 
 ## Working method
 

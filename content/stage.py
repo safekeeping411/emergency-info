@@ -79,6 +79,13 @@ START_HERE_SRC = Path(__file__).resolve().parent.parent / "usb" / "start-here" /
 # built 2026-12-09); `link` copies it into every staging folder beside START-HERE.pdf.
 PROFILES_PDF = "PROFILES.pdf"
 PROFILES_SRC = Path(__file__).resolve().parent.parent / "usb" / "profiles" / PROFILES_PDF
+# The drive's own icon on Windows and Mac (DEV A3 2026-12-15): `link` copies these from the repo (made by
+# graphics/make_icons.py) to the top of every staging folder and writes autorun.inf beside them. Windows only
+# reads the icon and name lines of autorun.inf on a USB drive (it never starts a program from it).
+DRIVE_ICON_SRC = Path(__file__).resolve().parent.parent / "usb" / "drive-icon"
+DRIVE_ICON_FILES = {"autorun.ico": "autorun.ico", ".VolumeIcon.icns": "VolumeIcon.icns"}   # on the drive: in repo
+AUTORUN_INF = "autorun.inf"
+AUTORUN_TEXT = "[autorun]\r\nicon=autorun.ico\r\nlabel=Emergency Info\r\n"
 # The street map page (Phase 2/3): copied from the repo into 02-maps/viewer/ as real files, beside the
 # MapLibre / pmtiles.js / style files the map-viewer-files item links there, plus maps.json.
 MAP_VIEWER_SRC = Path(__file__).resolve().parent / "map-viewer"
@@ -957,6 +964,9 @@ def link_profile(layout, data, profile, state):
     if not write_start_here(content, PROFILES_SRC):
         problems.append(f"{PROFILES_SRC} is missing, so {PROFILES_PDF} is not in the staging folder; "
                         "build it with `python3 usb/build_profiles.py` and run `link` again")
+    if not write_drive_icon(content):
+        problems.append(f"{DRIVE_ICON_SRC} is missing its icon files, so the drive gets no icon of its own; "
+                        "make them with `python3 graphics/make_icons.py` and run `link` again")
     rc = write_checksums(state, content)
     for p in problems:
         print(f"WARNING: {p}")
@@ -1022,6 +1032,26 @@ def write_start_here(content, src=None):
     if not (dest.is_file() and dest.read_bytes() == src.read_bytes()):
         shutil.copy2(src, dest)
         print(f"Copied {src.name} into {content}.")
+    return True
+
+
+def write_drive_icon(content, src=None):
+    """The drive's icon on Windows (autorun.ico named in autorun.inf) and Mac (.VolumeIcon.icns) at the top of
+    the staging folder, as real files (like START-HERE.pdf). Returns False if the repo lacks an icon file."""
+    src = Path(src or DRIVE_ICON_SRC)
+    if not all((src / name).is_file() for name in DRIVE_ICON_FILES.values()):
+        return False
+    for dest_name, name in DRIVE_ICON_FILES.items():
+        dest = content / dest_name
+        if dest.is_symlink():
+            dest.unlink()
+        if not (dest.is_file() and dest.read_bytes() == (src / name).read_bytes()):
+            shutil.copy2(src / name, dest)
+    inf = content / AUTORUN_INF
+    if inf.is_symlink():
+        inf.unlink()
+    if not (inf.is_file() and inf.read_bytes() == AUTORUN_TEXT.encode()):
+        inf.write_bytes(AUTORUN_TEXT.encode())
     return True
 
 

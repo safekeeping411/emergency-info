@@ -235,7 +235,7 @@ class StageTest(unittest.TestCase):
 
         rc, out = self.run_stage("verify")                   # follows the links
         self.assertEqual(rc, 0, out)
-        self.assertIn("OK: all 5 files match", out)          # 2 links + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf
+        self.assertIn("OK: all 8 files match", out)   # 2 links + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf + 3 icon files
         stored.write_bytes(ZIM_NEW[:-1] + b"X")               # corrupt the store copy
         rc, out = self.run_stage("verify")
         self.assertEqual(rc, 1)

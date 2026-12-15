@@ -2,7 +2,7 @@
 <!-- emergency-info boot splash, boot menu background and desktop wallpaper: ONE source for all three.
      Edit this file (text, colors), then run phase2/branding/render.sh to remake the PNGs beside it.
      Parts are shown or hidden per picture by render.sh with CSS, by id:
-       #title, #lead (the short line), #wait (splash only), #mark (the "i" badge).
+       #title, #lead (the two short lines), #wait (splash only), #mark (the app icon).
      Our own drawing; no Linux Mint or other artwork or trademarks. Fonts: DejaVu Sans (as the home page). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"
      preserveAspectRatio="xMidYMid slice">
@@ -14,15 +14,13 @@
   </defs>
   <!-- Wider and taller than the page, so other screen shapes (4:3, 16:10) are filled too. -->
   <rect id="background" x="-960" y="-540" width="3840" height="2160" fill="url(#sky)"/>
-  <g id="mark" transform="translate(960 300)">
-    <circle r="92" fill="#ffffff"/>
-    <circle cx="0" cy="-48" r="17" fill="#0b3d75"/>
-    <rect x="-15" y="-18" width="30" height="88" rx="6" fill="#0b3d75"/>
-  </g>
+  <!-- The app icon (graphics/icon_512px.png, DEV 2026-12-15): render.sh copies it in beside this file as
+       app-icon.png while it runs, because rsvg-convert only loads pictures from this folder. -->
+  <image id="mark" x="840" y="150" width="240" height="240" href="app-icon.png"/>
   <text id="title" x="960" y="530" text-anchor="middle" fill="#ffffff"
         font-family="DejaVu Sans" font-weight="bold" font-size="120">Emergency Info</text>
-  <text id="lead" x="960" y="630" text-anchor="middle" fill="#d6e6fa"
-        font-family="DejaVu Sans" font-size="44">No Internet needed. Everything here is stored on this laptop.</text>
+  <text id="lead" x="960" y="625" text-anchor="middle" fill="#d6e6fa"
+        font-family="DejaVu Sans" font-size="44"><tspan x="960">No Internet needed.</tspan><tspan x="960" dy="58">Everything here runs from the bootable USB flash drive.</tspan></text>
   <text id="wait" x="960" y="900" text-anchor="middle" fill="#ffd54a"
         font-family="DejaVu Sans" font-size="44">Starting up. Please wait, this can take a few minutes.</text>
 </svg>

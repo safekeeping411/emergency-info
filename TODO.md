@@ -140,11 +140,28 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       64 GB stick (the boot partitions cannot move nearer the start).
 - [ ] Any laptop with both UEFI and legacy (CSM) on may start the stick in legacy mode if its boot order prefers
       it. Harmless (same system); just note the laptop if you see it.
+- [ ] **New look** (one boot of a practice image in the VM, then one real laptop; about 15 minutes). Build a
+      practice image with the change, then:
+      1. `python3 make-stick.py --practice --boot` (runs the build, then opens the VM window).
+      2. Boot splash, boot menu and desktop: the app icon above "Emergency Info", and the two lines "No Internet
+         needed." / "Everything here runs from the bootable USB flash drive." Note anything cut off.
+      3. Firefox: the toolbar should show only Back, Forward, Reload, Home, the address bar, zoom, Print and
+         (after a download) Downloads, with the bookmarks bar "Emergency information" and "PDF books" below it.
+         No account button, Firefox View, extensions puzzle piece, sidebar or separate search box
+         **[GUESS: the toolbar layout is set as a default; a Firefox version change may reset it]**. Write down
+         anything else still on screen that you want gone.
+      4. Type `burn` in the address bar and press Enter: it should open our search page with results (not a
+         "Hmm. We're having trouble" page). Open a new tab: it should be blank.
+      5. The browser tab and the top bar of the home page show the app icon; the desktop "Home page" icon is the
+         app icon.
+      6. On a phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
 
 ## DEV: tests on other computers and phones (stick not booted)
 
 - [ ] Plug the stick into a **Windows** laptop and a **Mac**: does the EMERGENCY drive open, and do a PDF and
-      START-HERE.pdf open? (Linux works.)
+      START-HERE.pdf open? (Linux works.) Also note the drive's icon and name (DEV A3 2026-12-15): Windows should
+      show the app icon and "Emergency Info" in This PC (from `autorun.inf`); the Mac may show it from
+      `.VolumeIcon.icns` **[GUESS: likely not on exFAT; the Mac needs a "custom icon" flag exFAT cannot keep]**.
 - [ ] Kiwix app (from `00-apps/`) on Windows, a Mac and an Android phone: open
       `01-medical/pdf-text-medical.zim`, search "burn", open a result and press "Open the PDF". Does the PDF
       open, and at which page? (Windows: expected a "Save or Open file" box, then Open file; Android: expected
@@ -175,9 +192,6 @@ Work a session can do without new decisions from DEV.
 - [ ] FCC rules item uses the CFR 2025 edition link; bump the year (or write a govinfo `page` rule) when a newer edition is out
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
 - [ ] Flaky test seen once: `tests/test_write_image.py` `Plan.test_compare_writes_only_what_differs` failed in CI on PR #127 (2026-12-13; `--compare` wrote only the changed zeroed chunk, not the changed byte in partition 1), while 5 local runs and claude-project's CI passed. Find out whether `--compare` can miss a changed piece (the read-back in `verify_ranges` would still catch it on a real drive) or the test races the page cache
-- [ ] Change the boot up splash wording from "Everything   "   to "Everything ... from the bootable USB flash drive"
-- [ ] Clean up the UI - what options does Firefox provide to allow minimalistic browser visual interference?
-- [ ] Add app icon (currently stored in graphics/ folder)
 - [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
 
 ## Ideas and later

@@ -201,7 +201,7 @@ The test container has no model, so there the page shows stage A only.
 
 ## The home page
 
-"Emergency Info", with the line "No Internet needed. Everything here is stored on this laptop.", then one
+"Emergency Info" under the app icon, with the lines "No Internet needed. Everything here runs from the bootable USB flash drive.", then one
 big tile per topic in priority order: **Medical help** (full width), **Maps**, **Repair guides**, **Food and
 gardening**, **Wikipedia**, each with a one-line description and what it holds. A tile opens the content
 itself when the topic holds just one thing, otherwise a topic page listing its Kiwix books and PDFs; every
