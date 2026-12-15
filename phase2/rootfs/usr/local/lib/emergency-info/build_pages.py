@@ -389,6 +389,7 @@ a.card:hover { border-color: var(--line2); box-shadow: var(--shadow2); }
 .card .need { display: block; color: var(--text2); font-size: 0.85em; font-weight: bold; }
 .card.compact { display: flex; align-items: center; gap: 0.6em; align-self: start; }
 .card.compact .go { flex-shrink: 0; color: var(--accent); }
+.kidsmed a { display: inline-flex; align-items: center; gap: 0.4em; color: var(--red); font-weight: 600; }
 p.alllist { margin: 0.8em 0 0; }
 p.alllist a { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.2em; font-weight: bold; }
 .card .size { flex-shrink: 0; font-size: 0.68em; font-weight: bold; padding: 0.15em 0.6em; border-radius: 999px;
@@ -670,6 +671,8 @@ ICONS = {
                 '<line x1="12" y1="15" x2="12" y2="3"/>',
     "filter": '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     "back": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    "kids": '<circle cx="12" cy="5" r="2.5"/><path d="M12 9v6"/><path d="M7 10.5l5-1.5 5 1.5"/>'
+            '<path d="M9.5 21l2.5-6 2.5 6"/>',
 }
 
 
@@ -1071,6 +1074,21 @@ COLLECTIONS = [
 ]
 SHOW_BOOKS = 8         # books listed on a collection card before "Show all"
 
+# The Kids tile and page (TODO later idea, 2026-12-15): the children's books (usb512 and usb1tb) live in
+# 05-wikipedia/ with everything else (DEV 2026-12-08: no new top-level folder), so the home page gathers them by
+# the name kiwix-serve gives each book, like COLLECTIONS. They stay in the Wikipedia list and the collections too.
+# Gutenberg "Fiction and children's books" is left out on purpose (mostly fiction for adults) **[GUESS]**.
+# (key, heading on the Kids page, name prefixes)
+KIDS_GROUPS = [
+    ("read", "Read and look things up", ("vikidia_", "booksdash_", "prunelle_")),
+    ("lessons", "Lessons and videos", ("khanacademy_", "ted_mul_kids_", "ted_mul_ted-ed_")),
+    ("science", "Science and school books", ("phet_", "libretexts.org_en_k12_")),
+]
+KIDS_TITLE = "Kids"
+KIDS_NEED = "Learn, read and play (for children)"
+KIDS_BLURB = "Encyclopedia, picture books, lessons, videos and science activities for children."
+KIDS_LOOK = ("kids", "c-purple")
+
 
 def size_text(size):
     """Decimal sizes, like the USB label and the manifest: 2.1 GB, 140 GB, 45 MB."""
@@ -1190,6 +1208,81 @@ HOME_VIEW_SCRIPT = ("<script>(function(){var t=document.querySelectorAll('.segme
 WIKI_CARD = "Encyclopedia and wikis"   # the compact card's name on the home page (DEV A1 2026-12-13)
 
 
+def kids_books(found, books):
+    """The children's books on this drive, grouped for the Kids page: [(heading, [(zim, info, label)])], only
+    groups with books, books by title within a group. Damaged ones (no library entry) are left out."""
+    groups = {key: [] for key, _h, _p in KIDS_GROUPS}
+    for key, *_ in SECTIONS:
+        for zim in found[key]["zims"]:
+            info = books.get(os.path.realpath(zim))
+            if not info or Path(zim).name.startswith(PDF_TEXT_PREFIX):
+                continue
+            low = info["name"].lower()
+            group = next((g for g, _h, prefixes in KIDS_GROUPS if any(low.startswith(p) for p in prefixes)), None)
+            if group:
+                groups[group].append((zim, info))
+    out = []
+    for key, heading, _p in KIDS_GROUPS:
+        if not groups[key]:
+            continue
+        labels = distinct_labels([(info["title"] or pretty_name(zim), info["description"], info["name"])
+                                  for zim, info in groups[key]], short=False)
+        listed = sorted(((zim, info, label) for (zim, info), label in zip(groups[key], labels)),
+                        key=lambda b: b[2].lower())
+        out.append((heading, listed))
+    return out
+
+
+def kids_card(kids):
+    """The Kids card on the home page (a compact card like "Encyclopedia and wikis"): it opens the Kids page, or
+    the book itself when there is only one."""
+    esc = html.escape
+    listed = [b for _h, group in kids for b in group]
+    target = kiwix_url(listed[0][1]["name"]) if len(listed) == 1 else "/kids.html"
+    count = f"{len(listed)} book" + ("" if len(listed) == 1 else "s")
+    ico, colour = KIDS_LOOK
+    return (f'<a class="card compact" id="s-kids" href="{target}">'
+            f'<span class="badge {colour}">{icon(ico)}</span><span class="titles"><span class="name">'
+            f'{esc(KIDS_TITLE)}</span><span class="need">{esc(KIDS_NEED)}</span>'
+            f'<span class="count">{esc(count)}</span></span><span class="go">{icon("chevron", 22)}</span></a>')
+
+
+def kids_page(found, books):
+    """The Kids page: every children's book on the drive, grouped (KIDS_GROUPS), each row with its logo, the
+    book's own description and size, and the filter box like a topic page. A line on top sends a sick or hurt
+    child's family to the Medical page."""
+    esc = html.escape
+    kids = kids_books(found, books)
+    nbooks = sum(len(g) for _h, g in kids)
+    total = sum(file_size(zim) for _h, g in kids for zim, _i, _l in g)
+    lead = [KIDS_BLURB.rstrip(".")]
+    if nbooks:
+        lead += [size_text(total), f"{nbooks} book" + ("" if nbooks == 1 else "s")]
+    ico, colour = KIDS_LOOK
+    parts = [page_head(KIDS_TITLE, " · ".join(lead), ico, colour, filter_box=nbooks > 1)]
+    if found["medical"]["present"]:
+        parts.append(f'<p class="kidsmed"><a href="{topic_url("medical")}">{icon("medical", 18)}'
+                     "A child is hurt or sick? Open Medical help</a></p>")
+    for heading, group in kids:
+        lis = []
+        for zim, info, label in group:
+            desc = info["description"]
+            d = f'<span class="desc">{esc(desc)}</span>' if desc and desc.lower() != label.lower() else ""
+            lis.append(f'<li class="row" data-kind="book">{book_logo(info, label)}<span class="tt">'
+                       f'<a href="{kiwix_url(info["name"])}">{esc(label)}</a>{d}</span><span class="end">'
+                       f'{kind_tag("book", file_size(zim))}</span></li>')
+        parts.append(f'<section class="fgroup"><h2 class="part">{esc(heading)}</h2><ul class="list">'
+                     + "\n".join(lis) + "</ul></section>")
+    if not nbooks:
+        parts.append('<p class="missing">Not on this drive. The children\'s books come on the 512 GB and 1 TB '
+                     "drives.</p>")
+    elif nbooks > 1:
+        parts.append(NOMATCH)
+        parts.append(FILTER_SCRIPT)
+    parts.append(BACK)
+    return page(KIDS_TITLE, "\n".join(parts), topbar())
+
+
 def drive_status(found, books):
     """The status line in the home page's top bar (laptops): "98 books · 412 PDF guides · 184 GB"."""
     nbooks = sum(1 for key, *_ in SECTIONS for z in found[key]["zims"]
@@ -1297,6 +1390,9 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
             f'<span class="badge {colour}">{icon(ico)}</span><span class="titles"><span class="name">{esc(title)}'
             f'</span>{need}<span class="count">{esc(count_text(items))}</span></span>{size}</span>'
             f'<span class="what">{esc(blurb)}</span>{hl_html}</a>')
+    kids = kids_books(found, books)
+    if kids:
+        cards_html.append(kids_card(kids))    # last: kids' books come after the five topics (content priority)
     if cards_html:
         if groups:
             parts.append('<div class="switch"><div class="segmented js-only" role="tablist" '
@@ -1756,6 +1852,7 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     for key, folder, title, blurb in SECTIONS:
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
     write_atomic(out / "pdfs.html", pdf_shelf(content, found))
+    write_atomic(out / "kids.html", kids_page(found, books))
     write_atomic(out / "search.html", search_page(found, books))
     if SEARCH_JS.is_file():
         shutil.copyfile(SEARCH_JS, out / "search.js")
