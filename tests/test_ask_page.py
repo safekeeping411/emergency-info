@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-LIB = REPO / "phase2" / "rootfs" / "usr" / "local" / "lib" / "info-prepper"
+LIB = REPO / "phase2" / "rootfs" / "usr" / "local" / "lib" / "emergency-info"
 sys.path.insert(0, str(LIB))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
@@ -323,7 +323,7 @@ class EmbedStartTest(unittest.TestCase):
 
 class EmbedNginxTest(unittest.TestCase):
     def test_only_post_on_one_address(self):
-        text = (REPO / "phase2" / "rootfs" / "etc" / "nginx" / "snippets" / "info-prepper-site.conf").read_text()
+        text = (REPO / "phase2" / "rootfs" / "etc" / "nginx" / "snippets" / "emergency-info-site.conf").read_text()
         m = re.search(r"location = /embed/v1/embeddings \{(.*?)\n\}", text, re.S)
         self.assertIsNotNone(m, "no exact-match location for the embeddings address")
         block = m.group(1)
@@ -334,11 +334,11 @@ class EmbedNginxTest(unittest.TestCase):
         self.assertIn("/embed/v1/embeddings", (LIB / "ask.js").read_text())
 
     def test_service_runs_the_start_script(self):
-        unit = (REPO / "phase2" / "rootfs" / "etc" / "systemd" / "system" / "info-prepper-embed.service").read_text()
-        self.assertIn("ExecStart=/usr/local/lib/info-prepper/embed-start.sh", unit)
+        unit = (REPO / "phase2" / "rootfs" / "etc" / "systemd" / "system" / "emergency-info-embed.service").read_text()
+        self.assertIn("ExecStart=/usr/local/lib/emergency-info/embed-start.sh", unit)
         self.assertIn("DynamicUser=yes", unit)
         setup = (REPO / "phase2" / "chroot-setup.sh").read_text()
-        self.assertIn("systemctl enable info-prepper-embed.service", setup)
+        self.assertIn("systemctl enable emergency-info-embed.service", setup)
 
 
 if __name__ == "__main__":

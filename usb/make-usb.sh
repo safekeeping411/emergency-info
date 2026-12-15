@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make-usb.sh: partition and format a USB drive for info-prepper (Phase 1).
+# make-usb.sh: partition and format a USB drive for emergency-info (Phase 1).
 #
 # Layout (see PLAN.md):
 #   GPT partition table
@@ -40,7 +40,7 @@ usage() {
 Usage: sudo usb/make-usb.sh [options] DEVICE
        usb/make-usb.sh [options] --image FILE
 
-Partition and format a USB drive for info-prepper:
+Partition and format a USB drive for emergency-info:
   GPT, one exFAT partition named info_partition (drive label EMERGENCY),
   and the end of the drive left empty for Phase 2: the last 32 GB on a
   128 or 256 GB drive, the last 8 GB on a 64 GB drive (under 115 GB), the
@@ -158,7 +158,7 @@ if [ -n "$IMAGE" ]; then
     SIZE="$(stat -c %s -- "$DEV")"
     SECTOR=512
     SIZE_GB=$((SIZE / GB))
-    [ "$SIZE_GB" -ge "$MIN_GB" ] || die "$DEV is only $SIZE_GB GB. info-prepper needs a 64 GB drive or bigger."
+    [ "$SIZE_GB" -ge "$MIN_GB" ] || die "$DEV is only $SIZE_GB GB. emergency-info needs a 64 GB drive or bigger."
     [ "$SIZE_GB" -le "$MAX_GB" ] || die "$DEV is $SIZE_GB GB, bigger than any expected USB stick."
     [ -z "$(losetup -j "$DEV" 2>/dev/null)" ] || die "$DEV is attached to a loop device ($(losetup -j "$DEV" | cut -d: -f1 | tr '\n' ' ')). Detach it first (losetup -d)."
     if findmnt -rno SOURCE | grep -qxF -- "$DEV"; then
@@ -190,7 +190,7 @@ SECTOR="$(lsblk -dno LOG-SEC -- "$DEV" | tr -d ' ')"
 case "$SIZE" in ''|*[!0-9]*) die "could not read the size of $DEV." ;; esac
 case "$SECTOR" in ''|*[!0-9]*) die "could not read the sector size of $DEV." ;; esac
 SIZE_GB=$((SIZE / GB))
-[ "$SIZE_GB" -ge "$MIN_GB" ] || die "$DEV is only $SIZE_GB GB. info-prepper needs a 64 GB drive or bigger."
+[ "$SIZE_GB" -ge "$MIN_GB" ] || die "$DEV is only $SIZE_GB GB. emergency-info needs a 64 GB drive or bigger."
 [ "$SIZE_GB" -le "$MAX_GB" ] || die "$DEV is $SIZE_GB GB, which is bigger than any expected USB stick. Refusing in case it is a backup disk."
 
 # Anything stacked on top of the drive (LVM, RAID, encryption) must be closed first.

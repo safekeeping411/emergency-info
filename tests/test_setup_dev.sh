@@ -212,7 +212,7 @@ cat > "$M/bin/udevadm" <<EOF
 echo "udevadm \$*" >> "$M/log"
 EOF
 chmod +x "$M/bin/udevadm"
-RULE="$M/files/etc/udev/rules.d/70-info-prepper-usb.rules"
+RULE="$M/files/etc/udev/rules.d/70-emergency-info-usb.rules"
 : > "$M/log"
 run
 expect "rootless group is not checked by default" 0 "All required tools are present"
@@ -220,7 +220,7 @@ printf '%s' "$OUT" | grep -q "\[rootless\]" && bad "rootless group is not checke
 run --with rootless
 expect "--with rootless reports the missing rule" 0 "MISSING +USB udev rule"
 expect "--with rootless reports podman" 0 "MISSING +podman +podman +make-stick.py --container"
-expect "check prints the rule in the install command" 0 "sudo tee /etc/udev/rules.d/70-info-prepper-usb.rules >/dev/null && sudo udevadm control --reload"
+expect "check prints the rule in the install command" 0 "sudo tee /etc/udev/rules.d/70-emergency-info-usb.rules >/dev/null && sudo udevadm control --reload"
 expect "missing subuid range: printed steps, no automatic pick" 0 "sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 dev"
 [ ! -e "$RULE" ] && [ ! -s "$M/log" ] && ok "check mode writes no rule" || bad "check mode writes no rule" "$(cat "$M/log")"
 # The printed command, run as is on the fake machine (its sudo, tee and udevadm are fakes; the rule lands under files/).
@@ -236,7 +236,7 @@ printf 'dev:100000:65536\n' > "$M/files/etc/subgid"
 run --install --with rootless
 expect "--install --with rootless succeeds" 0 "Done: all required tools are present"
 grep -qE '^apt-get install -y .*podman.*uidmap.*passt' "$M/log" && ok "podman, uidmap and passt installed" || bad "podman, uidmap and passt installed" "$(cat "$M/log")"
-grep -q '^sudo tee .*/etc/udev/rules.d/70-info-prepper-usb.rules$' "$M/log" && ok "rule written through sudo" || bad "rule written through sudo" "$(cat "$M/log")"
+grep -q '^sudo tee .*/etc/udev/rules.d/70-emergency-info-usb.rules$' "$M/log" && ok "rule written through sudo" || bad "rule written through sudo" "$(cat "$M/log")"
 grep -q '^udevadm trigger --subsystem-match=block --action=change' "$M/log" && ok "rule applied to drives already plugged in" || bad "rule applied to drives already plugged in" "$(cat "$M/log")"
 lines="$(grep -cv '^#' "$RULE")"
 if [ "$lines" -eq 1 ] && grep -q 'ENV{ID_BUS}=="usb"' "$RULE" && ! grep -qE 'nvme|ata|GROUP|MODE' "$RULE"; then

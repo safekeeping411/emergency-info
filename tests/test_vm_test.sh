@@ -64,7 +64,7 @@ check "UEFI firmware by default (one boot)" "has 'if=pflash,format=raw,readonly=
 check "mouse lines up (usb-tablet)" 'has usb-tablet' "$ARGS"
 check "no network, as in a disaster" 'has -nic && has none' "$ARGS"
 check "no screenshots in interactive mode" '! grep -q "screenshot\|shot-" <<<"$OUT"' "$OUT"
-check "temp VM folder removed afterwards" '[ -z "$(ls -d "$TMP"/info-prepper-vm.* 2>/dev/null)" ]'
+check "temp VM folder removed afterwards" '[ -z "$(ls -d "$TMP"/emergency-info-vm.* 2>/dev/null)" ]'
 
 run DISPLAY=:9 -- --image "$IMG" --interactive --firmware bios
 check "desktop: GTK window" '[ "$RC" -eq 0 ] && has gtk,zoom-to-fit=on && ! has -vnc' "$OUT$ARGS"
@@ -123,14 +123,14 @@ run -- --interactive
 check "no --root and no --image is refused" '[ "$RC" -ne 0 ] && grep -q "give your build folder" <<<"$OUT"' "$OUT"
 
 # Saved settings (phase2/config.sh, DEV A1 2026-12-10).
-mkdir -p "$TMP/cfg/info-prepper"
-printf 'INFO_PREPPER_ROOT=%s\nINFO_PREPPER_OUT=%s\n' "$TMP/saved" "$TMP/savedout" >"$TMP/cfg/info-prepper/config"
+mkdir -p "$TMP/cfg/emergency-info"
+printf 'INFO_PREPPER_ROOT=%s\nINFO_PREPPER_OUT=%s\n' "$TMP/saved" "$TMP/savedout" >"$TMP/cfg/emergency-info/config"
 run XDG_CONFIG_HOME="$TMP/cfg" -- --interactive
 check "config: a saved build folder is enough" '! grep -q "give your build folder" <<<"$OUT"' "$OUT"
 if [ "$(id -u)" -eq 0 ]; then
     run XDG_CONFIG_HOME="$TMP/cfg" -- --no-boot
     check "config: saved folders used and named" \
-        'grep -q "Build folder in use (INFO_PREPPER_ROOT): $TMP/saved   (from $TMP/cfg/info-prepper/config)" <<<"$OUT" && grep -q "no build in $TMP/savedout/phase2/out" <<<"$OUT"' "$OUT"
+        'grep -q "Build folder in use (INFO_PREPPER_ROOT): $TMP/saved   (from $TMP/cfg/emergency-info/config)" <<<"$OUT" && grep -q "no build in $TMP/savedout/phase2/out" <<<"$OUT"' "$OUT"
 fi
 run XDG_CONFIG_HOME="$TMP/cfg" -- --image "$IMG" --interactive
 check "config: --image does not say a build folder" '[ "$RC" -eq 0 ] && ! grep -q "Build folder in use" <<<"$OUT"' "$OUT"

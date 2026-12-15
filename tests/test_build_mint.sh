@@ -69,7 +69,7 @@ expect "INFO_PREPPER_OUT works like --out" 0 "stack the layers at $TMP/eo/phase2
 expect "refuses / as --out" 1 "--out cannot be /" -- bash "$SCRIPT" --root "$TMP/r" --out / --dry-run
 expect "--out is in the help" 0 "--out DIR" -- bash "$SCRIPT" --help
 # Saved settings (phase2/config.sh, DEV A1 2026-12-10): the last fallback after --root/--out and the variables.
-CFG="$TMP/cfg/info-prepper/config"
+CFG="$TMP/cfg/emergency-info/config"
 mkdir -p "$(dirname "$CFG")"
 printf '# written by make-stick.py\nINFO_PREPPER_ROOT=%s\n  INFO_PREPPER_OUT = %s\n' "$TMP/saved" "$TMP/savedout" >"$CFG"
 saved() { env -u INFO_PREPPER_ROOT -u INFO_PREPPER_OUT XDG_CONFIG_HOME="$TMP/cfg" "$@"; }
@@ -87,14 +87,14 @@ expect "config: --out beats the saved output folder" 0 "$TMP/o   \(from --out\)"
     -- saved bash "$SCRIPT" --out "$TMP/o" --dry-run
 expect "no saved output folder: the build folder" 0 "Output folder in use \(INFO_PREPPER_OUT\): $TMP/r   \(from the build folder\)" \
     -- bash "$SCRIPT" --root "$TMP/r" --dry-run
-printf '# INFO_PREPPER_ROOT=%s\n' "$TMP/saved" >"$TMP/cfg/info-prepper/config"
+printf '# INFO_PREPPER_ROOT=%s\n' "$TMP/saved" >"$TMP/cfg/emergency-info/config"
 expect "config: a commented-out setting is not used" 1 "give your build folder.*$CFG" -- saved bash "$SCRIPT" --dry-run
 expect "config file is read, never run" 0 "" -- bash -c "! grep -qE '^[[:space:]]*(\\.|source)[[:space:]]' '$REPO/phase2/config.sh'"
 if [ "$(id -u)" -eq 0 ]; then
-    expect "config: under sudo, the file of the user who ran sudo" 0 "^/nonexistent/.config/info-prepper/config$" \
+    expect "config: under sudo, the file of the user who ran sudo" 0 "^/nonexistent/.config/emergency-info/config$" \
         -- env -u XDG_CONFIG_HOME SUDO_USER=nobody HOME=/root bash -c ". '$REPO/phase2/config.sh'; info_prepper_config_file"
 else
-    expect "config: without root, SUDO_USER is ignored" 0 "^$TMP/h/.config/info-prepper/config$" \
+    expect "config: without root, SUDO_USER is ignored" 0 "^$TMP/h/.config/emergency-info/config$" \
         -- env -u XDG_CONFIG_HOME SUDO_USER=nobody HOME="$TMP/h" bash -c ". '$REPO/phase2/config.sh'; info_prepper_config_file"
 fi
 if [ ! -e "$TMP/saved" ] && [ ! -e "$TMP/savedout" ] && [ ! -e "$TMP/r" ] && [ ! -e "$TMP/env" ] && [ ! -e "$TMP/o" ] && [ ! -e "$TMP/eo" ]; then ok "dry run creates nothing"; else bad "dry run created files"; fi
@@ -112,7 +112,7 @@ expect "every boot entry's kernel line says nopersistent" 0 "" -- bash -c \
     "grep -q '^KERNEL_ARGS=\"[^\"]*\\bnopersistent\\b' '$SCRIPT' && grep -q '^BOOTLOG_ARGS=\"[^\"]*\\bnopersistent\\b' '$SCRIPT' && [ \$(grep -c 'linux /casper/vmlinuz \\\$\\(KERNEL\\|BOOTLOG\\)_ARGS' '$SCRIPT') -eq 3 ]"
 # The partition names hidden from the desktop are the ones the README gives the write script.
 expect "udev rule hides info_partition" 0 "info_partition" -- \
-    grep -h 'ID_PART_ENTRY_NAME' "$REPO/phase2/rootfs/etc/udev/rules.d/90-info-prepper-hide.rules"
+    grep -h 'ID_PART_ENTRY_NAME' "$REPO/phase2/rootfs/etc/udev/rules.d/90-emergency-info-hide.rules"
 
 # No package that must stay may match a removal pattern, and every list entry is a plausible name.
 read_list() { sed 's/#.*//' "$REPO/phase2/$1" | awk 'NF {print $1}'; }
@@ -157,8 +157,8 @@ mint_refs=$(grep -rlE 'mint-logo|mint-artwork|backgrounds/linuxmint|backdrops/li
 if [ -z "$mint_refs" ]; then ok "branding uses no Mint artwork"; else bad "branding points at Mint artwork" "$mint_refs"; fi
 # GRUB: the fonts the theme names are the ones chroot-setup.sh makes, and their modules are built in
 # (GRUB looks for other modules on the EFI partition, which has none).
-for font in "DejaVu Sans Regular 18:-s 18 -o /tmp/info-prepper-grub-fonts/dejavu-sans-18.pf2" \
-            "DejaVu Sans Bold 20:-s 20 -o /tmp/info-prepper-grub-fonts/dejavu-sans-bold-20.pf2"; do
+for font in "DejaVu Sans Regular 18:-s 18 -o /tmp/emergency-info-grub-fonts/dejavu-sans-18.pf2" \
+            "DejaVu Sans Bold 20:-s 20 -o /tmp/emergency-info-grub-fonts/dejavu-sans-bold-20.pf2"; do
     if grep -q "\"${font%%:*}\"" "$BR/grub-theme.txt" && grep -q -- "${font#*:}" "$REPO/phase2/chroot-setup.sh"; then
         ok "GRUB theme font '${font%%:*}' is made by chroot-setup.sh"
     else
@@ -170,21 +170,21 @@ for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi
 done
 expect "grub.cfg loads the theme only if its font loads" 0 "" -- \
-    grep -q 'if loadfont \\\$prefix/themes/info-prepper/dejavu-sans-18.pf2; then' "$SCRIPT"
+    grep -q 'if loadfont \\\$prefix/themes/emergency-info/dejavu-sans-18.pf2; then' "$SCRIPT"
 # Plymouth: the theme file name matches its folder (the initrd hook needs <name>/<name>.plymouth).
-pt="$REPO/phase2/rootfs/usr/share/plymouth/themes/info-prepper"
-if grep -qx 'ModuleName=script' "$pt/info-prepper.plymouth" \
-   && grep -qx "ScriptFile=/usr/share/plymouth/themes/info-prepper/info-prepper.script" "$pt/info-prepper.plymouth" \
-   && [ -s "$pt/info-prepper.script" ]; then
-    ok "Plymouth theme info-prepper is complete"
+pt="$REPO/phase2/rootfs/usr/share/plymouth/themes/emergency-info"
+if grep -qx 'ModuleName=script' "$pt/emergency-info.plymouth" \
+   && grep -qx "ScriptFile=/usr/share/plymouth/themes/emergency-info/emergency-info.script" "$pt/emergency-info.plymouth" \
+   && [ -s "$pt/emergency-info.script" ]; then
+    ok "Plymouth theme emergency-info is complete"
 else
-    bad "Plymouth theme info-prepper is incomplete"
+    bad "Plymouth theme emergency-info is incomplete"
 fi
 for f in splash.png shutdown.png; do
-    if grep -q "\"$f\"" "$pt/info-prepper.script"; then ok "Plymouth script shows $f"; else bad "Plymouth script does not use $f"; fi
+    if grep -q "\"$f\"" "$pt/emergency-info.script"; then ok "Plymouth script shows $f"; else bad "Plymouth script does not use $f"; fi
 done
 expect "wallpaper setting points at the installed picture" 0 "" -- bash -c \
-    "grep -q '/usr/share/backgrounds/info-prepper/wallpaper.png' '$REPO/phase2/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml' && grep -q 'usr/share/backgrounds/info-prepper/wallpaper.png' '$SCRIPT'"
+    "grep -q '/usr/share/backgrounds/emergency-info/wallpaper.png' '$REPO/phase2/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml' && grep -q 'usr/share/backgrounds/emergency-info/wallpaper.png' '$SCRIPT'"
 # Regression guard: a build without its pictures is refused before anything is downloaded.
 mkdir -p "$TMP/norepo"
 cp -a "$REPO/phase2" "$TMP/norepo/phase2"
@@ -204,8 +204,8 @@ else
     mkdir -p "$TMP/fake/sys/etc/linuxmint" "$TMP/fake/sys/tmp" "$TMP/fake/iso/casper" "$TMP/fake/iso/.disk"
     echo "RELEASE=22.3" > "$TMP/fake/sys/etc/linuxmint/info"
     # The --skip-chroot packages step removes this folder (as stripping removes packages' files).
-    mkdir -p "$TMP/fake/sys/usr/share/doc/info-prepper-skip-chroot-removes"
-    echo doc > "$TMP/fake/sys/usr/share/doc/info-prepper-skip-chroot-removes/README"
+    mkdir -p "$TMP/fake/sys/usr/share/doc/emergency-info-skip-chroot-removes"
+    echo doc > "$TMP/fake/sys/usr/share/doc/emergency-info-skip-chroot-removes/README"
     # A device node, a setuid file and a file owned by www-data (33), as Mint's image has: a fake-root build
     # (rootless container) must keep all three exactly (docs/rootless-build.md step 2a).
     mksquashfs "$TMP/fake/sys" "$TMP/fake/iso/casper/filesystem.squashfs" -quiet -no-progress \
@@ -255,7 +255,7 @@ else
         --kiwix-sha256 "$kiwix_sha" --no-embed --skip-chroot
     ne_listing=$(unsquashfs -l "$TMP/ne/phase2/out/live/casper/filesystem.squashfs" 2>/dev/null)
     if grep -q "squashfs-root/opt/llama" <<<"$ne_listing"; then bad "--no-embed image has /opt/llama"; else ok "--no-embed image has no /opt/llama"; fi
-    if grep -q "squashfs-root/usr/local/lib/info-prepper/ask.js\$" <<<"$ne_listing"; then
+    if grep -q "squashfs-root/usr/local/lib/emergency-info/ask.js\$" <<<"$ne_listing"; then
         ok "--no-embed image still has the Ask page (keyword order)"
     else
         bad "--no-embed image lacks the Ask page"
@@ -282,42 +282,42 @@ else
             bad "image keeps the ISO's owners, modes and device nodes: ${want##* }" "$(grep -E 'console|fake-disk|setuid-test|www-owned' <<<"$special")"
         fi
     done
-    for f in usr/local/lib/info-prepper/build_pages.py etc/systemd/system/info-prepper-pages.service \
-             etc/nginx/sites-available/info-prepper etc/firefox/policies/policies.json \
+    for f in usr/local/lib/emergency-info/build_pages.py etc/systemd/system/emergency-info-pages.service \
+             etc/nginx/sites-available/emergency-info etc/firefox/policies/policies.json \
              etc/skel/Desktop/shut-down.desktop opt/kiwix/kiwix-serve opt/kiwix/kiwix-manage \
-             usr/local/lib/info-prepper/ask.js usr/local/lib/info-prepper/ask-data.json \
-             usr/local/lib/info-prepper/embed-start.sh etc/systemd/system/info-prepper-embed.service \
+             usr/local/lib/emergency-info/ask.js usr/local/lib/emergency-info/ask-data.json \
+             usr/local/lib/emergency-info/embed-start.sh etc/systemd/system/emergency-info-embed.service \
              opt/llama/llama-server-base opt/llama/llama-server-avx2 opt/llama/models/embed.gguf opt/llama/ABOUT.txt; do
         if grep -q "squashfs-root/$f\$" <<<"$listing"; then ok "image has /$f"; else bad "image lacks /$f"; fi
     done
-    for f in usr/share/plymouth/themes/info-prepper/splash.png usr/share/plymouth/themes/info-prepper/shutdown.png \
-             usr/share/plymouth/themes/info-prepper/info-prepper.plymouth usr/share/backgrounds/info-prepper/wallpaper.png \
+    for f in usr/share/plymouth/themes/emergency-info/splash.png usr/share/plymouth/themes/emergency-info/shutdown.png \
+             usr/share/plymouth/themes/emergency-info/emergency-info.plymouth usr/share/backgrounds/emergency-info/wallpaper.png \
              etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml; do
         if grep -q "squashfs-root/$f\$" <<<"$listing"; then ok "image has /$f"; else bad "image lacks /$f"; fi
     done
     for f in theme.txt background.png select_c.png dejavu-sans-18.pf2 dejavu-sans-bold-20.pf2; do
-        if [ -s "$out/esp/boot/grub/themes/info-prepper/$f" ]; then ok "boot menu theme has $f"; else bad "boot menu theme lacks $f"; fi
+        if [ -s "$out/esp/boot/grub/themes/emergency-info/$f" ]; then ok "boot menu theme has $f"; else bad "boot menu theme lacks $f"; fi
     done
-    if cmp -s "$out/esp/boot/grub/themes/info-prepper/background.png" "$BR/grub-background.png"; then
+    if cmp -s "$out/esp/boot/grub/themes/emergency-info/background.png" "$BR/grub-background.png"; then
         ok "boot menu background is phase2/branding/grub-background.png"
     else
         bad "boot menu background differs from phase2/branding/grub-background.png"
     fi
     expect "grub.cfg keeps the 3-second menu with all three entries and the theme" 0 "" -- bash -c \
-        "c='$out/esp/boot/grub/grub.cfg'; grep -qx 'set timeout=3' \"\$c\" && grep -q 'set theme=\$prefix/themes/info-prepper/theme.txt' \"\$c\" && [ \$(grep -c '^menuentry' \"\$c\") -eq 3 ] && grep -q 'nomodeset' \"\$c\""
+        "c='$out/esp/boot/grub/grub.cfg'; grep -qx 'set timeout=3' \"\$c\" && grep -q 'set theme=\$prefix/themes/emergency-info/theme.txt' \"\$c\" && [ \$(grep -c '^menuentry' \"\$c\") -eq 3 ] && grep -q 'nomodeset' \"\$c\""
     expect "grub.cfg: all three entries start with nopersistent (no partition made on the stick)" 0 "" -- bash -c \
         "c='$out/esp/boot/grub/grub.cfg'; [ \$(grep -c '^    linux .* nopersistent ' \"\$c\") -eq 3 ]"
     # The start-up timing entry (docs/boot-timing.md): last, so the default stays the normal start; shows
     # the start-up messages (no quiet/splash) and switches the timing log on.
-    expect "grub.cfg: start-up timing entry is last, without quiet/splash, with info-prepper.bootlog" 0 "" -- bash -c \
-        "c='$out/esp/boot/grub/grub.cfg'; l=\$(grep '^    linux ' \"\$c\" | tail -n1); grep -q 'info-prepper.bootlog' <<<\"\$l\" && ! grep -qE 'quiet|splash' <<<\"\$l\" && [ \$(grep -c 'info-prepper.bootlog' \"\$c\") -eq 1 ] && grep -qx 'set default=0' \"\$c\""
-    if grep -q 'squashfs-root/etc/systemd/system/multi-user.target.wants/info-prepper-bootlog.service$' <<<"$listing" \
-       && grep -q 'squashfs-root/usr/local/share/info-prepper/save-boot-logs.desktop$' <<<"$listing"; then
+    expect "grub.cfg: start-up timing entry is last, without quiet/splash, with emergency-info.bootlog" 0 "" -- bash -c \
+        "c='$out/esp/boot/grub/grub.cfg'; l=\$(grep '^    linux ' \"\$c\" | tail -n1); grep -q 'emergency-info.bootlog' <<<\"\$l\" && ! grep -qE 'quiet|splash' <<<\"\$l\" && [ \$(grep -c 'emergency-info.bootlog' \"\$c\") -eq 1 ] && grep -qx 'set default=0' \"\$c\""
+    if grep -q 'squashfs-root/etc/systemd/system/multi-user.target.wants/emergency-info-bootlog.service$' <<<"$listing" \
+       && grep -q 'squashfs-root/usr/local/share/emergency-info/save-boot-logs.desktop$' <<<"$listing"; then
         ok "image switches the start-up timing service on and carries the Save boot logs icon"
     else
         bad "image lacks the start-up timing service link or the Save boot logs icon"
     fi
-    if grep -qE "squashfs-root/tmp/(chroot-setup.sh|info-prepper-lists|info-prepper-vmlinuz|info-prepper-grub-fonts|initrd)\$" <<<"$listing"; then
+    if grep -qE "squashfs-root/tmp/(chroot-setup.sh|emergency-info-lists|emergency-info-vmlinuz|emergency-info-grub-fonts|initrd)\$" <<<"$listing"; then
         bad "image still holds the build's /tmp/chroot-setup.sh"
     else
         ok "build leftovers removed from the image"
@@ -385,7 +385,7 @@ else
     else
         bad "layers not kept" "$(ls -R "$ir/phase2/layers" 2>&1 | head)"
     fi
-    if image_has "$ir" usr/share/doc/info-prepper-skip-chroot-removes; then
+    if image_has "$ir" usr/share/doc/emergency-info-skip-chroot-removes; then
         bad "a folder removed in the packages layer is back in the image"
     else
         ok "a folder removed in the packages layer stays removed (overlay whiteout)"
@@ -397,26 +397,26 @@ else
     same_as_clean "first build" "$ir"
 
     # A rootfs change redoes only the configure and pack steps.
-    echo "changed by the test" > "$inc_repo/phase2/rootfs/etc/info-prepper/test-change"
+    echo "changed by the test" > "$inc_repo/phase2/rootfs/etc/emergency-info/test-change"
     expect "rootfs change: unpacked ISO reused" 0 "already unpacked \(same ISO\)" -- \
         "${inc_build[@]}" --root "$ir" --iso-sha256 "$iso_now"
     expect "rootfs change: packages layer reused" 0 "unpacked ISO reused, packages reused" -- cat "$ir/phase2/out/BUILD-INFO.txt"
-    if [ "$(image_cat "$ir" etc/info-prepper/test-change)" = "changed by the test" ]; then
+    if [ "$(image_cat "$ir" etc/emergency-info/test-change)" = "changed by the test" ]; then
         ok "rootfs change is in the image"
     else
         bad "rootfs change missing from the image"
     fi
     same_as_clean "after a rootfs change" "$ir"
-    rm "$inc_repo/phase2/rootfs/etc/info-prepper/test-change"
+    rm "$inc_repo/phase2/rootfs/etc/emergency-info/test-change"
     "${inc_build[@]}" --root "$ir" --iso-sha256 "$iso_now" >/dev/null 2>&1
-    if image_has "$ir" etc/info-prepper/test-change; then bad "a file deleted from rootfs stays in the image"; else ok "a file deleted from rootfs leaves the image"; fi
+    if image_has "$ir" etc/emergency-info/test-change; then bad "a file deleted from rootfs stays in the image"; else ok "a file deleted from rootfs leaves the image"; fi
 
     # A package list change redoes the packages layer, but not the unpacking.
     echo "# changed by the test" >> "$inc_repo/phase2/packages-add.txt"
     expect "package list change: packages layer made again" 0 "making the packages layer" -- \
         "${inc_build[@]}" --root "$ir" --iso-sha256 "$iso_now"
     expect "package list change: unpacked ISO reused" 0 "unpacked ISO reused, packages made" -- cat "$ir/phase2/out/BUILD-INFO.txt"
-    if image_cat "$ir" var/lib/info-prepper-skip-chroot/package-lists.txt | grep -q "# changed by the test"; then
+    if image_cat "$ir" var/lib/emergency-info-skip-chroot/package-lists.txt | grep -q "# changed by the test"; then
         ok "package list change reached the image"
     else
         bad "image still built from the old packages layer"

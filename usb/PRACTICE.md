@@ -6,7 +6,7 @@ It takes about 10 minutes.
 
 `./make-stick.py --profile <profile> --practice` (run from the repo folder) does all of this by itself (on your real build folder,
 with the boot system too) and deletes the image at the end. The image goes in the output folder
-(`--out DIR`, saved in `~/.config/info-prepper/config`; default the build folder), so it can sit on a
+(`--out DIR`, saved in `~/.config/emergency-info/config`; default the build folder), so it can sit on a
 different disk from the downloads. This page walks through the same steps by hand.
 
 You need Linux (Debian or Ubuntu), `sudo`, and the tools from [README.md](README.md#requirements) plus
@@ -23,7 +23,7 @@ python3 -m venv venv && venv/bin/pip install -r requirements.txt   # first time 
 . venv/bin/activate
 ```
 
-Run every command from the top of the repo folder (`cd info-prepper`), in **one terminal window**: the steps
+Run every command from the top of the repo folder (`cd emergency-info`), in **one terminal window**: the steps
 store names in shell variables (`$IMG`, `$LOOP`, ...) that a new window would not have.
 
 ## About disk space

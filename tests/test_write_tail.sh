@@ -58,11 +58,11 @@ run_script "" -- --root "$WORK";                expect "no device is a usage err
 OUT="$(printf '' | INFO_PREPPER_ROOT="" bash "$SCRIPT" /dev/sdz 2>&1)"; RC=$?
 expect "no --root is a usage error" 2 "build folder"
 # Saved settings (phase2/config.sh, DEV A1 2026-12-10): no --root, but make-stick.py saved one.
-mkdir -p "$WORK/cfg/info-prepper"
-printf 'INFO_PREPPER_ROOT=%s\n' "$WORK/saved" >"$WORK/cfg/info-prepper/config"
+mkdir -p "$WORK/cfg/emergency-info"
+printf 'INFO_PREPPER_ROOT=%s\n' "$WORK/saved" >"$WORK/cfg/emergency-info/config"
 OUT="$(printf '' | INFO_PREPPER_ROOT="" XDG_CONFIG_HOME="$WORK/cfg" bash "$SCRIPT" /dev/sdz 2>&1)"; RC=$?
 if [ "$(id -u)" -eq 0 ]; then
-    expect "config: saved build folder used and named" 1 "Build folder in use \(INFO_PREPPER_ROOT\): $WORK/saved   \(from $WORK/cfg/info-prepper/config\)"
+    expect "config: saved build folder used and named" 1 "Build folder in use \(INFO_PREPPER_ROOT\): $WORK/saved   \(from $WORK/cfg/emergency-info/config\)"
     expect "config: the build is looked for there" 1 "no build in $WORK/saved/phase2/out"
 else
     expect "config: saved build folder is not a usage error" 1 "needs root|missing tools"
@@ -90,7 +90,7 @@ a="$(setting "$SCRIPT" INFO_NAME)"; b="$(setting "$MAKE_USB" PART_NAME)"
 if [ "$a" = "$b" ]; then ok "info_partition name matches make-usb.sh"; else OUT="$a / $b"; bad "info_partition name matches make-usb.sh"; fi
 a="$(setting "$SCRIPT" INFO_LABEL)"; b="$(setting "$MAKE_USB" LABEL)"
 if [ "$a" = "$b" ]; then ok "drive label matches make-usb.sh"; else OUT="$a / $b"; bad "drive label matches make-usb.sh"; fi
-rules="$REPO/phase2/rootfs/etc/udev/rules.d/90-info-prepper-hide.rules"
+rules="$REPO/phase2/rootfs/etc/udev/rules.d/90-emergency-info-hide.rules"
 for n in BOOT_NAME LIVE_NAME BIOS_NAME; do
     v="$(setting "$SCRIPT" "$n")"
     if grep -q "==\"$v\"" "$rules"; then ok "$n ($v) is hidden by the live system's udev rule"; else OUT="$v"; bad "$n is hidden by the udev rule"; fi
@@ -148,7 +148,7 @@ new_loop() {  # new_loop BYTES: print a loop device backed by a sparse file
     dev="$(losetup -fP --show "$img")" || return 1
     printf '%s\n' "$dev"
 }
-make_drive() {  # make_drive LOOP: an info-prepper drive, as usb/make-usb.sh makes it
+make_drive() {  # make_drive LOOP: an emergency-info drive, as usb/make-usb.sh makes it
     printf '%s\n' "$1" | bash "$MAKE_USB" --allow-loop --yes "$1" >/dev/null 2>&1
 }
 nparts() { sgdisk -p "$1" | grep -cE '^ +[0-9]+ '; }
@@ -420,7 +420,7 @@ else
         # Only that partition: another label after partition 3 is still refused.
         casper_persist "$L" mine
         run_script "$L" -- --root "$B" --allow-loop --yes --replace "$L"
-        expect "an unnamed partition not labelled writable is refused" 1 "partition 5 named '' that info-prepper did not make"
+        expect "an unnamed partition not labelled writable is refused" 1 "partition 5 named '' that emergency-info did not make"
         sgdisk -d 5 "$L" >/dev/null 2>&1; partx -d --nr 5 "$L" 2>/dev/null
 
         sgdisk -d 4 -d 3 "$L" >/dev/null 2>&1; partx -d --nr 3:4 "$L" 2>/dev/null
@@ -437,7 +437,7 @@ else
         # ... and a "writable" partition on a drive without our boot partitions is refused too.
         casper_persist "$L"
         run_script "" -- --root "$B" --allow-loop --replace "$L"
-        expect "a writable partition without prepper_boot/prepper_live is refused" 1 "partition 2 named '' that info-prepper did not make"
+        expect "a writable partition without prepper_boot/prepper_live is refused" 1 "partition 2 named '' that emergency-info did not make"
         make_drive "$L"
         sgdisk -n 4:0:+100M -c 4:other "$L" >/dev/null 2>&1; partx -u "$L" 2>/dev/null
         run_script "" -- --root "$B" --allow-loop "$L"
