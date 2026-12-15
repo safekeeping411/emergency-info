@@ -46,6 +46,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -938,11 +939,13 @@ def link_profile(layout, data, profile, state):
         for it in missing:
             if not is_auto(it):
                 (layout.store / it["id"]).mkdir(parents=True, exist_ok=True)
-                how = f"by hand: run `guide --profile {profile}`"
+                how = f"by hand: run `{full_cmd(layout.root, 'guide', '--profile', profile)}`"
             elif it["id"] in state.data.get("failed", {}):
-                how = f"download failed; run `download` again, or `guide --profile {profile}`"
+                how = (f"download failed; run `{full_cmd(layout.root, 'download', '--profile', profile)}` again "
+                       f"(or make-stick.py, which does it), or fetch it by hand with "
+                       f"`{full_cmd(layout.root, 'guide', '--profile', profile)}`")
             else:
-                how = "run `download`"
+                how = f"run `{full_cmd(layout.root, 'download', '--profile', profile)}`"
             print(f"  {it['id']:<34} {how}")
     write_permissions(content, select_items(data, profile, None))
     write_start_here_lists(content, data, select_items(data, profile, None), layout.store, state)
@@ -1311,7 +1314,7 @@ def cmd_download(args, dry_run):
         else:
             die(msg, 2)
     if manual:
-        print(f"{len(manual)} items must be fetched by hand; {guide_hint(data, profiles, manual)} "
+        print(f"{len(manual)} items must be fetched by hand; {guide_hint(data, profiles, manual, lay.root)} "
               "walks you through them.")
     if dry_run:
         if hand:
@@ -1364,7 +1367,7 @@ def cmd_download(args, dry_run):
         for item_id, err in failures:
             print(f"  {item_id}: {err}")
         failed = [it for it in auto if it["id"] in failed_ids]
-        print(f"If a site keeps refusing, {guide_hint(data, profiles, failed)} shows how to fetch it by hand.")
+        print(f"If a site keeps refusing, {guide_hint(data, profiles, failed, lay.root)} shows how to fetch it by hand.")
         return 1
     return rc
 
@@ -1527,11 +1530,16 @@ def union_items(data, profiles, only):
     return [it for it in data["items"] if it["id"] in wanted]
 
 
-def guide_hint(data, profiles, items):
-    """`guide --profile P` for each profile that holds one of `items` (guide takes one profile)."""
+def full_cmd(root, *rest):
+    """A stage.py command line to copy and paste as it is (DEV 2026-12-15: "`download` again" was not enough)."""
+    return shlex.join(["python3", str(Path(__file__).resolve()), "--root", str(root), *rest])
+
+
+def guide_hint(data, profiles, items, root):
+    """The `guide --profile P` command for each profile that holds one of `items` (guide takes one profile)."""
     ids = {it["id"] for it in items}
     hit = [p for p in profiles if ids & {it["id"] for it in select_items(data, p, None)}] or profiles[:1]
-    return " then ".join(f"`guide --profile {p}`" for p in hit)
+    return " then ".join(f"`{full_cmd(root, 'guide', '--profile', p)}`" for p in hit)
 
 
 def job_hand_step(job, error):
