@@ -288,7 +288,9 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       `./make-stick.py --profile usb512 --practice --boot`, and check:
       1. No grey "Connection Established ... connected to the wifi network Emergency-Info" pop-up after start-up.
       2. Firefox: no puzzle piece right of Print, and no separate "Emergency Info — Mozilla Firefox" title bar
-         above the tabs (the tabs and window buttons share one row).
+         above the tabs (the tabs and window buttons share one row; the 2026-12-16 rebuild still had it, now
+         fixed by starting Firefox with its own title bar, [GUESS]: if the window looks odd, e.g. no buttons or
+         a double border, say so).
       3. Home page at Text size Extra large: the search box shows the whole "Search or ask: how do I clean a cut?"
          (the buttons may sit under it).
       4. Help now page, Ctrl+P: the preview says 1 sheet.

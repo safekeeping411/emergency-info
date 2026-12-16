@@ -156,7 +156,14 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   tabs in the window title bar (DEV: "the area at the top ... is wasted space"); the home search box wraps its
   buttons under it rather than cutting off its example, now "Search or ask: how do I clean a cut?"; Help now
   prints at 9pt with 10 mm margins so the nine cards and the Portugal line fit one sheet. PR: this thread's
-  VM-check fixes PR.
+  VM-check fixes PR. The rebuild still showed xfwm4's title bar ("tabs in the title bar" alone does not hide it
+  under xfwm4, Mozilla bug 1681356), so `open-home.sh` starts Firefox with `MOZ_GTK_TITLEBAR_DECORATION=client`
+  (Firefox draws its own window buttons in the tab row). Rejected: xfwm4's "hide the title of maximized windows",
+  which would take the buttons off every maximized window. PR: this thread's title bar PR.
+- **[DEV]** 2026-12-16: Firefox stays a normal window, not full screen or kiosk; the Help now page gets one line,
+  "On the laptop: press F11 for full screen, and F11 again to go back" (not printed). Reason: full screen hides
+  Back, the tabs our PDFs and maps open in, and the bottom panel, with no visible way out. Rejected: full screen
+  by default; the tip in START-HERE.pdf too. PR: this thread's title bar PR.
 - **[DEV + GUESS]** 2026-12-16 (DEV's "yes" to the usb512 VM check polish list b-n): Project Gutenberg classes are
   named "Medicine books (Project Gutenberg)" (just "Medicine" on the Gutenberg card); "wikiHow" without its
   slogan; our own Wikisource description (Kiwix's says "an library"); Military Medicine shows our Medical icon

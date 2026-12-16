@@ -198,6 +198,12 @@ if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Pref
 else
     bad "Firefox keeps a separate title bar above its tabs"
 fi
+# ... which under xfwm4 takes Firefox's own (client-side) window decoration (DEV VM check 2026-12-16).
+if grep -q '^MOZ_GTK_TITLEBAR_DECORATION=client firefox ' "$REPO/phase2/rootfs/usr/local/lib/emergency-info/open-home.sh"; then
+    ok "open-home.sh starts Firefox with its own title bar"
+else
+    bad "open-home.sh starts Firefox under xfwm4's title bar"
+fi
 # ... and shows no bookmarks bar: its two links are on the pages themselves (DEV VM check n, 2026-12-16).
 if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]; sys.exit(p["DisplayBookmarksToolbar"] != "never" or p["Preferences"]["browser.toolbars.bookmarks.visibility"]["Value"] != "never" or any(b["Placement"] == "toolbar" for b in p["Bookmarks"]))' \
      "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
