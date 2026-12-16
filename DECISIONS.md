@@ -36,6 +36,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    pop-up, no puzzle piece, tabs in the title bar, the whole example text in the home search box at Extra large,
    and Help now prints on one sheet in Firefox (checked in Chromium only). Suggested: A12 - yes, seen in the next
    `--practice --boot`.
+13. The big English Wikipedia books (top 1M, Simple English) have the same Kiwix start page
+   ("User:The other Kiwix guy/Landing") as the full one, so they open our start page too, and kiwix-serve's
+   `/random?content=` opens a random article (Look, 2026-12-16). Suggested: A13 - yes, seen in the next
+   `--practice --boot`.
 
 ## Build (make-stick)
 
@@ -123,7 +127,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   boot menu and wallpaper. `graphics/make_icons.py` makes every copy. [GUESS: the Mac drive icon may not show on
   exFAT.] PR: this thread's look PR.
 - **[DEV + GUESS]** 2026-12-15: Firefox gets a trimmed toolbar, not kiosk mode: tabs, Back, Forward, Reload,
-  Home, address bar, zoom, Print, Downloads, and the bookmarks bar with our two links; no account, Firefox
+  Home, address bar, zoom, Print, Downloads, and the bookmarks bar with our two links (dropped 2026-12-16,
+  below); no account, Firefox
   View, extensions, sidebar, separate search box, new-tab tiles, suggestions or AI features. The address bar
   searches our own search page. Rejected: kiosk mode (no address bar or tabs; our top bar would be the only
   way around). [GUESS: the toolbar layout pref `browser.uiCustomization.state` set as a default holds across
@@ -150,8 +155,21 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   are off (it read as if the laptop joined someone's WiFi); Firefox hides the extensions button and draws its
   tabs in the window title bar (DEV: "the area at the top ... is wasted space"); the home search box wraps its
   buttons under it rather than cutting off its example, now "Search or ask: how do I clean a cut?"; Help now
-  prints at 9pt with 10 mm margins so the nine cards and the Portugal line fit one sheet. Open: dropping the
-  bookmarks bar (DEV to decide). PR: this thread's VM-check fixes PR.
+  prints at 9pt with 10 mm margins so the nine cards and the Portugal line fit one sheet. PR: this thread's
+  VM-check fixes PR.
+- **[DEV + GUESS]** 2026-12-16 (DEV's "yes" to the usb512 VM check polish list b-n): Project Gutenberg classes are
+  named "Medicine books (Project Gutenberg)" (just "Medicine" on the Gutenberg card); "wikiHow" without its
+  slogan; our own Wikisource description (Kiwix's says "an library"); Military Medicine shows our Medical icon
+  (Kiwix's picture is cut-off text); topic pages list the most useful books first (`BOOK_ORDER` in
+  `build_pages.py`: Medical starts with the Medical Library, MedlinePlus, WikiMed and the medicine labels,
+  Project Gutenberg last; the Wikipedia page lists its wikis first, biggest first); search hides Wikipedia
+  disambiguation and category pages and moves matches like "(band)", "(film)" or "(novel)" to the end of a
+  book's results; the big English Wikipedia books (full, top 1M, Simple) open a start page of ours (a search box
+  for that book, a random article, and Kiwix's own start page) instead of "User:The other Kiwix guy/Landing";
+  the Browse Wikisource filter shows names starting with the word first, then the biggest groups; Firefox shows no
+  bookmarks bar (both links are on the pages; the two bookmarks stay in the Bookmarks menu). [GUESS: the top 1M
+  and Simple English books have the same Kiwix landing page as the full one.] Rejected: keeping Kiwix's names
+  and pictures as they are. PR: this thread's VM-check polish PR.
 
 ## Working method
 
@@ -189,6 +207,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Content (manifest)
 
+- **[DEV]** 2026-12-16: the FDA medicine labels book (`med-fda-drug-labels`) is 28 MB in the manifest, as the
+  booted usb512 practice image showed, not the 300 MB guess (every profile 0.27 GB smaller). Whether 28 MB is the
+  whole book is a TODO check. PR: this thread's VM-check polish PR.
 - **[DEV]** 2026-12-15: the FCC rules item (47 CFR Parts 97 and 95) downloads through govinfo's link service
   (`https://www.govinfo.gov/link/cfr/47/97?link-type=pdf`), which redirects to the newest yearly CFR edition,
   so no one has to bump the year. Rejected: bumping the year by hand each edition. PR: this thread's PR.

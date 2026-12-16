@@ -283,7 +283,7 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       64 GB stick (the boot partitions cannot move nearer the start).
 - [ ] Any laptop with both UEFI and legacy (CSM) on may start the stick in legacy mode if its boot order prefers
       it. Harmless (same system); just note the laptop if you see it.
-- [ ] **VM-check fixes, next practice boot** (about 10 minutes; the usb512 VM check of 2026-12-16 passed steps 1-22
+- [ ] **VM-check fixes, next practice boot** (about 20 minutes; the usb512 VM check of 2026-12-16 passed steps 1-22
       and found the fixes below; DECISIONS.md open guess 12). Pull claude-project, then
       `./make-stick.py --profile usb512 --practice --boot`, and check:
       1. No grey "Connection Established ... connected to the wifi network Emergency-Info" pop-up after start-up.
@@ -296,6 +296,17 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          own title, not "Psychological First Aid ..." (needs the index run that make-stick does).
       6. Home page, "Wikis and collections": a "Browse Wikisource by author or subject" line under Wikisource; and
          "How to use this drive (START-HERE.pdf)" above the footer and at the top of the PDF shelf: both open.
+      7. Firefox: no bookmarks bar under the address bar.
+      8. Medical page, Books: Medical Library, MedlinePlus and WikiMed come first, "Medicine books (Project
+         Gutenberg)" near the end; Military Medicine shows a red-cross case icon, not cut-off text.
+      9. Wikipedia page, Books: Wikipedia, Wiktionary and the other wikis first. Open Wikipedia: our start page
+         with a search box (search `water purification`), "Open a random article" (DEV open guess 13) and
+         "Open the book's own start page".
+      10. Home page, "Wikis and collections": "wikiHow" (no slogan); the Gutenberg card says "Medicine", not
+         "Project Gutenberg Library".
+      11. Search `mercury`: no "(disambiguation)" result; band, film or album matches come last in a book.
+      12. Browse Wikisource, filter `american`: "American ..." groups first, biggest first; "African-American
+         ..." further down.
 - [ ] **New look and Kids, on a real laptop and a phone** (about 15 minutes; passed in the VM 2026-12-16):
       1. Real laptop: boot splash, boot menu, desktop and Firefox toolbar as in the VM; note anything different.
       2. Phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
@@ -326,14 +337,6 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
 
 Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses").
 
-- [ ] Polish from the usb512 VM check (2026-12-16), each a yes/no: a) put the real medicine labels book size
-      (28 MB seen) in the manifest; b) "Medicine books (Project Gutenberg)" instead of "Project Gutenberg Library:
-      Project Gutenberg books: Medicine"; c) our own icon for "Military Medicine" (Kiwix's is cut-off text); d) most
-      useful books first in the Medical page's Books list; f) "wikiHow" without Kiwix's slogan; g) hide Wikipedia
-      disambiguation pages in search and move off-topic matches down; h) a cleaner start page for our Wikipedia
-      links (Kiwix's says "User:The other Kiwix guy/Landing"); i) wikis first in the Wikipedia page's Books list;
-      j) our own Wikisource description (Kiwix's has a typo); k) Browse Wikisource filter: names starting with the
-      word, biggest groups first; n) drop Firefox's bookmarks bar (both links are on the pages).
 
 
 ## Build work

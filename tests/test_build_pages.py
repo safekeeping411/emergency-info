@@ -951,6 +951,69 @@ console.log(JSON.stringify(out));
         self.assertIn(">Medicine books (Project Gutenberg)</a>", medical)
         self.assertNotIn("Project Gutenberg Library", medical)
 
+    def test_topic_books_most_useful_first(self):
+        # DEV 2026-12-16 (VM check d, i): the Medical page's Books list was by file name (Physical Fitness Q&A
+        # second); the Wikipedia page's put Biology Q&A and Gutenberg above Wikipedia.
+        for rel, size in (("01-medical/fitness.stackexchange.com_en_all_2026-01.zim", 1),
+                          ("01-medical/gutenberg_en_lcc-r_2026-01.zim", 1),
+                          ("01-medical/medlineplus.gov_en_all_2025-01.zim", 1),
+                          ("01-medical/aaa-unknown_en_2026-01.zim", 1),
+                          ("01-medical/zimgit-medicine_en_2024-08.zim", 1),
+                          ("05-wikipedia/biology.stackexchange.com_en_all_2026-01.zim", 5),
+                          ("05-wikipedia/gutenberg_en_lcc-f_2026-01.zim", 5),
+                          ("05-wikipedia/wiktionary_en_all_nopic_2026-01.zim", 20),
+                          ("05-wikipedia/wikipedia_en_all_maxi_2026-01.zim", 90)):
+            self.make(rel, b"x" * size)
+        self.build()
+
+        def books(page):
+            part = page[page.index('<h2 class="part">Books</h2>'):]
+            return re.findall(r'<li class="row" data-kind="book">.*?<a href="[^"]*(?:#|start-)([^"#]+?)(?:\.html)?">',
+                              part[:part.index("</section>")])
+        self.assertEqual(books(self.read("medical.html")),
+                         ["zimgit-medicine_en_2024-08", "medlineplus.gov_en_all_2025-01",
+                          "fitness.stackexchange.com_en_all_2026-01", "gutenberg_en_lcc-r_2026-01",
+                          "aaa-unknown_en_2026-01"])      # a book not in BOOK_ORDER comes last
+        self.assertEqual(books(self.read("wikipedia.html")),
+                         ["wikipedia_en_all_maxi_2026-01", "wiktionary_en_all_nopic_2026-01",
+                          "gutenberg_en_lcc-f_2026-01", "biology.stackexchange.com_en_all_2026-01"])
+
+    def test_military_medicine_gets_our_icon(self):
+        # DEV 2026-12-16 (VM check c): Kiwix's picture for Military Medicine is cut-off text.
+        self.make("01-medical/irp.fas.org_en_military-medicine_2026-10.zim")
+        self.make("01-medical/medlineplus.gov_en_all_2025-01.zim")
+        self.build()
+        for page in ("medical.html", "index.html"):
+            html = self.read(page)
+            row = re.search(r'<span class="logo own" data-l="">(<svg.*?</svg>)</span>', html)
+            self.assertTrue(row, page)
+            self.assertEqual(row.group(1), build_pages.icon("medical", 22 if page == "medical.html" else 18))
+            self.assertNotIn("illustration/irp.fas.org", html)
+            self.assertIn("illustration/medlineplus.gov_en_all_2025-01", html)     # other books keep theirs
+
+    def test_wikipedia_opens_our_start_page(self):
+        # DEV 2026-12-16 (VM check h): Kiwix's start page of the big Wikipedia says "User:The other Kiwix
+        # guy/Landing". Our links open a start page of ours with a search box for that book.
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-01.zim")
+        self.make("01-medical/wikipedia_en_medicine_maxi_2026-01.zim")
+        stale = self.out / "start-wikipedia_en_top1m_nopic_2025-01.html"
+        stale.parent.mkdir(parents=True, exist_ok=True)
+        stale.write_text("old")
+        self.build()
+        home, wiki = self.read("index.html"), self.read("wikipedia.html")
+        for page in (home, wiki):
+            self.assertIn('href="/start-wikipedia_en_all_maxi_2026-01.html"', page)
+            self.assertNotIn('href="/kiwix/viewer#wikipedia_en_all_maxi_2026-01"', page)
+        self.assertIn('href="/kiwix/viewer#wikipedia_en_medicine_maxi_2026-01"', self.read("medical.html"))
+        start = self.read("start-wikipedia_en_all_maxi_2026-01.html")
+        self.assertIn('<form class="search" action="/kiwix/search" method="get" role="search">', start)
+        self.assertIn('<input type="hidden" name="books.name" value="wikipedia_en_all_maxi_2026-01">', start)
+        self.assertIn('name="pattern"', start)
+        self.assertIn('href="/kiwix/random?content=wikipedia_en_all_maxi_2026-01"', start)
+        self.assertIn('href="/kiwix/viewer#wikipedia_en_all_maxi_2026-01"', start)
+        self.assertFalse(stale.exists())
+        self.assertFalse((self.out / "start-wikipedia_en_medicine_maxi_2026-01.html").exists())
+
     def test_tidy_book_names(self):
         # DEV 2026-12-16 (VM check f, j): wikiHow without Kiwix's slogan, Wikisource without the typo; search.js
         # gets Kiwix's own title too, to rename the book on its results.

@@ -19,7 +19,7 @@
     "AutofillAddressEnabled": false,
     "AutofillCreditCardEnabled": false,
     "NoDefaultBookmarks": true,
-    "DisplayBookmarksToolbar": "always",
+    "DisplayBookmarksToolbar": "never",
     "DisplayMenuBar": "default-off",
     "SearchBar": "unified",
     "NewTabPage": false,
@@ -44,7 +44,7 @@
     "Preferences": {
       "browser.tabs.firefox-view": {"Value": false, "Status": "default"},
       "browser.uiCustomization.state": {"Status": "default", "Value": "{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[],\"nav-bar\":[\"back-button\",\"forward-button\",\"stop-reload-button\",\"home-button\",\"urlbar-container\",\"zoom-controls\",\"print-button\",\"downloads-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[\"tabbrowser-tabs\",\"new-tab-button\",\"alltabs-button\"],\"vertical-tabs\":[],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"save-to-pocket-button\",\"developer-button\",\"screenshot-button\",\"firefox-view-button\",\"fxa-toolbar-menu-button\",\"sidebar-button\"],\"dirtyAreaCache\":[],\"currentVersion\":23,\"newElementCount\":0}"},
-      "browser.toolbars.bookmarks.visibility": {"Value": "always", "Status": "default"},
+      "browser.toolbars.bookmarks.visibility": {"Value": "never", "Status": "default"},
       "extensions.unifiedExtensions.button.always_visible": {"Value": false, "Status": "default"},
       "browser.tabs.inTitlebar": {"Value": 1, "Status": "default"},
       "browser.download.autohideButton": {"Value": true, "Status": "default"},
@@ -61,8 +61,8 @@
       "browser.aboutConfig.showWarning": {"Value": false, "Status": "default"}
     },
     "Bookmarks": [
-      {"Title": "Emergency information", "URL": "http://localhost/", "Placement": "toolbar"},
-      {"Title": "PDF books", "URL": "http://localhost/pdfs.html", "Placement": "toolbar"}
+      {"Title": "Emergency information", "URL": "http://localhost/", "Placement": "menu"},
+      {"Title": "PDF books", "URL": "http://localhost/pdfs.html", "Placement": "menu"}
     ]
   }
 }
