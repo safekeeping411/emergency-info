@@ -634,6 +634,12 @@ console.log(JSON.stringify(out));
         # Nothing on the pages is sized in px but the body text, the icons and borders: em everywhere else.
         sizes = re.findall(r"font-size: ([0-9.]+)px", css)
         self.assertEqual(sorted(set(sizes)), ["17", "19", "20", "23", "24", "28"])
+        # DEV VM check 2026-12-16: at Extra large the home search box cut its example text off ("how do I clean");
+        # now the buttons wrap under the box, which keeps room for the whole text.
+        self.assertIn(".hero .search { flex-wrap: wrap; }", css)
+        self.assertIn(".hero .search input { flex: 1 1 26em; }", css)
+        # ... and a shorter example that fits a phone's box too.
+        self.assertIn('placeholder="Search or ask: how do I clean a cut?"', self.read("index.html"))
 
     def test_print_layout(self):
         # DEV A1 2026-12-13: a clean print layout: Day colours on white, one text size, no bar or buttons; the Help
@@ -653,7 +659,11 @@ console.log(JSON.stringify(out));
                       "grid-template-columns: repeat(3, minmax(0, 1fr));", pcss)
         self.assertIn("body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top", pcss)
         self.assertIn(".js-only, html.js .js-only,", pcss)                    # no Text size / Print buttons
-        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }", pcss)
+        # 9pt, 10 mm margins and tighter steps (DEV VM check 2026-12-16): with the Portugal numbers line the nine cards
+        # went onto a second sheet at 9.5pt and 12 mm (Firefox and Chromium, Letter); now one sheet with about 4% spare.
+        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }", pcss)
+        self.assertIn("@page { margin: 10mm; }", pcss)
+        self.assertIn("body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }", pcss)
 
     def test_home_page_one_box_searches_or_asks(self):
         # DEV 2026-12-13: one box with "Search everything" and "Ask a question" (the concept's search hero).
@@ -812,11 +822,37 @@ console.log(JSON.stringify(out));
         rows = re.findall(r'<li class="row"[^>]*>.*?<a href="([^"]+)"', wiki)
         at = rows.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09")
         self.assertEqual(rows[at + 1], "/wikisource.html")
+        # DEV VM check 2026-12-16 (hard to find again): the home page's Wikis card has it right under Wikisource,
+        # with a book icon, and it is not counted as a book.
+        home = self.read("index.html")
+        card = home[home.index('id="k-wikis"'):]
+        card = card[:card.index("</section>")]
+        links = re.findall(r'<li><a href="([^"]+)"', card)
+        self.assertEqual(links[links.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09") + 1], "/wikisource.html")
+        self.assertIn(build_pages.BROWSE_LINE, card)
+        self.assertIn('<span class="count">3 books</span>', card)
         # Only browse.json (from `stage.py index`, only what is in the book) counts: the raw download shows no row.
         (self.content / "05-wikipedia/wikisource-browse/browse.json").unlink()
         self.make("05-wikipedia/wikisource-browse/categories.json.gz", b"{}")
         self.build()
         self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
+        self.assertNotIn("/wikisource.html", self.read("index.html"))
+
+    def test_start_here_linked_from_home_and_pdf_shelf(self):
+        # DEV 2026-12-16 (VM check: no page linked the drive's guide): bottom of the home page, top of the PDF shelf.
+        self.make("01-medical/a.zim")
+        self.make("03-repair/b.pdf")
+        self.build()
+        self.assertNotIn(build_pages.START_LINE, self.read("index.html"))     # no guide on the drive: no link
+        self.make("START-HERE.pdf")
+        self.build()
+        link = f'<a href="/files/START-HERE.pdf">'
+        home = self.read("index.html")
+        self.assertIn(link, home)
+        self.assertLess(home.index(build_pages.START_LINE), home.index("<footer>"))
+        shelf = self.read("pdfs.html")
+        self.assertIn(link, shelf)
+        self.assertLess(shelf.index(build_pages.START_LINE), shelf.index('<h2 class="part"'))
 
     def test_browse_wikisource_needs_lists_and_book(self):
         self.make("05-wikipedia/wikisource_en_all_nopic_2026-09.zim")

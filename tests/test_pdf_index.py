@@ -137,6 +137,23 @@ class PureHelpers(unittest.TestCase):
         self.assertIs(pdf_index.item_for("01-medical/pdf/hesperian/x.pdf", items), items[1])
         self.assertIsNone(pdf_index.item_for("03-repair/x.pdf", items))
 
+    def test_item_for_shared_dest_follows_the_link(self):
+        # DEV VM check 2026-12-16: two items share 01-medical/pdf/; the Red Cross manual was named after the first
+        # one (Psychological First Aid). The staging link points into downloads/<item id>/, which names the item.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root / "downloads" / "med-redcross-fa-manual"
+            store.mkdir(parents=True)
+            (store / "redcross.pdf").write_bytes(b"%PDF")
+            content = root / "staging" / "usb64" / "info_partition"
+            (content / "01-medical" / "pdf").mkdir(parents=True)
+            os.symlink(os.path.relpath(store / "redcross.pdf", content / "01-medical" / "pdf"),
+                       content / "01-medical" / "pdf" / "redcross.pdf")
+            items = [{"id": "med-psych-first-aid", "dest": "01-medical/pdf/"},
+                     {"id": "med-redcross-fa-manual", "dest": "01-medical/pdf/"}]
+            self.assertIs(pdf_index.item_for("01-medical/pdf/redcross.pdf", items, content), items[1])
+            self.assertIs(pdf_index.item_for("01-medical/pdf/redcross.pdf", items), items[0])   # no folder: first
+
     def test_pretty_name(self):
         self.assertEqual(pdf_index.pretty("01-medical/where-there-is_no_doctor.pdf"), "where there is no doctor")
         self.assertEqual(pdf_index.fallback_title("USDA canning (8 PDFs)", "04-food/guide-1.pdf"),

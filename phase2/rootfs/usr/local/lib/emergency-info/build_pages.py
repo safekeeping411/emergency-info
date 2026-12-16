@@ -92,6 +92,19 @@ APPS_FOLDER = "00-apps"
 MAP_PAGE = "02-maps/viewer/index.html"   # the street map page (separate TODO); linked only when present
 FILES_URL = "/files/"
 PERMISSIONS = "PERMISSIONS.txt"       # at the top of the drive; written by content/stage.py link
+# The drive's own guide (usb/start-here/), linked at the bottom of the home page and the top of the PDF shelf
+# (DEV 2026-12-16: no page linked it, so a phone on the hotspot could not reach it).
+START_HERE = "START-HERE.pdf"
+START_LINE = "How to use this drive (START-HERE.pdf)"
+
+
+def start_here_link(content):
+    """The "How to use this drive" line, or "" when the drive has no START-HERE.pdf."""
+    pdf = Path(content) / START_HERE
+    if not pdf.is_file():
+        return ""
+    return (f'<p class="alllist starthere"><a href="{file_url(pdf, content)}">{icon("doc", 18)}'
+            f"{html.escape(START_LINE)}</a></p>")
 KIWIX_URL = "/kiwix/"
 START_HERE_LIST = "start-here.json"      # per topic folder, from `stage.py link` (manifest `start_here`)
 TITLES_LIST = "titles.json"              # per topic folder, from `stage.py link` (manifest `title`, `about`)
@@ -110,6 +123,7 @@ WIKISOURCE_FILES = ("browse.json",)
 WIKISOURCE_PREFIX = "wikisource_en_all_"
 WIKISOURCE_TITLE = "Browse Wikisource"
 WIKISOURCE_LEAD = "Authors and works by era, genre, nationality, subject and type"
+BROWSE_LINE = "Browse Wikisource by author or subject"
 # The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
 # and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
 ICON_FILES = ("icon-96.png", "icon-180.png")
@@ -340,6 +354,10 @@ section[id], h3[id], h2[id], a[id] { scroll-margin-top: 5.5em; }   /* a jump to 
 .search button.second { background: var(--subtle); color: var(--text); border-color: var(--line2); }
 .search button.second:hover { background: var(--hover); }
 .search input, .search button { min-height: 2.4em; }
+/* The home page's box keeps its whole example text: at Large / Extra large (and on phones) the buttons move under
+   it instead of cutting the text off (DEV VM check 2026-12-16). */
+.hero .search { flex-wrap: wrap; }
+.hero .search input { flex: 1 1 26em; }
 .hero { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0.8em;
         margin: 0.4em 0 1em; box-shadow: var(--shadow); }
 .hero .search { margin: 0; }
@@ -604,24 +622,24 @@ _DAY_COLOURS = CSS.split(":root {", 1)[1].split("}", 1)[0]
 PRINT_CSS = ("""
 @media print {
   :root[data-theme="dark"] {""" + _DAY_COLOURS + """}
-  @page { margin: 12mm; }
+  @page { margin: 10mm; }
   html body, :root[data-text] body { font-size: 12pt; background: #fff; }
   * { box-shadow: none !important; }
   .crumbs, .filter, .js-only, html.js .js-only, footer, .back { display: none !important; }
   .card, .helpnow, .emergency, ul.tiles > li, ul.list li { break-inside: avoid; }
-  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }
+  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }
   body.helpsheet main { max-width: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 3mm; align-items: start; }
+                    gap: 2.5mm; align-items: start; }
   body.helpsheet main > :not(.emergency) { grid-column: 1 / -1; }
   body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top, body.helpsheet .eico { display: none; }
   body.helpsheet .pagehead { margin: 0; }
   body.helpsheet .pagehead h1 { font-size: 1.7em; }
   body.helpsheet .badge.big { width: 2.2em; height: 2.2em; }
-  body.helpsheet p.call { margin: 0; padding: 0.3em 0.8em; font-size: 1.2em; }
+  body.helpsheet p.call { margin: 0; padding: 0.25em 0.8em; font-size: 1.1em; }
   body.helpsheet .emergency { margin: 0; padding: 0.3em 0.7em 0.4em; border: 1px solid #999; border-left: 4px solid var(--red); }
   body.helpsheet .emergency h2 { font-size: 1.2em; padding-right: 0; margin: 0.1em 0 0.2em; }
   body.helpsheet ol.steps { margin: 0; }
-  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.3em 0; }
+  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }
   body.helpsheet ol.steps li::before { width: 1.45em; height: 1.45em; }
   .helpnow, p.call, ol.steps li::before, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -1129,9 +1147,11 @@ def collection_of(name):
     return "other"
 
 
-def collections(found, books):
+def collections(found, books, browse=False):
     """[(key, title, what, icon, colour, [(url, title, logo url, letter, size)], total size)], only groups with
-    books. Wikis are listed biggest first (Wikipedia on top); the others by title."""
+    books. Wikis are listed biggest first (Wikipedia on top); the others by title. browse: the drive has Browse
+    Wikisource, which gets its own line right under the Wikisource book (DEV VM check 2026-12-16: it was only
+    on the Wikipedia page, hard to find again)."""
     groups = {key: [] for key, *_ in COLLECTIONS}
     for key, *_ in SECTIONS:
         for zim in found[key]["zims"]:
@@ -1153,6 +1173,9 @@ def collections(found, books):
             listed.append((kiwix_url(info["name"]), label, logo, letter, file_size(zim)))
         if key == "wikis":
             listed.sort(key=lambda b: (-b[4], b[1].lower()))
+            ws = next((i for i, b in enumerate(listed) if b[0].startswith(kiwix_url(WIKISOURCE_PREFIX))), None)
+            if browse and ws is not None:
+                listed.insert(ws + 1, ("/wikisource.html", BROWSE_LINE, "", "", 0, "extra"))
         else:
             listed.sort(key=lambda b: b[1].lower())
         out.append((key, title, what, ico, colour, listed, sum(b[4] for b in listed)))
@@ -1164,13 +1187,16 @@ def book_row(url, title, logo, letter):
     letter, which shows when the book has no picture."""
     esc = html.escape
     img = f'<img src="{logo}" alt="" loading="lazy" onerror="this.remove()">' if logo else ""
+    if not logo and not letter:      # a page of ours, not a book (Browse Wikisource): a book icon
+        img = icon("book", 18)
     return (f'<li><a href="{url}"><span class="logo" data-l="{esc(letter)}">{img}</span>'
             f"<span>{esc(title)}</span></a></li>")
 
 
 def collection_card(key, title, what, ico, colour, listed, total):
     esc = html.escape
-    count = f"{len(listed)} book" + ("" if len(listed) == 1 else "s")
+    books_n = sum(1 for b in listed if len(b) == 5)      # not the Browse Wikisource line
+    count = f"{books_n} book" + ("" if books_n == 1 else "s")
     rows = [book_row(*b[:4]) for b in listed]
     more = ""
     if len(rows) > SHOW_BOOKS:
@@ -1406,13 +1432,13 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if books:
         parts.append('<section class="hero" aria-label="Search and ask">'
                      '<form class="search" action="/search.html" method="get" role="search">'
-                     '<input type="search" id="q" name="q" placeholder="Search or ask (for example: how do I clean a cut?)" aria-label="Search everything, or ask a question">'
+                     '<input type="search" id="q" name="q" placeholder="Search or ask: how do I clean a cut?" aria-label="Search everything, or ask a question">'
                      '<button type="submit">Search everything</button>'
                      '<button type="submit" class="second" formaction="/ask.html">Ask a question</button>'
                      f"</form>{mapline}</section>")
     # Topics with nothing on this drive share one short line under the cards instead of empty cards
     # (DEV A1 2026-12-10, home page item 7).
-    groups = collections(found, books)
+    groups = collections(found, books, browse=bool(wikisource_browse(content, found, books)))
     cards_html, missing = [], []
     for key, folder, title, blurb in SECTIONS:
         entry = found[key]
@@ -1474,6 +1500,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     # PERMISSIONS.txt (stage.py link) lists what may not be shared outside the household (DEV 2026-12-06).
     permissions = (f' &middot; <a href="{FILES_URL}{PERMISSIONS}">About permissions</a>'
                    if (content / PERMISSIONS).is_file() else "")
+    parts.append(start_here_link(content))
     parts.append(f'<footer><p><a href="{FILES_URL}">Every file on the drive</a> &middot; '
                  f'<a href="/pdfs.html">All PDF guides</a>{permissions}</p>'
                  f"<p>Page made {esc(time.strftime('%Y-%m-%d %H:%M'))} from what is on this drive.</p>"
@@ -1747,7 +1774,7 @@ def pdf_shelf(content, found):
     size = sum(file_size(p) for key, *_ in SECTIONS for p in found[key]["pdfs"])
     lead = f"{count} PDF guide" + ("" if count == 1 else "s") + (f" · {size_text(size)}" if size else "")
     lead += ". Open one to read it here; Save keeps a copy on this device."
-    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1)]
+    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1), start_here_link(content)]
     jumps = [f'<a href="/pdfs.html#{section_id(key)}">{icon(TOPIC_LOOK[key][0], 16)}{esc(title)}</a>'
              for key, _f, title, _b in SECTIONS if found[key]["pdfs"]]
     if len(jumps) > 1:
