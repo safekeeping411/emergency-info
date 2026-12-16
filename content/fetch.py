@@ -64,6 +64,7 @@ import threading
 import time
 import zipfile
 from base64 import b64decode
+from datetime import date
 from hashlib import sha256, sha512
 from pathlib import Path
 from urllib import robotparser
@@ -1177,33 +1178,86 @@ def openaddresses_jobs(net, entry):
 
 
 def wikisource_jobs(net, entry):
-    """One folder Job: categories.json for the "Browse Wikisource" page (content/wikisource_browse.py), read
-    from the MediaWiki API one request at a time with a pause between requests. `wikisource:` is the API URL;
-    `depth`, `max_cats` and `pause` may override the module's defaults."""
+    """One folder Job: categories.json.gz for the "Browse Wikisource" page (content/wikisource_browse.py).
+    `wikisource:` is the Wikimedia dumps folder (DEV 2026-12-16: three SQL dumps, about 320 MB, kept in
+    work/wikisource-dumps/<dump date>/ and read locally, every category below the Explore Wikisource lists) or,
+    as a fallback, a MediaWiki API address ending in api.php (one request a second; `depth`, `max_cats`, `pause`).
+    The stored folder is built again once it is `max_age_days` old (default 30), from the newest dumps."""
     import wikisource_browse                      # standard library only; imported here like the other builders
-    api = entry["wikisource"]
+    url = entry["wikisource"]
     name = entry.get("save_as") or wikisource_browse.FOLDER
-    depth = int(entry.get("depth", wikisource_browse.DEPTH))
-    max_cats = int(entry.get("max_cats", wikisource_browse.MAX_CATS))
-    pause = float(entry.get("pause", wikisource_browse.PAUSE))
+    max_age = int(entry.get("max_age_days", wikisource_browse.MAX_AGE_DAYS))
+
+    def log(message):
+        print(message, flush=True)
+        phase(f"Wikisource category lists: {message.strip()}")
+
+    if url.rstrip("/").endswith("api.php"):
+        depth = int(entry.get("depth", wikisource_browse.DEPTH))
+        max_cats = int(entry.get("max_cats", wikisource_browse.MAX_CATS))
+        pause = float(entry.get("pause", wikisource_browse.PAUSE))
+
+        def build(part):
+            log(f"    reading Wikisource's category lists from its API ({depth} levels, at most {max_cats} "
+                f"categories, one request every {pause:g} s)")
+            return wikisource_browse.crawl(net.text, api=url, depth=depth, max_cats=max_cats, pause=pause, log=log)
+        how = "the Wikisource API"
+    else:
+        depth = int(entry["depth"]) if entry.get("depth") is not None else None
+        folder = url if url.endswith("/") else url + "/"
+        listing = net.text(folder)
+        dates = {t: wikisource_browse.dump_date(listing, t) for t in wikisource_browse.DUMP_TABLES}
+        if not all(dates.values()):
+            raise RuntimeError(f"{folder} does not list every dump file ({', '.join(wikisource_browse.DUMP_TABLES)})")
+        stamp = max(dates.values())
+
+        def build(part):
+            top = net.work / "wikisource-dumps"
+            here = top / stamp
+            here.mkdir(parents=True, exist_ok=True)
+            files = {}
+            for n, table in enumerate(wikisource_browse.DUMP_TABLES, 1):
+                fname = wikisource_browse.DUMP_FILE.format(table=table)
+                dest = here / fname
+                if not dest.is_file():
+                    log(f"    {n} of {len(wikisource_browse.DUMP_TABLES)}: downloading {fname}")
+                    tmp = dest.with_name(fname + ".part")
+                    rc = net.download(folder + fname, tmp, True)
+                    with open(tmp, "rb") as f:
+                        ok = rc == 0 and f.read(2) == b"\x1f\x8b"
+                    if not ok:
+                        raise RuntimeError(f"download of {folder + fname} failed (curl exit {rc}); run download again")
+                    os.replace(tmp, dest)
+                files[table] = dest
+            for old in top.iterdir():             # older dumps are not needed any more
+                if old.is_dir() and old.name != stamp:
+                    shutil.rmtree(old, ignore_errors=True)
+            return wikisource_browse.from_dumps(files, depth=depth, log=log, fetched=stamp)
+        how = f"the Wikimedia dumps of {stamp}"
 
     def make(part, quiet):
-        print(f"    reading Wikisource's category lists ({depth} levels, at most {max_cats} categories, "
-              f"one request every {pause:g} s)", flush=True)
-        def log(message):
-            print(message, flush=True)
-            phase(f"Wikisource category lists: {message.strip()}")
-        phase(f"Wikisource category lists: started (about {max_cats} requests at most, {pause:g} s apart)")
-        data = wikisource_browse.crawl(net.text, api=api, depth=depth, max_cats=max_cats, pause=pause, log=log)
+        phase(f"Wikisource category lists: started, from {how}")
+        data = build(part)
         cats, pages = wikisource_browse.count(data)
         if not pages:
-            raise RuntimeError(f"no pages found under the Explore Wikisource categories at {api}")
-        print(f"    {cats} categories, {pages} authors and works", flush=True)
+            raise RuntimeError(f"no pages found under the Explore Wikisource categories in {how}")
+        log(f"    {cats} categories, {pages} authors and works")
         part.mkdir(parents=True, exist_ok=True)
         wikisource_browse.write_json(data, part / wikisource_browse.RAW)
-    return [Job(name, make, url=api, folder=True,
-                note=f"Wikisource category lists ({wikisource_browse.ROOTS[0][0]} and {wikisource_browse.ROOTS[1][0]} "
-                     "by era, genre, nationality, subject and type) for the Browse Wikisource page")]
+
+    def stale(folder):
+        try:
+            made = wikisource_browse.read_json(Path(folder) / wikisource_browse.RAW)["fetched"]
+            age = (date.today() - date.fromisoformat(made)).days
+        except (OSError, ValueError, KeyError, TypeError):
+            return f"no readable {wikisource_browse.RAW}"
+        return f"its lists are {age} days old (more than {max_age})" if age > max_age else ""
+
+    job = Job(name, make, url=url, folder=True,
+              note=f"Wikisource category lists (Authors and Works by era, genre, nationality, subject and type) "
+                   f"for the Browse Wikisource page, from {how}")
+    job.stale = stale
+    return [job]
 
 
 KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri",

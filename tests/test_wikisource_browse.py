@@ -214,8 +214,16 @@ class IndexTest(unittest.TestCase):
         self.assertTrue(info["built"])
         self.assertEqual((info["pages"], info["all_pages"]), (8, 10))
         out = json.loads((self.top / wb.FOLDER / wb.FILTERED).read_text())
+        self.assertEqual(out["format"], 2)
         self.assertNotIn("Lost works", out["cats"])
         self.assertIn("wikisource_en_all_maxi_2026-09.zim", out["zim"])
+        # The index holds [sub-categories, page count, shard]; the pages are in browse-NN.json (64 files).
+        subs, n, shard = out["cats"]["Modern authors"]
+        self.assertEqual((subs, n), (["Deep 1"], 2))
+        part = json.loads((self.top / wb.FOLDER / wb.SHARD.format(shard)).read_text())
+        self.assertEqual(part["Modern authors"], [["Author:Emily_Dickinson", "Emily Dickinson"],
+                                                  ["Author:Mark_Twain", "Mark Twain"]])
+        self.assertEqual(len(list((self.top / wb.FOLDER).glob("browse-*.json"))), wb.SHARDS)
         self.assertFalse(wb.index_profile(self.content, log=lambda m: None)["built"])   # unchanged: not again
         self.assertTrue(wb.index_profile(self.content, log=lambda m: None, force=True)["built"])
         # stage.py index's step: one line with the counts, and it never fails the run for a missing item.
@@ -242,7 +250,7 @@ class Api(http.server.BaseHTTPRequestHandler):
 
 
 class DownloadTest(unittest.TestCase):
-    """The `wikisource` fetch kind through stage.py download and link, with a local fake API."""
+    """The `wikisource` fetch kind's API fallback through stage.py download and link, with a local fake API."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="wsfetch-"))
@@ -278,41 +286,201 @@ class DownloadTest(unittest.TestCase):
         log = (self.tmp / "progress.log").read_text()
         self.assertIn("wikisource-browse/: building (Wikisource category lists", log)
         self.assertIn("fetch: Wikisource category lists: started", log)
-        stored = root / "downloads" / "wiki-wikisource-browse" / "wikisource-browse" / "categories.json"
-        data = json.loads(stored.read_text())
+        stored = root / "downloads" / "wiki-wikisource-browse" / "wikisource-browse" / "categories.json.gz"
+        data = wb.read_json(stored)
         self.assertEqual(wb.count(data), (len(TREE) - 1, 10))   # "Deep 3" is below depth 3
-        link = root / "staging" / "usb128" / "info_partition" / "05-wikipedia" / "wikisource-browse" / "categories.json"
+        link = root / "staging" / "usb128" / "info_partition" / "05-wikipedia" / "wikisource-browse" / "categories.json.gz"
         self.assertTrue(link.is_symlink())
         self.assertEqual(link.resolve(), stored.resolve())
+
+
+def sql_quote(text):
+    if text is None:
+        return "NULL"
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def write_dumps(folder, one_row_per_line=True):
+    """Made-up enwikisource dumps (categorylinks, linktarget, page) holding TREE, plus a redirect, a Page: page
+    and a title with a quote; and the dumps folder's listing page. Returns the three paths."""
+    import gzip
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    cats = sorted(set(TREE) | {c for _p, subs in TREE.values() for c in subs} | {"Unrelated"})
+    page_rows, lt_rows, cl_rows = [], [], []
+    ids = {}
+    for n, c in enumerate(cats, 1):
+        ids[("cat", c)] = 1000 + n
+        page_rows.append((1000 + n, 14, c.replace(" ", "_"), 0))
+        lt_rows.append((5000 + n, 14, c.replace(" ", "_")))
+    lt_rows.append((9999, 0, "Not_a_category"))
+    ns = {"Author:": 102}
+    extra = {"Poetry": [("O'Neill's Ode", "", 0), ("Page:Scan.djvu/1", "", 0), ("Old Raven", "", 1)]}
+    pid = 1
+    for cat, (pages, subs) in TREE.items():
+        for title, key, redirect in [(t, k, 0) for t, k in pages] + extra.get(cat, []):
+            if title.startswith("Page:"):
+                space, bare = 104, title[5:]
+            else:
+                space = next((v for k, v in ns.items() if title.startswith(k)), 0)
+                bare = title.split(":", 1)[1] if space else title
+            if (space, bare) not in ids:
+                ids[(space, bare)] = pid
+                page_rows.append((pid, space, bare.replace(" ", "_"), redirect))
+                pid += 1
+            cl_rows.append((ids[(space, bare)], key.upper(), key, "page", 5001 + cats.index(cat)))
+        for sub in subs:
+            cl_rows.append((ids[("cat", sub)], "", "", "subcat", 5001 + cats.index(cat)))
+    cl_rows.append((ids[("cat", "Unrelated")], "", "", "subcat", 9999))
+
+    def dump(table, cols, rows):
+        values = ["(" + ",".join(str(v) if isinstance(v, int) else sql_quote(v) for v in r) + ")" for r in rows]
+        body = (",\n".join(values) if one_row_per_line else ",".join(values))
+        text = (f"-- MySQL dump\nCREATE TABLE `{table}` (\n  `x` int\n);\n"
+                f"INSERT INTO `{table}` VALUES" + ("\n" if one_row_per_line else " ") + body + ";\n")
+        path = folder / f"enwikisource-latest-{table}.sql.gz"
+        path.write_bytes(gzip.compress(text.encode()))
+        return path
+    paths = {
+        "page": dump("page", None, [(i, space, t, red, 0, "0.5", "20260101000000", None, 1, 10, "wikitext", None)
+                                    for i, space, t, red in page_rows]),
+        "linktarget": dump("linktarget", None, lt_rows),
+        "categorylinks": dump("categorylinks", None, [(f, sk, "2025-01-01 00:00:00", pre, kind, 1, tgt)
+                                                      for f, sk, pre, kind, tgt in cl_rows]),
+    }
+    (folder / "index.html").write_text("".join(
+        f'<a href="enwikisource-latest-{t}.sql.gz">enwikisource-latest-{t}.sql.gz</a>   01-Dec-2026 18:26   123\n'
+        for t in wb.DUMP_TABLES))
+    return paths
+
+
+class DumpsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="wsdumps-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_from_dumps(self):
+        for one_per_line in (True, False):
+            paths = write_dumps(self.tmp / str(one_per_line), one_per_line)
+            data = wb.from_dumps(paths, roots=ROOTS, log=lambda m: None, fetched="2026-12-01")
+            cats = data["cats"]
+            self.assertEqual(data["fetched"], "2026-12-01")
+            self.assertNotIn("Unrelated", cats)                     # not below the roots
+            self.assertIn("Deep 3", cats)                           # every level (no depth given)
+            self.assertEqual(cats["Modern authors"]["sub"], ["Deep 1"])
+            self.assertEqual(cats["Modern authors"]["pages"],
+                             [["Author:Emily_Dickinson", "Emily Dickinson"], ["Author:Mark_Twain", "Mark Twain"],
+                              ["Author:Not_In_Zim", "Not In Zim"]])
+            # The quote survives; Page: pages and redirects are left out.
+            self.assertEqual([p[1] for p in cats["Poetry"]["pages"]],
+                             ["Leaves of Grass/Book 1", "O'Neill's Ode", "The Raven"])
+            self.assertEqual(cats["Odes"]["sub"], ["Poetry"])       # the cycle is kept as a link
+            self.assertEqual(wb.count(data), (len(TREE), 12))
+            shallow = wb.from_dumps(paths, roots=ROOTS, depth=2, log=lambda m: None)
+            self.assertNotIn("Deep 2", shallow["cats"])
+
+    def test_dump_date(self):
+        html = (self.tmp / "x").write_text("") or ('<a href="enwikisource-latest-page.sql.gz">'
+                                                  'enwikisource-latest-page.sql.gz</a>   01-Dec-2026 18:28   141415906')
+        self.assertEqual(wb.dump_date(html, "page"), "2026-12-01")
+        self.assertIsNone(wb.dump_date(html, "linktarget"))
+
+    def test_download_cache_and_refresh(self):
+        www = self.tmp / "www" / "enwikisource" / "latest"
+        write_dumps(www)
+        requests = []
+
+        class Files(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):  # noqa: N802
+                requests.append(self.path)
+                return super().do_GET()
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0),
+                                                 lambda *a, **k: Files(*a, directory=str(self.tmp / "www"), **k))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/enwikisource/latest/"
+        item = {"id": "wiki-wikisource-browse", "category": "wikipedia", "name": "Browse Wikisource", "tier": "nice",
+                "profiles": ["usb128"], "format": "JSON", "url": "https://en.wikisource.org/", "file_name": "x",
+                "license": "x", "size_mb": 1, "size_guess": True, "dest": "05-wikipedia/", "viewer": "kiwix",
+                "sha256": "", "latest_rule": {"type": "fetch", "files": [{"wikisource": url}]}}
+        manifest = self.tmp / "manifest.yaml"
+        manifest.write_text(yaml.safe_dump({"profiles": {"usb128": {"usb_gb": 128, "info_partition_gb": 96,
+                                                                    "usable_gb": 93}}, "items": [item]}))
+        root = self.tmp / "build"
+        env = {k: v for k, v in os.environ.items() if "proxy" not in k.lower()}
+
+        def download():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(wb, "ROOTS", ROOTS):
+                rc = stage.main(["--manifest", str(manifest), "--root", str(root), "download", "--quiet",
+                                 "--profile", "usb128"])
+            self.assertEqual(rc, 0, buf.getvalue())
+            return buf.getvalue()
+        out = download()
+        stored = root / "downloads" / "wiki-wikisource-browse" / "wikisource-browse" / wb.RAW
+        data = wb.read_json(stored)
+        self.assertEqual((data["source"], data["fetched"]), ("dumps", "2026-12-01"))
+        self.assertEqual(wb.count(data), (len(TREE), 12))
+        cached = root / "work" / "wikisource-dumps" / "2026-12-01"
+        self.assertEqual(sorted(p.name for p in cached.iterdir()),
+                         sorted(wb.DUMP_FILE.format(table=t) for t in wb.DUMP_TABLES))
+        self.assertIn("the Wikimedia dumps of 2026-12-01", out)
+        # A second run keeps the stored lists (the cache); only the listing page is read.
+        requests.clear()
+        self.assertIn("already in the store", download())
+        self.assertFalse([r for r in requests if r.endswith(".sql.gz")])
+        # Once the lists are more than 30 days old they are built again, from the dumps kept in work/.
+        wb.write_json(dict(data, fetched="2026-01-01"), stored)
+        out = download()
+        self.assertRegex(out, r"building it again: its lists are \d+ days old \(more than 30\)")
+        self.assertFalse([r for r in requests if r.endswith(".sql.gz")])   # the dumps were not fetched again
+        self.assertEqual(wb.read_json(stored)["fetched"], "2026-12-01")
 
 
 @unittest.skipUnless(NODE, "node is not installed")
 class ScriptTest(unittest.TestCase):
     def test_helpers(self):
-        data = crawl(depth=3)
+        index = {"roots": [], "cats": {"Ancient authors": [[], 2, 5], "Modern authors": [["Deep 1"], 3, 7],
+                                       "Deep 1": [["Deep 2"], 0, 1], "Poetry": [[], 1, 3]}}
         script = f"""
 const ws = require({json.dumps(str(JS))});
-const data = {json.dumps(data)};
+const index = {json.dumps(index)};
 console.log(JSON.stringify({{
   link: ws.kiwixLink("wikisource_en_all_maxi_2026-09", "Leaves_of_Grass/Book_1"),
   author: ws.kiwixLink("wikisource_en_all_maxi_2026-09", "Author:Mark_Twain"),
-  summary: ws.catSummary(data.cats["Modern authors"]),
-  one: ws.catSummary(data.cats["Deep 2"]),
-  found: ws.searchAll(data, "MARK twain"),
-  many: ws.searchAll(data, "a", 3).length,
-  cats: ws.searchCats(data, "authors"),
-  none: ws.searchAll(data, "  ")
+  search: ws.kiwixSearch("wikisource_en_all_maxi_2026-09", "mark twain"),
+  shard: ws.shardUrl("/files/05-wikipedia/wikisource-browse/browse.json", 7),
+  shard2: ws.shardUrl("/files/05-wikipedia/wikisource-browse/browse.json", 42),
+  summary: ws.catSummary(index.cats["Modern authors"]),
+  one: ws.catSummary(index.cats["Deep 1"]),
+  cats: ws.searchCats(index, "AUTHORS"),
+  first: ws.searchCats(index, "authors", 1),
+  none: ws.searchCats(index, "  ")
 }}));
 """
         out = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(out["link"], "/kiwix/content/wikisource_en_all_maxi_2026-09/Leaves_of_Grass/Book_1")
         self.assertEqual(out["author"], "/kiwix/content/wikisource_en_all_maxi_2026-09/Author%3AMark_Twain")
-        self.assertEqual(out["summary"], "1 group · 3 titles")
-        self.assertEqual(out["one"], "1 title")
-        self.assertEqual(out["found"], [["Author:Mark_Twain", "Mark Twain"]])
-        self.assertEqual(out["many"], 3)
-        self.assertEqual(out["cats"], ["Ancient authors", "Authors by era", "Modern authors"])
+        self.assertEqual(out["search"], "/kiwix/search?books.name=wikisource_en_all_maxi_2026-09&pattern=mark%20twain")
+        self.assertEqual(out["shard"], "/files/05-wikipedia/wikisource-browse/browse-07.json")
+        self.assertEqual(out["shard2"], "/files/05-wikipedia/wikisource-browse/browse-42.json")
+        self.assertEqual(out["summary"], "1 group \u00b7 3 titles")
+        self.assertEqual(out["one"], "1 group")
+        self.assertEqual(out["cats"], ["Ancient authors", "Modern authors"])
+        self.assertEqual(out["first"], ["Ancient authors"])
         self.assertEqual(out["none"], [])
+
+    def test_shard_names_match(self):
+        # The page builds browse-NN.json names itself; they must be the ones write_browse writes.
+        self.assertEqual(wb.SHARD.format(7), "browse-07.json")
+        self.assertEqual(wb.SHARDS, 64)
 
 
 class ManifestTest(unittest.TestCase):
@@ -320,7 +488,7 @@ class ManifestTest(unittest.TestCase):
         data = yaml.safe_load((REPO / "content" / "manifest.yaml").read_text())
         items = {it["id"]: it for it in data["items"]}
         browse = items["wiki-wikisource-browse"]
-        self.assertEqual(browse["latest_rule"]["files"][0]["wikisource"], wb.API)
+        self.assertEqual(browse["latest_rule"]["files"][0]["wikisource"], wb.DUMPS)
         self.assertEqual(browse["dest"], "05-wikipedia/")
         have = set(items["wiki-wikisource-nopic"]["profiles"]) | set(items["wiki-wikisource-maxi"]["profiles"])
         self.assertEqual(set(browse["profiles"]), have)

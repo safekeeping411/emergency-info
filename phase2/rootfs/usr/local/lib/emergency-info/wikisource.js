@@ -1,23 +1,36 @@
 // The "Browse Wikisource" page (wikisource.html, written at boot by build_pages.py; data from
 // content/wikisource_browse.py). The Kiwix Wikisource book leaves out Wikisource's category pages, so its
 // "Explore Wikisource" links (authors and works by era, genre, nationality, subject and type) do not open.
-// This page shows those lists from one JSON file on the drive, one category at a time (the address ends in
-// #c=<category>, so Back works), and opens each author or work in the Kiwix book. The filter box narrows the
-// list on screen; on the first view it looks through every author and work in the file.
+// This page shows those lists one category at a time (the address ends in #c=<category>, so Back works) and
+// opens each author or work in the Kiwix book.
+//
+// Files (format 2, written by `stage.py index`): browse.json, the category index ({"roots", "shards",
+// "cats": {name: [sub-categories, page count, shard]}}), and browse-NN.json beside it, {name: [[path, label]]}
+// for the categories of shard NN. The full lists are about 72 MB, so only the shard of the category on
+// screen is loaded. The filter box narrows the list on screen; on the first view it finds categories by name
+// and offers a search of the Wikisource book itself.
 (function () {
   "use strict";
-  var MAX_FOUND = 200;   // results shown when the filter looks through everything
+  var MAX_FOUND = 200;   // categories shown when the filter looks through every name
 
   function kiwixLink(book, path) {
     return "/kiwix/content/" + encodeURIComponent(book) + "/" +
       path.split("/").map(encodeURIComponent).join("/");
   }
 
-  // "3 groups · 120 titles" under a category's name.
-  function catSummary(cat) {
-    var parts = [];
-    if (cat.sub.length) { parts.push(cat.sub.length + (cat.sub.length === 1 ? " group" : " groups")); }
-    if (cat.pages.length) { parts.push(cat.pages.length + (cat.pages.length === 1 ? " title" : " titles")); }
+  function kiwixSearch(book, text) {
+    return "/kiwix/search?books.name=" + encodeURIComponent(book) + "&pattern=" + encodeURIComponent(text);
+  }
+
+  function shardUrl(dataUrl, n) {
+    return dataUrl.replace(/[^\/]*$/, "") + "browse-" + (n < 10 ? "0" : "") + n + ".json";
+  }
+
+  // "3 groups · 120 titles" under a category's name; entry is [sub-categories, page count, shard].
+  function catSummary(entry) {
+    var parts = [], subs = entry[0].length, pages = entry[1];
+    if (subs) { parts.push(subs + (subs === 1 ? " group" : " groups")); }
+    if (pages) { parts.push(pages + (pages === 1 ? " title" : " titles")); }
     return parts.join(" · ");
   }
 
@@ -29,28 +42,17 @@
     return true;
   }
 
-  // Every author or work whose name has all the words, once each, by name: [[path, label]].
-  function searchAll(data, text, limit) {
-    var ws = words(text), seen = {}, out = [];
-    if (!ws.length) { return out; }
-    Object.keys(data.cats).forEach(function (name) {
-      data.cats[name].pages.forEach(function (p) {
-        if (!seen[p[0]] && matches(p[1], ws)) { seen[p[0]] = true; out.push(p); }
-      });
-    });
-    out.sort(function (a, b) { return a[1].toLowerCase() < b[1].toLowerCase() ? -1 : 1; });
-    return out.slice(0, limit || MAX_FOUND);
-  }
-
-  // Categories whose name has all the words (on the first view).
-  function searchCats(data, text) {
+  // Categories whose name has all the words, by name.
+  function searchCats(index, text, limit) {
     var ws = words(text);
     if (!ws.length) { return []; }
-    return Object.keys(data.cats).filter(function (n) { return matches(n, ws); }).sort();
+    return Object.keys(index.cats).filter(function (n) { return matches(n, ws); }).sort()
+      .slice(0, limit || MAX_FOUND);
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { kiwixLink: kiwixLink, catSummary: catSummary, searchAll: searchAll, searchCats: searchCats };
+    module.exports = { kiwixLink: kiwixLink, kiwixSearch: kiwixSearch, shardUrl: shardUrl,
+                       catSummary: catSummary, searchCats: searchCats };
     return;
   }
 
@@ -61,13 +63,11 @@
     return e;
   }
 
-  function catHref(name) { return "#c=" + encodeURIComponent(name); }
-
-  function catRow(data, name) {
+  function catRow(index, name) {
     var li = el("li", { "class": "row", "data-kind": "cat" });
     var tt = el("span", { "class": "tt" });
-    tt.appendChild(el("a", { href: catHref(name) }, name));
-    tt.appendChild(el("span", { "class": "desc" }, catSummary(data.cats[name])));
+    tt.appendChild(el("a", { href: "#c=" + encodeURIComponent(name) }, name));
+    tt.appendChild(el("span", { "class": "desc" }, catSummary(index.cats[name])));
     li.appendChild(tt);
     return li;
   }
@@ -94,69 +94,94 @@
     return m ? decodeURIComponent(m[1]) : "";
   }
 
-  function start(cfg, data) {
+  function start(cfg, index) {
     var out = document.getElementById("ws");
     var box = document.getElementById("filter");
     var none = document.getElementById("nomatch");
     var crumb = document.getElementById("ws-here");
+    var shards = {};      // shard number -> its data (or the request on its way)
+    var shown = "";       // the category on screen, so a late shard does not draw over another one
+
+    function shard(n) {
+      if (!shards[n]) {
+        shards[n] = fetch(shardUrl(cfg.data, n)).then(function (resp) {
+          if (!resp.ok) { throw new Error(resp.status); }
+          return resp.json();
+        });
+      }
+      return shards[n];
+    }
 
     function show() {
       var name = current();
-      var cat = data.cats[name];
+      var entry = index.cats[name];
+      shown = name;
       out.innerHTML = "";
       if (box) { box.value = ""; }
       if (none) { none.hidden = true; }
-      if (!cat) {
+      if (!entry) {
         crumb.hidden = true;
-        data.roots.forEach(function (root) {
+        index.roots.forEach(function (root) {
           if (root.cats.length) {
-            out.appendChild(section(root.title, root.cats.map(function (n) { return catRow(data, n); })));
+            out.appendChild(section(root.title, root.cats.map(function (n) { return catRow(index, n); })));
           }
         });
         out.appendChild(el("div", { id: "ws-found" }));
         document.title = "Browse Wikisource";
-      } else {
-        crumb.hidden = false;
-        crumb.querySelector("span").textContent = name;
-        out.appendChild(el("h2", { "class": "wshere" }, name));
-        if (cat.sub.length) {
-          out.appendChild(section("Groups", cat.sub.map(function (n) { return catRow(data, n); })));
-        }
-        if (cat.pages.length) {
-          out.appendChild(section(name.indexOf("uthors") >= 0 ? "Authors" : "Titles",
-            cat.pages.map(function (p) { return pageRow(cfg.book, p); })));
-        }
-        document.title = name + " - Browse Wikisource";
+        window.scrollTo(0, 0);
+        return;
       }
+      crumb.hidden = false;
+      crumb.querySelector("span").textContent = name;
+      out.appendChild(el("h2", { "class": "wshere" }, name));
+      if (entry[0].length) {
+        out.appendChild(section("Groups", entry[0].filter(function (n) { return index.cats[n]; })
+          .map(function (n) { return catRow(index, n); })));
+      }
+      document.title = name + " - Browse Wikisource";
       window.scrollTo(0, 0);
+      if (!entry[1]) { return; }
+      var wait = el("p", { "class": "missing" }, "Loading the list...");
+      out.appendChild(wait);
+      shard(entry[2]).then(function (data) {
+        if (shown !== name) { return; }
+        wait.remove();
+        out.appendChild(section(name.indexOf("uthors") >= 0 ? "Authors" : "Titles",
+          (data[name] || []).map(function (p) { return pageRow(cfg.book, p); })));
+        if (box && box.value) { filter(); }
+      }).catch(function () {
+        wait.textContent = "This list could not be read from the drive.";
+      });
     }
 
     function filter() {
-      var text = box.value, ws = words(text), shown = 0;
+      var text = box.value, ws = words(text), count = 0;
       var found = document.getElementById("ws-found");
-      if (found) {                   // first view: look through every author, work and category
+      if (found) {                   // first view: categories by name, and a search of the book itself
         found.innerHTML = "";
         out.querySelectorAll(".fgroup").forEach(function (g) { g.hidden = ws.length > 0; });
         if (!ws.length) { if (none) { none.hidden = true; } return; }
-        var cats = searchCats(data, text).slice(0, MAX_FOUND);
-        var pages = searchAll(data, text);
-        if (cats.length) { found.appendChild(section("Groups", cats.map(function (n) { return catRow(data, n); }))); }
-        if (pages.length) {
-          found.appendChild(section(pages.length >= MAX_FOUND ? "Authors and works (first " + MAX_FOUND + ")" :
-            "Authors and works", pages.map(function (p) { return pageRow(cfg.book, p); })));
+        var cats = searchCats(index, text);
+        var p = el("p", { "class": "alt" });
+        p.appendChild(el("a", { href: kiwixSearch(cfg.book, text) },
+          "Search the Wikisource book for “" + text.trim() + "”"));
+        found.appendChild(p);
+        if (cats.length) {
+          found.appendChild(section(cats.length >= MAX_FOUND ? "Groups (first " + MAX_FOUND + ")" : "Groups",
+            cats.map(function (n) { return catRow(index, n); })));
         }
-        shown = cats.length + pages.length;
-      } else {
-        out.querySelectorAll("[data-kind]").forEach(function (r) {
-          var ok = matches(r.textContent, ws);
-          r.hidden = !ok;
-          if (ok) { shown++; }
-        });
-        out.querySelectorAll(".fgroup").forEach(function (g) {
-          g.hidden = !g.querySelector("[data-kind]:not([hidden])");
-        });
+        if (none) { none.hidden = true; }    // the book search is always offered
+        return;
       }
-      if (none) { none.hidden = shown > 0; }
+      out.querySelectorAll("[data-kind]").forEach(function (r) {
+        var ok = matches(r.textContent, ws);
+        r.hidden = !ok;
+        if (ok) { count++; }
+      });
+      out.querySelectorAll(".fgroup").forEach(function (g) {
+        g.hidden = !g.querySelector("[data-kind]:not([hidden])");
+      });
+      if (none) { none.hidden = count > 0; }
     }
 
     if (box) { box.addEventListener("input", filter); }
@@ -170,8 +195,8 @@
     fetch(cfg.data).then(function (resp) {
       if (!resp.ok) { throw new Error(resp.status); }
       return resp.json();
-    }).then(function (data) {
-      start(cfg, data);
+    }).then(function (index) {
+      start(cfg, index);
     }).catch(function () {
       out.innerHTML = "";
       out.appendChild(el("p", { "class": "missing" },

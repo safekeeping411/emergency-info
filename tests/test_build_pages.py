@@ -793,12 +793,12 @@ console.log(JSON.stringify(out));
         self.make("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim")
         self.make("05-wikipedia/wikisource_en_all_maxi_2026-09.zim")
         self.make("05-wikipedia/wiktionary_en_all_nopic_2026-11.zim")
-        self.make("05-wikipedia/wikisource-browse/categories.json", b"{}")
+        self.make("05-wikipedia/wikisource-browse/browse.json", b"{}")
         self.build()
         page = self.read("wikisource.html")
         self.assertIn("<h1>Browse Wikisource</h1>", page)
         config = json.loads(re.search(r'<script id="ws-config" type="application/json">(.*?)</script>', page).group(1))
-        self.assertEqual(config, {"data": "/files/05-wikipedia/wikisource-browse/categories.json",
+        self.assertEqual(config, {"data": "/files/05-wikipedia/wikisource-browse/browse.json",
                                   "book": "wikisource_en_all_maxi_2026-09"})
         self.assertIn('<script src="/wikisource.js"></script>', page)
         self.assertIn('id="filter"', page)
@@ -808,10 +808,11 @@ console.log(JSON.stringify(out));
         rows = re.findall(r'<li class="row"[^>]*>.*?<a href="([^"]+)"', wiki)
         at = rows.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09")
         self.assertEqual(rows[at + 1], "/wikisource.html")
-        # browse.json (from `stage.py index`, only what is in the book) wins over the raw download.
-        self.make("05-wikipedia/wikisource-browse/browse.json", b"{}")
+        # Only browse.json (from `stage.py index`, only what is in the book) counts: the raw download shows no row.
+        (self.content / "05-wikipedia/wikisource-browse/browse.json").unlink()
+        self.make("05-wikipedia/wikisource-browse/categories.json.gz", b"{}")
         self.build()
-        self.assertIn('"data": "/files/05-wikipedia/wikisource-browse/browse.json"', self.read("wikisource.html"))
+        self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
 
     def test_browse_wikisource_needs_lists_and_book(self):
         self.make("05-wikipedia/wikisource_en_all_nopic_2026-09.zim")
