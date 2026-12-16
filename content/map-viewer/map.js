@@ -4,10 +4,15 @@
 //
 // Map files: maps.json (written by `stage.py link`) lists the .pmtiles files of this drive. Vector files
 // are combined: the one covering the biggest area is the "base" (the whole US, zoom 0-13 on the smaller
-// drives); smaller files with more zoom levels are "detail" regions (the Northeast first, then the
-// Southeast, DEV 2026-12-08). Where a detail region has a tile, the base leaves it empty, so nothing is
+// drives); smaller files with at least as many zoom levels are "detail" regions (the Northeast first, then
+// the Southeast, DEV 2026-12-08; Portugal, DEV A1 2026-12-16, which the US base does not cover even at the
+// same zoom). Where a detail region has a tile, the base leaves it empty, so nothing is
 // drawn twice; past the base's last zoom level the base is stretched (fewer streets) outside the detail
-// regions. Raster files (terrain elevation) give the "Terrain" background: height colors and hill shading.
+// regions. Raster files (terrain elevation, one per region: the Northeast and Portugal) give the "Terrain"
+// background: height colors and hill shading.
+//
+// Region buttons (DEV A1 2026-12-16): maps.json "jump" ([{label, lat, lon, zoom}], manifest map_page: jump:)
+// puts "US" and "Portugal" buttons beside the search box; each one flies the map to its region.
 //
 // Background maps (DEV 2026-12-10): "Street" (the default, plain street map), "Terrain" (the street map
 // with height colors and hill shading, only where the drive has a terrain file) and "Night" (dark street
@@ -17,7 +22,7 @@
 //
 // Search: ../search/ (made by `stage.py index`, content/map_search.py); see search.js.
 //
-// House numbers (DEV A1 2026-12-13; usb128 and up; NJ, PA, NY, ME, CT, DE, MD, MA, NH and VT): maps.json "addresses" names the
+// House numbers (DEV A1 2026-12-13; usb128 and up; NJ, PA, NY, ME, CT, DE, MD, MA, NH, VT and Portugal): maps.json "addresses" names the
 // house-number folder's index.json (content/address_index.py). Its addresses.pmtiles is drawn over every
 // background from zoom 17, and its lookup files put the pin on the house for "12 Main St, Camden, NJ".
 
@@ -94,7 +99,7 @@ async function openArchives(list) {
 // hills = height colors and hill shading from the terrain file.
 export const BASEMAPS = [
   { id: "street", label: "Street", title: "Street map", flavor: "light", hills: false },
-  { id: "terrain", label: "Terrain", title: "Street map with hills and heights (Northeast)", flavor: "light", hills: true },
+  { id: "terrain", label: "Terrain", title: "Street map with hills and heights (Northeast and Portugal)", flavor: "light", hills: true },
   { id: "night", label: "Night", title: "Dark street map, easier on the eyes at night", flavor: "dark", hills: false },
 ];
 export const DEFAULT_BASEMAP = "street";
@@ -131,7 +136,7 @@ export function houseLayer(mode) {
   };
 }
 
-function buildStyle(base, details, terrain, mode = BASEMAPS[0], houses = null) {
+function buildStyle(base, details, terrains, mode = BASEMAPS[0], houses = null) {
   const flavor = basemaps.namedFlavor(mode.flavor);
   const sources = {
     base: { type: "vector", tiles: ["drive://base/{z}/{x}/{y}"], minzoom: base.header.minZoom,
@@ -148,23 +153,32 @@ function buildStyle(base, details, terrain, mode = BASEMAPS[0], houses = null) {
   }
   const shapes = sets.flatMap((s) => s.filter((l) => l.type !== "symbol"));
   const labels = sets.flatMap((s) => s.filter((l) => l.type === "symbol"));
-  if (terrain && mode.hills) {
-    sources.hills = { type: "raster-dem", url: "pmtiles://" + terrain.url, encoding: "terrarium" };
+  if (terrains.length && mode.hills) {
     // Height colors and shading just above the last land fill (base and detail files both draw an opaque
     // "earth"), so parks, water, streets and names stay on top and a detail region does not hide them.
+    // One source per terrain file (a region each), limited to its bounds, so no file is asked for tiles
+    // outside its region.
     const land = shapes.map((l) => /(^|-)(earth|landcover)$/.test(l.id)).lastIndexOf(true);
-    shapes.splice(land + 1, 0, {
-      id: "relief", type: "color-relief", source: "hills",
-      paint: { "color-relief-color": RELIEF_COLORS, "color-relief-opacity": 0.6 },
-    }, {
-      id: "hills", type: "hillshade", source: "hills",
-      paint: { "hillshade-exaggeration": 0.4, "hillshade-shadow-color": "#5a5a5a" },
+    const shading = [];
+    terrains.forEach((t, i) => {
+      const id = i ? "hills" + i : "hills";
+      const h = t.header;
+      sources[id] = { type: "raster-dem", url: "pmtiles://" + t.url, encoding: "terrarium",
+                      bounds: [h.minLon, h.minLat, h.maxLon, h.maxLat] };
+      shading.push({
+        id: i ? "relief" + i : "relief", type: "color-relief", source: id,
+        paint: { "color-relief-color": RELIEF_COLORS, "color-relief-opacity": 0.6 },
+      }, {
+        id: id, type: "hillshade", source: id,
+        paint: { "hillshade-exaggeration": 0.4, "hillshade-shadow-color": "#5a5a5a" },
+      });
     });
+    shapes.splice(land + 1, 0, ...shading);
   }
   const numbers = [];
   if (houses) {
     sources.houses = { type: "vector", url: "pmtiles://" + houses.url,
-                       attribution: "House numbers: OpenAddresses" };
+                       attribution: "House numbers: OpenAddresses; Portugal: INE (CC BY 4.0)" };
     numbers.push(houseLayer(mode));
   }
   return {
@@ -358,6 +372,34 @@ async function runSearch(query) {
   }
 }
 
+// ---- region buttons --------------------------------------------------------------------------------
+
+// The region buttons beside the search box (maps.json "jump"; DEV A1 2026-12-16: US and Portugal).
+export function jumpList(list) {
+  return (Array.isArray(list) ? list : []).filter((j) => j && j.label && isFinite(j.lat) && isFinite(j.lon))
+    .map((j) => ({ label: String(j.label), lat: +j.lat, lon: +j.lon, zoom: isFinite(j.zoom) ? +j.zoom : 9 }));
+}
+
+function addJumpButtons(map, list) {
+  const jumps = jumpList(list);
+  const form = $("search");
+  if (!jumps.length || !form) return;
+  const box = document.createElement("div");
+  box.className = "jump";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Go to a region");
+  for (const j of jumps) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = j.label;
+    b.title = "Show " + j.label + " on the map";
+    b.dataset.jump = j.label;
+    b.onclick = () => map.flyTo({ center: [j.lon, j.lat], zoom: j.zoom });
+    box.appendChild(b);
+  }
+  form.after(box);
+}
+
 // ---- start -----------------------------------------------------------------------------------------
 
 async function main() {
@@ -376,13 +418,13 @@ async function main() {
   }
   const archives = await openArchives(config.maps || []);
   const vectors = archives.filter((a) => a.header.tileType === 1).sort((a, b) => b.area - a.area);
-  const terrain = archives.find((a) => a.header.tileType !== 1);
+  const terrains = archives.filter((a) => a.header.tileType !== 1);
   if (!vectors.length) {
     say("The street map files on this drive could not be read.", "error");
     return;
   }
   const base = vectors[0];
-  const details = vectors.slice(1).filter((a) => a.header.maxZoom > base.header.maxZoom)
+  const details = vectors.slice(1).filter((a) => a.header.maxZoom >= base.header.maxZoom)
     .sort((a, b) => a.area - b.area);
 
   maplibregl.addProtocol("drive", async (params, abort) => {
@@ -412,9 +454,9 @@ async function main() {
       console.warn("house numbers not readable", e);
     }
   }
-  if (terrain || houses) {
+  if (terrains.length || houses) {
     const protocol = new pmtiles.Protocol();
-    if (terrain) protocol.add(terrain.pm);
+    for (const t of terrains) protocol.add(t.pm);
     if (houses) protocol.add(houses.pm);
     maplibregl.addProtocol("pmtiles", protocol.tile);
   }
@@ -423,13 +465,13 @@ async function main() {
   // Terrain is offered only where the drive has a terrain file. The page opens on the street map (DEV
   // 2026-12-10), or the Night map when the page is in Night colours (DEV A1 2026-12-13); the background button picked
   // is not remembered (DEV A1 2026-12-13).
-  const modes = BASEMAPS.filter((m) => !m.hills || terrain);
+  const modes = BASEMAPS.filter((m) => !m.hills || terrains.length);
   const modeById = (id) => modes.find((m) => m.id === id) || modes[0];
   const first = basemapForTheme(DEFAULT_BASEMAP, pageIsNight());
   document.body.dataset.basemap = first;
   const map = new maplibregl.Map({
     container: "map",
-    style: buildStyle(base, details, terrain, modeById(first), houses),
+    style: buildStyle(base, details, terrains, modeById(first), houses),
     center: [start.lon, start.lat],
     zoom: start.zoom,
     maxZoom: 19,
@@ -439,10 +481,11 @@ async function main() {
   window.map = map;
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
   const control = new BasemapControl(modes, first, (id) => {
-    map.setStyle(buildStyle(base, details, terrain, modeById(id), houses));
+    map.setStyle(buildStyle(base, details, terrains, modeById(id), houses));
     document.body.dataset.basemap = id;
   });
   map.addControl(control, "top-right");
+  addJumpButtons(map, config.jump);
   // The top bar's Day / Night button: Street and Night follow it (see basemapForTheme).
   new MutationObserver(() => control.pick(basemapForTheme(control.current, pageIsNight())))
     .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

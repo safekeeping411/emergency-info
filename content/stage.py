@@ -1059,8 +1059,8 @@ def write_drive_icon(content, src=None):
 def write_map_viewer(content, settings, src=None):
     """Put the street map page into 02-maps/viewer/ (real files copied from content/map-viewer/, so the
     staging folder does not depend on the repo) and write maps.json: the drive's .pmtiles files, the
-    house-number folder's index.json when the profile has one, and the start view (manifest
-    `map_page: start:`). With no map file the page is removed, so the home page does
+    house-number folder's index.json when the profile has one, the start view (manifest
+    `map_page: start:`) and the region buttons (`map_page: jump:`). With no map file the page is removed, so the home page does
     not link a map that cannot show anything. Returns a list of problems."""
     src = Path(src or MAP_VIEWER_SRC)
     dest = content / MAP_VIEWER_DEST
@@ -1092,6 +1092,11 @@ def write_map_viewer(content, settings, src=None):
         config["addresses"] = os.path.relpath(numbers, dest).replace(os.sep, "/")
     if start:
         config["start"] = {"lat": float(start["lat"]), "lon": float(start["lon"]), "zoom": float(start.get("zoom", 9))}
+    # Region buttons beside the search box (map_page `jump`, DEV A1 2026-12-16: US and Portugal).
+    jump = [{"label": str(j["label"]), "lat": float(j["lat"]), "lon": float(j["lon"]), "zoom": float(j.get("zoom", 9))}
+            for j in settings.get("jump") or [] if isinstance(j, dict) and j.get("label")]
+    if jump:
+        config["jump"] = jump
     text = json.dumps(config, indent=1) + "\n"
     cfg = dest / "maps.json"
     if cfg.is_symlink():

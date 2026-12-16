@@ -143,7 +143,7 @@
    "button": "Not breathing",
    "title": "Not breathing or not waking up",
    "phrases": ["not breathing", "stopped breathing", "no pulse", "no heartbeat", "wont wake up", "won't wake up", "not waking up", "unresponsive", "unconscious", "cpr", "drowning", "drowned"],
-   "steps": ["Shout for help. Call 911 if any phone works.",
+   "steps": ["Shout for help. Call 911 (112 in Portugal) if any phone works.",
              "If the person does not respond and is not breathing normally, start CPR: push hard and fast in the center of the chest, about 2 pushes every second, and keep going until help comes or they start breathing."],
    "search": "cardiopulmonary resuscitation"
   },
@@ -152,7 +152,7 @@
    "button": "Heavy bleeding",
    "title": "Heavy bleeding",
    "phrases": ["bleeding a lot", "heavy bleeding", "wont stop bleeding", "won't stop bleeding", "cant stop the bleeding", "can't stop the bleeding", "blood everywhere", "spurting", "severe bleeding", "lost a lot of blood"],
-   "steps": ["Call 911 if any phone works.",
+   "steps": ["Call 911 (112 in Portugal) if any phone works.",
              "Press hard on the wound with a clean cloth, or your hand, and do not let go.",
              "If blood soaks through, put more cloth on top and keep pressing."],
    "search": "bleeding"
@@ -164,7 +164,7 @@
    "phrases": ["choking", "choked", "something stuck in throat", "cant swallow and cant breathe", "food stuck"],
    "steps": ["If the person can cough, let them keep coughing.",
              "If they cannot cough, speak or breathe: give 5 firm blows between the shoulder blades, then 5 quick upward pushes just above the belly button (the Heimlich maneuver). Repeat until it comes out.",
-             "Call 911 if any phone works."],
+             "Call 911 (112 in Portugal) if any phone works."],
    "search": "choking"
   },
   {
@@ -172,7 +172,7 @@
    "button": "Chest pain",
    "title": "Chest pain (possible heart attack)",
    "phrases": ["chest pain", "heart attack", "pain in chest", "chest hurts", "crushing pain", "pain down left arm"],
-   "steps": ["Call 911 if any phone works.",
+   "steps": ["Call 911 (112 in Portugal) if any phone works.",
              "Have the person stop, sit down and rest. Loosen tight clothing. Stay with them."],
    "search": "heart attack"
   },
@@ -181,7 +181,7 @@
    "button": "Stroke",
    "title": "Possible stroke",
    "phrases": ["having a stroke", "had a stroke", "signs of a stroke", "face drooping", "face droop", "slurred speech", "cant speak", "can't speak", "one side weak", "cant move one side", "can't move one side", "sudden numbness"],
-   "steps": ["Call 911 if any phone works.",
+   "steps": ["Call 911 (112 in Portugal) if any phone works.",
              "Note the time the signs started. Face drooping, arm weakness and trouble speaking are the main signs.",
              "Do not give food, drink or medicine."],
    "search": "stroke"
@@ -191,7 +191,7 @@
    "button": "Poison or overdose",
    "title": "Poisoning or overdose",
    "phrases": ["overdose", "overdosed", "poisoned", "poisoning", "swallowed bleach", "drank bleach", "swallowed poison", "ate pills", "swallowed pills", "too many pills", "carbon monoxide"],
-   "steps": ["Call 911 if any phone works. Poison Control: 1-800-222-1222.",
+   "steps": ["Call 911 (112 in Portugal) if any phone works. Poison Control: 1-800-222-1222 (in Portugal, poison line CIAV: 800 250 250).",
              "Do not make the person throw up unless Poison Control tells you to.",
              "Carbon monoxide (generator or stove indoors, headache, dizziness): get everyone into fresh air now."],
    "search": "poisoning"
@@ -202,7 +202,7 @@
    "title": "Severe allergic reaction",
    "phrases": ["allergic reaction", "anaphylaxis", "throat swelling", "throat closing", "tongue swelling", "lips swelling", "epipen", "face swelling"],
    "steps": ["If the person has an epinephrine auto-injector (EpiPen), use it now, in the outer thigh.",
-             "Call 911 if any phone works."],
+             "Call 911 (112 in Portugal) if any phone works."],
    "search": "anaphylaxis"
   },
   {
@@ -212,7 +212,7 @@
    "phrases": ["bad burn", "severe burn", "badly burned", "badly burnt", "burned badly", "big burn", "chemical burn", "electrical burn", "electric shock", "scalded"],
    "steps": ["Cool the burn with cool, clean running water for at least 10 minutes. No ice, butter or oil.",
              "Cover it loosely with a clean cloth or cling film.",
-             "Call 911 if any phone works. For an electric shock, turn the power off before touching the person."],
+             "Call 911 (112 in Portugal) if any phone works. For an electric shock, turn the power off before touching the person."],
    "search": "burns"
   },
   {
@@ -222,7 +222,7 @@
    "phrases": ["seizure", "having a fit", "convulsing", "convulsions"],
    "steps": ["Move hard or sharp things away. Do not hold the person down and put nothing in their mouth.",
              "When the shaking stops, roll them onto their side.",
-             "Call 911 if any phone works, or if it lasts more than 5 minutes."],
+             "Call 911 (112 in Portugal) if any phone works, or if it lasts more than 5 minutes."],
    "search": "seizure"
   }
  ]

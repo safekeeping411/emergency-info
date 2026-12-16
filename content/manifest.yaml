@@ -64,6 +64,11 @@ profiles:
 # Camden and Burlington counties NJ; DEV confirmed 2026-12-08). `stage.py link` writes it into maps.json.
 map_page:
   start: {lat: 39.926, lon: -75.12, zoom: 9}
+  # Buttons beside the search box that jump to each region (DEV A1 2026-12-16: "US" back to the household's
+  # area, "Portugal" to the whole mainland; Madeira and the Azores are a zoom out away).
+  jump:
+    - {label: US, lat: 39.926, lon: -75.12, zoom: 9}
+    - {label: Portugal, lat: 39.6, lon: -8.0, zoom: 6.3}
 # street_search (per profile above): the region files (content/regions/) where every street name is
 # searchable on the map page, nested in DEV's order (2026-12-08): Northeast, then Southeast, then west
 # (Midwest, then the whole US) as the drive gets bigger. Elsewhere the search finds towns, main roads and
@@ -929,13 +934,67 @@ items:
     viewer: map-page
     sha256: ""
 
+  # Portugal (DEV A1 2026-12-16): a second region on the same drive, next to the US, for an English-speaking
+  # household: street map and terrain for mainland Portugal, Madeira and the Azores on every profile. Both are
+  # detail files beside the US ones (content/map-viewer/map.js); the map page has a "Portugal" jump button.
+  - id: map-streets-portugal-z15
+    category: maps
+    name: Street map, Portugal (mainland, Madeira and the Azores), zoom 0-15 (Protomaps / OpenStreetMap)
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PMTiles
+    url: https://docs.protomaps.com/basemaps/downloads
+    file_name: portugal-z15.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: protomaps
+          region: portugal.geojson
+          maxzoom: 15
+          save_as: portugal-z15.pmtiles
+    license: ODbL (OpenStreetMap attribution required)
+    license_status: free
+    guess: [size]
+    # [GUESS] scaled by area from the Northeast file (2.42 GB for about 470,000 km2); Portugal with its
+    # islands and the 5 km coastal band is about 110,000 km2. Measure with `pmtiles extract --dry-run`.
+    size_mb: 600
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+    notes: "Place names show in English where OpenStreetMap has one (Lisbon); street names stay Portuguese, as on the signs."
+
+  - id: map-terrain-portugal
+    category: maps
+    name: Terrain shading for Portugal, mainland, Madeira and the Azores (Mapterhorn elevation tiles)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PMTiles
+    url: https://protomaps.com/blog/mapterhorn-terrain/
+    file_name: portugal-terrain.pmtiles
+    latest_rule:
+      type: fetch
+      files:
+        - pmtiles: https://download.mapterhorn.com/planet.pmtiles
+          region: portugal.geojson
+          maxzoom: 12
+          save_as: portugal-terrain.pmtiles
+    license: Open, mixed sources (check per region)
+    license_status: ambiguous
+    guess: [license, size]
+    size_mb: 250   # [GUESS] scaled by area from map-terrain-northeast (1.08 GB)
+    size_guess: true
+    dest: 02-maps/streets/
+    viewer: map-page
+    sha256: ""
+
   # House numbers (DEV A1 2026-12-10 "search plus numbers drawn on the map", A1 2026-12-13 "OpenAddresses
   # and the plan as written"): NJ, PA, NY and ME first, usb128 and up; CT, DE, MD, MA, NH and VT added
   # 2026-12-15 (DEV "work the house numbers for CT, DE, MD, MA, NH and VT"). More states later: add their
   # OpenAddresses sources below (and to `name`).
   - id: map-house-numbers
     category: maps
-    name: House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT and ME (OpenAddresses), on the street map and in its address search
+    name: House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search
     tier: nice
     profiles: [usb128, usb256, usb512, usb1tb]
     format: PMTiles + address lookup files
@@ -952,23 +1011,26 @@ items:
         # statewide 0.50 M (121 k rows with no number); VT statewide 0.35 M. DE: the statewide run of
         # 2026-12-11 has NO house numbers (all 532 k rows fail "number"), so the three counties instead:
         # Kent 0.09 M, New Castle 0.28 M, Sussex 0.21 M. About 0.77 GB to download (0.28 GB for the six new
-        # states), kept in work/openaddresses/.
+        # states), kept in work/openaddresses/. Portugal (DEV A1 2026-12-16): pt/countrywide (INE, CC BY 4.0),
+        # run of 2026-12-11, 5.91 M rows, 0.20 GB to download; about a third of the rows have no number (a
+        # sample of 8,295 rows on 2026-12-16: 2,921 without), so about 3.8 M addresses [GUESS].
         - openaddresses: [us/nj/statewide, us/pa/, us/ny/statewide, us/me/statewide, us/ct/statewide,
                           us/de/kent, us/de/new_castle, us/de/sussex, us/md/statewide, us/ma/statewide,
-                          us/nh/statewide, us/vt/statewide]
+                          us/nh/statewide, us/vt/statewide, pt/countrywide]
           save_as: house-numbers
-    license: Mixed government sources; Maine E911 "no restrictions"; CT and MA public domain; NJ, NY, DE, MD, NH, VT and most PA counties state no licence
+    license: Mixed government sources; Maine E911 "no restrictions"; CT and MA public domain; Portugal CC BY 4.0 (Instituto Nacional de Estatística, I.P.); NJ, NY, DE, MD, NH, VT and most PA counties state no licence
     license_status: ambiguous
     permission: "Public address lists from the state and county GIS offices, gathered by OpenAddresses (openaddresses.io); fine for a household copy, ask the state or county GIS office before sharing it."
     guess: [licence of the sources that state none]
     # 251 MB measured on DEV's workstation 2026-12-15 for NJ PA NY ME (16.0 M addresses, about 15.7 bytes
-    # each); the six new states add 8.5 M addresses, about 135 MB at the same rate [GUESS until rebuilt].
-    size_mb: 385
+    # each); the six new states add 8.5 M addresses, about 135 MB at the same rate [GUESS until rebuilt];
+    # Portugal about 3.8 M addresses, about 60 MB [GUESS].
+    size_mb: 445
     size_guess: true
     dest: 02-maps/
     viewer: map-page
     sha256: ""
-    notes: "Drawn on the street map from zoom 17; \"12 Main St, Camden, NJ\" puts the pin on the house. Not on usb64 (DEV)."
+    notes: "Drawn on the street map from zoom 17; \"12 Main St, Camden, NJ\" or \"Rua Augusta 12, Lisboa\" puts the pin on the house. Not on usb64 (DEV; Portugal too, DEV A1 2026-12-16)."
 
   # map-organic-maps-android (Organic Maps APK + 10 state .mwm files, 2.3 GB) was dropped on 2026-12-09
   # (DEV A3): the app cannot load map files from the stick; phones download the states inside Organic Maps
@@ -1145,6 +1207,30 @@ items:
     viewer: pdf-shelf
     start_here: 1
     sha256: ""
+
+  - id: rep-portugal-safety
+    category: repair
+    name: "UK government travel advice for Portugal, all pages printed to PDF (DEV A1 2026-12-16: Portugal region, English sources only)"
+    title: "Portugal: safety, health and getting help"
+    about: "Emergency numbers, health care, wildfires, earthquakes, local laws and where to get help in Portugal, in English."
+    tier: must
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: PDF
+    url: https://www.gov.uk/foreign-travel-advice/portugal
+    file_name: portugal-travel-advice.pdf
+    latest_rule:
+      type: fetch
+      files:
+        - print: https://www.gov.uk/foreign-travel-advice/portugal/print
+          save_as: portugal-travel-advice.pdf
+    license: Open Government Licence v3.0 (Crown copyright)
+    license_status: free
+    size_mb: 1
+    size_guess: true
+    dest: 03-repair/pdf/portugal/
+    viewer: pdf-shelf
+    sha256: ""
+    notes: "Checked 2026-12-16: the page loads, all content under the OGL v3.0. Portuguese official sources (ANEPC Proteção Civil, INEM, SNS 24) have no English public guide found; English Wikivoyage (on every profile) has the Portugal travel guide. Emergency numbers are also on the Help now page (112, SNS 24, CIAV)."
 
   - id: rep-fema-p234
     category: repair

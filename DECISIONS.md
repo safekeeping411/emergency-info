@@ -27,6 +27,11 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    Suggested: A8 - yes, as built.
 9. make-stick step 3 asks "Continue? y/n" only above 20 GB to download (`--ask-above`). Suggested: A9 - yes,
    20 GB.
+10. Portugal (Content, 2026-12-16): the English source is the UK government's travel advice for Portugal (all
+   pages, printed to one PDF); the Help now page lists 112, SNS 24 808 24 24 24 and CIAV 800 250 250; search
+   also finds towns by their English names ("Lisbon"). Suggested: A10 - yes, as built.
+11. The laptop's clock (Look, 2026-12-16): read as local time, so most Windows laptops show the right local time
+   and Macs and Linux laptops show UTC. Suggested: A11 - yes; check it on your laptop in the boot test.
 
 ## Build (make-stick)
 
@@ -138,6 +143,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   and a real stick only for the final good run. A TODO idea asks to write the practice image itself to the
   stick. PR #4.
 
+- **[DEV + GUESS]** 2026-12-16: **the booted laptop shows the laptop's own clock** (DEV A1, with Portugal as a
+  second region), not New York time: `chroot-setup.sh` sets the UTC zone, reads the hardware clock as local time
+  (`/etc/adjtime` LOCAL) and masks `systemd-timesyncd`, so the laptop's clock is never changed. [GUESS: right on
+  most Windows laptops, UTC on Macs and Linux laptops.] Rejected: keeping New York time with a "Lisbon time" line
+  (suggested), picking a zone at boot (no way to know where the laptop is offline). PR: this thread's Portugal PR.
+
 ## Phase 3 (WiFi hotspot)
 
 - **[DEV]** 2026-12-15: START-HERE.pdf now has the phone steps (join `Emergency-Info`, stay connected, open
@@ -198,3 +209,18 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   **[GUESS]**. Long builds now also log what they are doing to the progress log. Kept: the API crawl as a
   fallback (an `api.php` URL). Rejected: keeping the API crawl as the default (1 request/s, an hour or more,
   429 in the cloud); one 72 MB file for the page (too slow on a phone). PR: 19.
+- **[DEV + GUESS]** 2026-12-16: **Portugal is a second region on the same drive**, next to the US (DEV A1s in the
+  Portugal thread): maps, house numbers and Portuguese emergency information; pages stay in English, and every
+  piece of content is for an English-speaking reader (no Portuguese-language ZIMs). New items on every profile:
+  `map-streets-portugal-z15` (Protomaps zoom 15, about 600 MB **[GUESS]**) and `map-terrain-portugal` (about
+  250 MB **[GUESS]**), covering the mainland, Madeira and the Azores (`content/regions/portugal.geojson`, Natural
+  Earth, public domain); `rep-portugal-safety` (UK government travel advice for Portugal printed to PDF, OGL v3).
+  `map-house-numbers` adds OpenAddresses `pt/countrywide` (INE, CC BY 4.0, 5.9 M rows, about a third without a
+  number; +60 MB **[GUESS]**) on usb128 and up, like the US. The map page keeps opening on Camden/Burlington and
+  gets "US" and "Portugal" buttons beside the search box (manifest `map_page: jump:`). Search takes Portuguese
+  addresses ("Rua Augusta 12, Lisboa", "Rua das Flores, 12, Lisboa, Portugal"; towns are in "PT" from
+  `states.geojson`) and English town names ("Lisbon"). Help now: "Call 911 (112 in Portugal)" and a line with
+  112, SNS 24 and the CIAV poison line. Totals (`totals.py`): about 0.9 GB more per profile; usb512 keeps 20.2%
+  free, usb64 19%, usb128 21%, usb256 13%, usb1tb 24%. Rejected: a separate Portugal build; Portuguese
+  Wikipedia and other Portuguese ZIMs (2-25 GB, not readable for the household); house numbers on usb64; a
+  Lisbon start view. PR: this thread's Portugal PR.

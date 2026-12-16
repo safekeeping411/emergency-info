@@ -60,18 +60,27 @@ STOP_WORDS = {
     "st", "street", "rd", "road", "ave", "avenue", "av", "dr", "drive", "ln", "lane", "ct", "court",
     "pl", "place", "blvd", "boulevard", "way", "hwy", "highway", "pike", "ter", "terrace", "cir", "circle",
     "pkwy", "parkway", "route", "rte", "us", "sr", "cr", "co", "county", "state", "mt", "mount",
+    # Portugal (DEV A1 2026-12-16): linking words and street types ("Rua das Flores" is filed under "flores").
+    "da", "das", "do", "dos", "rua", "r", "avenida", "travessa", "tv", "largo", "lg", "estrada", "estr",
+    "praca", "pc", "praceta", "beco", "calcada", "alameda", "caminho", "urbanizacao", "urb", "rotunda",
+    "doutor", "doutora", "dra", "engenheiro", "eng", "professor", "prof", "sao", "santa", "santo", "sta", "sto",
+    "nossa", "senhora", "sra", "padre", "general", "gen", "comandante", "cmdt", "dom", "d",
 }
 
 # What a typed short form may also stand for (names in OpenStreetMap are mostly spelled out). The page
 # has the same list (content/map-viewer/search.js, ABBREVIATIONS).
 ABBREVIATIONS = {
-    "st": ["street", "saint"], "rd": ["road"], "ave": ["avenue"], "av": ["avenue"], "dr": ["drive"],
+    "st": ["street", "saint"], "rd": ["road"], "ave": ["avenue"], "av": ["avenue", "avenida"], "dr": ["drive", "doutor"],
     "ln": ["lane"], "ct": ["court"], "pl": ["place"], "blvd": ["boulevard"], "hwy": ["highway"],
     "pkwy": ["parkway"], "tpke": ["turnpike"], "ter": ["terrace"], "cir": ["circle"], "mt": ["mount", "mountain"],
-    "ft": ["fort"], "pt": ["point"], "twp": ["township"], "hosp": ["hospital"], "n": ["north"], "s": ["south"],
+    "ft": ["fort"], "pt": ["point"], "twp": ["township"], "hosp": ["hospital"], "n": ["north", "nossa"], "s": ["south", "sao"],
     "e": ["east"], "w": ["west"], "ste": ["sainte"], "jct": ["junction"], "lk": ["lake"], "cr": ["creek"],
     "trl": ["trail"], "sq": ["square"], "hts": ["heights"], "xing": ["crossing"], "aly": ["alley"],
     "ext": ["extension"], "ne": ["northeast"], "nw": ["northwest"], "se": ["southeast"], "sw": ["southwest"],
+    # Portugal (DEV A1 2026-12-16): the short forms on Portuguese signs and in the INE address list.
+    "r": ["rua"], "tv": ["travessa"], "trav": ["travessa"], "lg": ["largo"], "estr": ["estrada"],
+    "pc": ["praca"], "pca": ["praca"], "urb": ["urbanizacao"], "eng": ["engenheiro"], "prof": ["professor"],
+    "sta": ["santa"], "sto": ["santo"], "sra": ["senhora"], "gen": ["general"], "cmdt": ["comandante"],
 }
 
 # Kinds that get their own file, so typing the kind ("hospital") lists the nearest ones. The words a
@@ -680,9 +689,24 @@ def read_tiles(path, offsets):
                         seen.add(key)
                         lat, lon = tile_lonlat(z, x, y, px, py, extent)
                         pop = props.get("population") if lname == "places" else None
-                        rows.append((name, c[0], c[1], round(lat, 5), round(lon, 5),
-                                     int(pop) if isinstance(pop, (int, float)) else 0, lname in SPREAD_LAYERS))
+                        row = (name, c[0], c[1], round(lat, 5), round(lon, 5),
+                               int(pop) if isinstance(pop, (int, float)) else 0, lname in SPREAD_LAYERS)
+                        rows.append(row)
+                        # A town or country with an English name of its own ("Lisbon" for Lisboa, DEV A1
+                        # 2026-12-16): found by that name too, as the map shows it.
+                        en = english_name(lname, props)
+                        if en:
+                            rows.append((en,) + row[1:])
     return rows
+
+
+def english_name(layer, props):
+    """The English name of a place (layer "places": towns, regions, countries) when it is not just the local
+    name with or without accents ("Lisbon" for "Lisboa"; "" for "Porto" / "Porto" or "Évora" / "Evora")."""
+    if layer != "places":
+        return ""
+    en = str(props.get("name:en") or "").strip()
+    return en if en and words(en) != words(str(props.get("name") or "")) else ""
 
 
 def plan_sources(files):

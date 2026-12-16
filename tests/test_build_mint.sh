@@ -165,6 +165,15 @@ for font in "DejaVu Sans Regular 18:-s 18 -o /tmp/emergency-info-grub-fonts/deja
         bad "GRUB theme font '${font%%:*}' is not made by chroot-setup.sh"
     fi
 done
+# Clock (DEV A1 2026-12-16): the laptop's own time, not New York's (Portugal is a second region), and no time
+# sync that would change the laptop's clock.
+cs="$REPO/phase2/chroot-setup.sh"
+if grep -qxF "printf '0.0 0 0.0\\n0\\nLOCAL\\n' > /etc/adjtime" "$cs" && grep -q '^echo Etc/UTC > /etc/timezone$' "$cs" \
+   && grep -q '^systemctl mask systemd-timesyncd.service$' "$cs" && ! grep -q 'America/New_York' "$cs"; then
+    ok "the clock shows the laptop's own time (hardware clock as local time, no time sync)"
+else
+    bad "chroot-setup.sh does not leave the laptop's clock as it is"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi

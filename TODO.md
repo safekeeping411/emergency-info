@@ -238,6 +238,20 @@ only for the final good run. The tests below that write a real stick say so in t
       4. Send back the `real` times, those lines and
          `du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/staging/usb64/info_partition/05-wikipedia/wikisource-browse/`.
          A session then puts the real size in the manifest (85 MB guessed).
+- [ ] **Portugal, first real download** (DEV A1 2026-12-16; about 20-40 minutes **[GUESS]**, mostly the two
+      map extracts; needs `pmtiles`).
+      1. Download the four items (the house numbers are built again because Portugal joins their list):
+         ```
+         time python3 content/stage.py download --profile usb128 --only map-streets-portugal-z15,map-terrain-portugal,rep-portugal-safety,map-house-numbers 2>&1 | tee ~/portugal.log
+         ```
+      2. Send back the `real` time, the line `pt/countrywide: ... addresses` from the log, and the sizes:
+         ```
+         du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/downloads/map-streets-portugal-z15 "$INFO_PREPPER_ROOT"/downloads/map-terrain-portugal "$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety "$INFO_PREPPER_ROOT"/downloads/map-house-numbers
+         ```
+         A session then puts the real sizes in the manifest (600, 250, 1 and 445 MB guessed) and checks usb512
+         still keeps 20% free.
+      3. Open `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf`: every section
+         (safety, health, getting help) should be there, not just the first page.
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -298,7 +312,7 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          `24 Beacon St, Boston, MA`; `107 N Main St, Concord, NH`; `115 State St, Montpelier, VT`.
       2. Zoom in to street level (zoom 17) in one of those towns: small house numbers should show on the houses.
       3. Search `12 Main St, Providence, RI` (Rhode Island is not added): the note should say "House numbers for
-         Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, VT)". Write down any
+         Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, PT, VT)". Write down any
          address that put the pin in the wrong place.
 - [ ] **Kids card and page** (about 5 minutes, a usb512 or usb1tb stick; DEV TODO idea 2026-12-15):
       1. On the laptop, the home page's "By topic" view should end with a purple **Kids** card ("Learn, read and
@@ -318,6 +332,18 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          plus a link that searches the Wikisource book for the word.
       4. Repeat on a phone on the hotspot. Note anything slow (each category loads one file of about 1 MB
          **[GUESS]**) or any list you want added or dropped.
+- [ ] **Portugal on the street map** (about 10 minutes, a usb128 or bigger stick built after the download above):
+      1. Open the street map. Beside the search box, press **Portugal**: the map flies to mainland Portugal.
+         Zoom out to see Madeira and the Azores, then zoom into Lisbon: streets show, and town names are in
+         English where there is one (Lisbon, not Lisboa).
+      2. Search `Lisbon`, then `Porto`: each finds the city.
+      3. Search `Rua Augusta 24, Lisboa` and `Rua das Flores, 12, Porto`: the pin should go on the house
+         (or the nearest number, with a note). Write down any address that put the pin in the wrong place.
+      4. Press **Terrain** while looking at Portugal: hills shade there as they do in the Northeast.
+      5. Press **US**: the map returns to Camden/Burlington.
+      6. Open **Help now**: the line under "Call 911" lists Portugal's 112, SNS 24 and poison numbers.
+      7. Look at the clock in the corner of the screen and write down what it shows, the real local time, and
+         whether the laptop normally runs Windows (DEV A1 2026-12-16: the clock shows the laptop's own time).
 
 ## DEV: tests on other computers and phones (stick not booted)
 

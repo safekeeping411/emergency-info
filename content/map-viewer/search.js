@@ -8,16 +8,25 @@ export const STOP_WORDS = new Set([
   "st", "street", "rd", "road", "ave", "avenue", "av", "dr", "drive", "ln", "lane", "ct", "court",
   "pl", "place", "blvd", "boulevard", "way", "hwy", "highway", "pike", "ter", "terrace", "cir", "circle",
   "pkwy", "parkway", "route", "rte", "us", "sr", "cr", "co", "county", "state", "mt", "mount",
+  // Portugal (DEV A1 2026-12-16): linking words and street types (Rua das Flores is filed under flores).
+  "da", "das", "do", "dos", "rua", "r", "avenida", "travessa", "tv", "largo", "lg", "estrada", "estr",
+  "praca", "pc", "praceta", "beco", "calcada", "alameda", "caminho", "urbanizacao", "urb", "rotunda",
+  "doutor", "doutora", "dra", "engenheiro", "eng", "professor", "prof", "sao", "santa", "santo", "sta", "sto",
+  "nossa", "senhora", "sra", "padre", "general", "gen", "comandante", "cmdt", "dom", "d",
 ]);
 
 export const ABBREVIATIONS = {
-  st: ["street", "saint"], rd: ["road"], ave: ["avenue"], av: ["avenue"], dr: ["drive"],
+  st: ["street", "saint"], rd: ["road"], ave: ["avenue"], av: ["avenue", "avenida"], dr: ["drive", "doutor"],
   ln: ["lane"], ct: ["court"], pl: ["place"], blvd: ["boulevard"], hwy: ["highway"],
   pkwy: ["parkway"], tpke: ["turnpike"], ter: ["terrace"], cir: ["circle"], mt: ["mount", "mountain"],
-  ft: ["fort"], pt: ["point"], twp: ["township"], hosp: ["hospital"], n: ["north"], s: ["south"],
+  ft: ["fort"], pt: ["point"], twp: ["township"], hosp: ["hospital"], n: ["north", "nossa"], s: ["south", "sao"],
   e: ["east"], w: ["west"], ste: ["sainte"], jct: ["junction"], lk: ["lake"], cr: ["creek"],
   trl: ["trail"], sq: ["square"], hts: ["heights"], xing: ["crossing"], aly: ["alley"],
   ext: ["extension"], ne: ["northeast"], nw: ["northwest"], se: ["southeast"], sw: ["southwest"],
+  // Portugal (DEV A1 2026-12-16): the short forms on Portuguese signs and in the INE address list.
+  r: ["rua"], tv: ["travessa"], trav: ["travessa"], lg: ["largo"], estr: ["estrada"],
+  pc: ["praca"], pca: ["praca"], urb: ["urbanizacao"], eng: ["engenheiro"], prof: ["professor"],
+  sta: ["santa"], sto: ["santo"], sra: ["senhora"], gen: ["general"], cmdt: ["comandante"],
 };
 
 // What a person may type to mean a kind of place. Typing one of these (alone, or with "near me",
@@ -196,6 +205,7 @@ export const STATES = {
   OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota",
   TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington",
   WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico",
+  PT: "Portugal",     // the second region (DEV A1 2026-12-16): "Rua Augusta 12, Lisboa, Portugal"
 };
 const STATE_BY_WORDS = new Map();
 for (const [abbr, name] of Object.entries(STATES)) {
@@ -217,6 +227,21 @@ const STREET_KINDS = new Set(["street", "path"]);
 // How far from a town's middle its streets may be, in km [GUESS: a big city spreads further].
 const TOWN_REACH = { city: 15, town: 10, village: 6, suburb: 5 };
 const reach = (kind) => TOWN_REACH[kind] || 5;
+
+// Portuguese street types: an address starting with one of these may have its number after the street
+// ("Rua Augusta 12, Lisboa" or "Rua Augusta, 12, Lisboa"), the way addresses are written in Portugal.
+export const PT_STREET_WORDS = new Set(["rua", "r", "avenida", "av", "travessa", "tv", "trav", "largo", "lg",
+  "estrada", "estr", "praca", "pc", "pca", "praceta", "beco", "calcada", "alameda", "caminho", "urbanizacao",
+  "urb", "rotunda", "bairro", "quinta", "rossio", "cais", "escadinhas", "azinhaga", "vila"]);
+
+// Words that Portuguese street names have or leave out ("Rua das Flores" is "R FLORES" in the address
+// list): a typed name still matches without them.
+export const LINK_WORDS = new Set(["da", "das", "do", "dos", "de"]);
+const keyWords = (text) => {
+  const ws = words(text);
+  const kept = ws.filter((w) => !LINK_WORDS.has(w));
+  return kept.length ? kept : ws;
+};
 
 // {number, street, town, place, state, text} for a query with a comma in it, or null (plain search).
 //   street + town: "Main St, Camden"; place: one part only ("Camden, NJ", "Kings Hwy, NJ").
@@ -251,6 +276,16 @@ export function parseAddress(query) {
     out.number = out.number || m[1];
     parts[0] = m[2];
   }
+  // Portugal: the number after the street ("Rua Augusta 12, Lisboa", "Rua Augusta, 12, Lisboa").
+  const portuguese = out.state === "PT" || PT_STREET_WORDS.has(words(parts[0])[0] || "");
+  if (!out.number && portuguese && parts.length >= 3 && /^\d+[a-z]?$/i.test(parts[1])) {
+    out.number = parts.splice(1, 1)[0];
+  }
+  const pt = /^(\S.*\S)\s+(\d+[a-z]?(?:-\d+)?)$/i.exec(parts[0]);
+  if (!out.number && portuguese && pt && (parts.length >= 2 || out.state)) {
+    out.number = pt[2];
+    parts[0] = pt[1];
+  }
   if (parts.length >= 2) {
     out.street = parts[0];
     out.town = parts[1];
@@ -274,7 +309,7 @@ export function addressShardFiles(addr, index) {
 const sameWords = (a, b) => words(a).join(" ") === words(b).join(" ");
 const nameMatches = (row, text) => {
   const ws = words(row.name);
-  const q = words(text);
+  const q = keyWords(text);
   return q.length > 0 && q.every((w) => wordMatches(w, ws));
 };
 const inState = (row, state) => !state || !row.state || row.state === state;
@@ -415,10 +450,10 @@ export function houses(row) {
 
 const numValue = (n) => parseInt(n, 10) || 0;
 
-// Is the typed street this one, word for word ("Main St" and "Main Street")?
+// Is the typed street this one, word for word ("Main St" and "Main Street"; "Rua das Flores" and "Rua Flores")?
 function sameStreet(typed, street) {
-  const q = words(typed);
-  const ws = words(street);
+  const q = keyWords(typed);
+  const ws = keyWords(street);
   return q.length === ws.length && q.every((w, i) => wordMatches(w, [ws[i]]));
 }
 
@@ -466,7 +501,7 @@ export function houseSearch(rows, addr, towns = [], center = null) {
 
 function nameMatchesText(name, text) {
   const ws = words(name);
-  const q = words(text);
+  const q = keyWords(text);
   return q.length > 0 && q.every((w) => wordMatches(w, ws));
 }
 
