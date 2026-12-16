@@ -126,8 +126,10 @@ def crawl(get_text, api=API, roots=None, depth=DEPTH, max_cats=MAX_CATS, pause=P
                 queue.append((sub, level + 1))
             follow.append(sub)
         cats[name] = {"sub": follow, "pages": [[path_of(t), label_of(t)] for _k, t in pages]}
-        if len(cats) % 100 == 0:
-            log(f"    {len(cats)} categories read, {len(queue)} to go")
+        if len(cats) % 25 == 0:
+            # Categories found later join the queue (up to max_cats in all), so this is the least left to do.
+            log(f"    {len(cats)} categories read, {len(queue)} queued (at most {max_cats} in all); at least "
+                f"{len(queue) * max(pause, 0.3) / 60:.0f} min left")
     if capped:
         log(f"    NOTE: {capped} more categories left out (more than {max_cats})")
     for c in cats.values():                     # a sub-category that was never read (capped) is not listed

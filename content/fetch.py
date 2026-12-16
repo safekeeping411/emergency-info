@@ -111,6 +111,18 @@ PMTILES_HELP = ("the `pmtiles` program is not installed. Download the Linux x86_
                 "~/.local/bin (or anywhere on PATH); then run download again")
 
 
+# What a long build is doing now, for stage.py's progress report (every 30 s on screen and in the progress log).
+# stage.py sets it to its set_phase for the thread that runs the job; the default does nothing.
+PHASE_HOOK = None
+
+
+def phase(text):
+    """Tell stage.py's progress report what this download is doing now (a builder's own messages are held back
+    until its file is done, so without this a long build looks stuck; DEV 2026-12-16, Browse Wikisource)."""
+    if PHASE_HOOK:
+        PHASE_HOOK(text)
+
+
 class Job:
     """One file (or, if folder=True, one folder) to make in downloads/<item-id>/<name>."""
 
@@ -1178,8 +1190,11 @@ def wikisource_jobs(net, entry):
     def make(part, quiet):
         print(f"    reading Wikisource's category lists ({depth} levels, at most {max_cats} categories, "
               f"one request every {pause:g} s)", flush=True)
-        data = wikisource_browse.crawl(net.text, api=api, depth=depth, max_cats=max_cats, pause=pause,
-                                       log=lambda m: print(m, flush=True))
+        def log(message):
+            print(message, flush=True)
+            phase(f"Wikisource category lists: {message.strip()}")
+        phase(f"Wikisource category lists: started (about {max_cats} requests at most, {pause:g} s apart)")
+        data = wikisource_browse.crawl(net.text, api=api, depth=depth, max_cats=max_cats, pause=pause, log=log)
         cats, pages = wikisource_browse.count(data)
         if not pages:
             raise RuntimeError(f"no pages found under the Explore Wikisource categories at {api}")

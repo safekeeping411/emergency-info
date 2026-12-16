@@ -132,6 +132,17 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(len(set(read)), len(cats))
         self.assertTrue(all("maxlag=5" in u and "formatversion=2" in u for u in api.urls))
 
+    def test_progress_lines(self):
+        lines = []
+        tree = {f"C{n}": ([], []) for n in range(60)}
+        roots = [("Authors", sorted(tree))]
+        with mock.patch.dict(TREE, tree):
+            wb.crawl(FakeApi(), api="http://wiki.test/w/api.php", roots=roots, depth=1, pause=1.0,
+                     log=lines.append, sleep=lambda s: None)
+        found = [ln for ln in lines if "categories read" in ln]
+        self.assertEqual(len(found), 2)          # every 25 categories
+        self.assertIn("25 categories read, 35 queued (at most 4000 in all); at least 1 min left", found[0])
+
     def test_max_cats_and_pause(self):
         waits = []
         data = wb.crawl(FakeApi(), api="http://wiki.test/w/api.php", roots=ROOTS, depth=3, max_cats=4, pause=0.5,
@@ -255,12 +266,18 @@ class DownloadTest(unittest.TestCase):
                                                                     "usable_gb": 93}}, "items": [item]}))
         root = self.tmp / "build"
         env = {k: v for k, v in os.environ.items() if "proxy" not in k.lower()}
+        env["INFO_PREPPER_PROGRESS_LOG"] = str(self.tmp / "progress.log")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(wb, "ROOTS", ROOTS):
             rc = stage.main(["--manifest", str(manifest), "--root", str(root), "download", "--quiet",
                              "--profile", "usb128"])
         self.assertEqual(rc, 0, buf.getvalue())
+        # DEV 2026-12-16: the build's own lines are held back until it ends, so it says what it is doing in
+        # the progress report (and log) while it runs; before, the report said only "starting" for ~1 hour.
+        log = (self.tmp / "progress.log").read_text()
+        self.assertIn("wikisource-browse/: building (Wikisource category lists", log)
+        self.assertIn("fetch: Wikisource category lists: started", log)
         stored = root / "downloads" / "wiki-wikisource-browse" / "wikisource-browse" / "categories.json"
         data = json.loads(stored.read_text())
         self.assertEqual(wb.count(data), (len(TREE) - 1, 10))   # "Deep 3" is below depth 3
