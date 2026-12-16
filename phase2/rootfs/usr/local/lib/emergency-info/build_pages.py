@@ -92,6 +92,19 @@ APPS_FOLDER = "00-apps"
 MAP_PAGE = "02-maps/viewer/index.html"   # the street map page (separate TODO); linked only when present
 FILES_URL = "/files/"
 PERMISSIONS = "PERMISSIONS.txt"       # at the top of the drive; written by content/stage.py link
+# The drive's own guide (usb/start-here/), linked at the bottom of the home page and the top of the PDF shelf
+# (DEV 2026-12-16: no page linked it, so a phone on the hotspot could not reach it).
+START_HERE = "START-HERE.pdf"
+START_LINE = "How to use this drive (START-HERE.pdf)"
+
+
+def start_here_link(content):
+    """The "How to use this drive" line, or "" when the drive has no START-HERE.pdf."""
+    pdf = Path(content) / START_HERE
+    if not pdf.is_file():
+        return ""
+    return (f'<p class="alllist starthere"><a href="{file_url(pdf, content)}">{icon("doc", 18)}'
+            f"{html.escape(START_LINE)}</a></p>")
 KIWIX_URL = "/kiwix/"
 START_HERE_LIST = "start-here.json"      # per topic folder, from `stage.py link` (manifest `start_here`)
 TITLES_LIST = "titles.json"              # per topic folder, from `stage.py link` (manifest `title`, `about`)
@@ -1487,6 +1500,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     # PERMISSIONS.txt (stage.py link) lists what may not be shared outside the household (DEV 2026-12-06).
     permissions = (f' &middot; <a href="{FILES_URL}{PERMISSIONS}">About permissions</a>'
                    if (content / PERMISSIONS).is_file() else "")
+    parts.append(start_here_link(content))
     parts.append(f'<footer><p><a href="{FILES_URL}">Every file on the drive</a> &middot; '
                  f'<a href="/pdfs.html">All PDF guides</a>{permissions}</p>'
                  f"<p>Page made {esc(time.strftime('%Y-%m-%d %H:%M'))} from what is on this drive.</p>"
@@ -1760,7 +1774,7 @@ def pdf_shelf(content, found):
     size = sum(file_size(p) for key, *_ in SECTIONS for p in found[key]["pdfs"])
     lead = f"{count} PDF guide" + ("" if count == 1 else "s") + (f" · {size_text(size)}" if size else "")
     lead += ". Open one to read it here; Save keeps a copy on this device."
-    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1)]
+    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1), start_here_link(content)]
     jumps = [f'<a href="/pdfs.html#{section_id(key)}">{icon(TOPIC_LOOK[key][0], 16)}{esc(title)}</a>'
              for key, _f, title, _b in SECTIONS if found[key]["pdfs"]]
     if len(jumps) > 1:

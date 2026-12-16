@@ -838,6 +838,22 @@ console.log(JSON.stringify(out));
         self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
         self.assertNotIn("/wikisource.html", self.read("index.html"))
 
+    def test_start_here_linked_from_home_and_pdf_shelf(self):
+        # DEV 2026-12-16 (VM check: no page linked the drive's guide): bottom of the home page, top of the PDF shelf.
+        self.make("01-medical/a.zim")
+        self.make("03-repair/b.pdf")
+        self.build()
+        self.assertNotIn(build_pages.START_LINE, self.read("index.html"))     # no guide on the drive: no link
+        self.make("START-HERE.pdf")
+        self.build()
+        link = f'<a href="/files/START-HERE.pdf">'
+        home = self.read("index.html")
+        self.assertIn(link, home)
+        self.assertLess(home.index(build_pages.START_LINE), home.index("<footer>"))
+        shelf = self.read("pdfs.html")
+        self.assertIn(link, shelf)
+        self.assertLess(shelf.index(build_pages.START_LINE), shelf.index('<h2 class="part"'))
+
     def test_browse_wikisource_needs_lists_and_book(self):
         self.make("05-wikipedia/wikisource_en_all_nopic_2026-09.zim")
         self.build()                               # no lists: no row, the page says so
