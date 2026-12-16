@@ -25,6 +25,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 8. Browse Wikisource (Content, 2026-12-16): on every profile; linked only under Wikisource on the Wikipedia
    page (no home page card); the filter box searches category names only (titles go to the Kiwix search).
    Suggested: A8 - yes, as built.
+9. make-stick step 3 asks "Continue? y/n" only above 20 GB to download (`--ask-above`). Suggested: A9 - yes,
+   20 GB.
 
 ## Build (make-stick)
 
@@ -89,7 +91,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   back). Reason: the .img first took about 350 GB on the busy output disk and one more full read. Rejected:
   keeping the .img step mandatory. A damaged chunk leaves the stick half written (copy the chunk, run again).
   PR: this thread's streaming-restore PR.
-
+- **[DEV + GUESS]** 2026-12-16: step 3 of `make-stick.py` asks "Continue? y/n" only when there is more than
+  20 GB to download (`--ask-above GB`, default 20; `0` always asks); a smaller download shows its size, time
+  and "Stopping is safe" line and starts. The time estimate says "under 1 min" instead of "about 0 min".
+  Reason: DEV found the question for an 87 MB top-up one question too many. Rejected: never asking; keeping
+  the question always. [GUESS: 20 GB is the threshold; DEV picked "ask only for big downloads", the number is
+  Claude's.] PR: this thread's download-prompt PR.
 
 ## Look (boot splash, home page, browser)
 
