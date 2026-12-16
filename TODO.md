@@ -227,9 +227,9 @@ only for the final good run. The tests below that write a real stick say so in t
          ended with "The stick holds exactly the image".
       5. Boot a laptop from that stick and check the home page, a map and a Wikipedia page open. Then delete
          `"$OUT"/restored-usb512.img`. Send back the notes from steps 1-5.
-- [ ] **Browse Wikisource, first real download** (about an hour **[GUESS]**; the cloud was refused by the
-      Wikisource API, so this is its first real run). It reads Wikisource's category lists one request a second.
-      1. Download, then index one profile (leave it running):
+- [ ] **Browse Wikisource, first real download** (about 15 minutes: 320 MB of Wikimedia dumps, then about
+      10 minutes reading them). The progress log shows each pass (`fetch: Wikisource category lists: ...`).
+      1. Download, then index one profile:
          ```
          time python3 content/stage.py download --profile usb64 --only wiki-wikisource-browse 2>&1 | tee ~/wikisource.log
          python3 content/stage.py index --profile usb64 --no-ocr --no-maps 2>&1 | grep -i wikisource
@@ -237,11 +237,11 @@ only for the final good run. The tests below that write a real stick say so in t
       2. The download log should end with `... categories, ... authors and works`; the index line says how many
          of them are in your Wikisource book (`... of ... authors and works are in wikisource_en_all_nopic_...`).
          A small first number (say under half) means the Kiwix book names its pages differently **[GUESS]**.
-      3. Send back the `real` time, those two lines and
-         `du -s --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/downloads/wiki-wikisource-browse/`.
-         A session then puts the real size in the manifest (guessed at 10 MB) and tunes the depth or cap.
-      4. If the download fails with 403 or 429, send the `FAIL` line: Wikimedia may want a contact address in
-         the User-Agent.
+      3. Run the download line again: it should say the item is already in the store (the lists are kept for
+         30 days) and finish in seconds.
+      4. Send back the `real` times, those lines and
+         `du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/staging/usb64/info_partition/05-wikipedia/wikisource-browse/`.
+         A session then puts the real size in the manifest (85 MB guessed).
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -318,9 +318,10 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       1. Two groups, Authors and Works, each with By era, By genre, ... Open "Authors by nationality", then a
          country: the authors open in the Wikisource book.
       2. Back (the browser's) returns to the list you came from.
-      3. On the first view, type `twain` in the Filter box: Mark Twain should show; open him.
-      4. Repeat on a phone on the hotspot. Note anything slow (the list file is about 10 MB **[GUESS]**) or any
-         list you want added or dropped.
+      3. On the first view, type `american` in the Filter box: categories such as "American authors" show,
+         plus a link that searches the Wikisource book for the word.
+      4. Repeat on a phone on the hotspot. Note anything slow (each category loads one file of about 1 MB
+         **[GUESS]**) or any list you want added or dropped.
 
 ## DEV: tests on other computers and phones (stick not booted)
 

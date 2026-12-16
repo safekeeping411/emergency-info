@@ -3405,9 +3405,9 @@ items:
 
   # Browse Wikisource (TODO later idea, DEV A1 2026-12-10 "later"; built 2026-12-16): the Kiwix ZIM leaves out
   # Category: and Wikisource: pages, so the main page's "Explore Wikisource" links are plain text. The
-  # `wikisource` fetch kind (content/wikisource_browse.py) reads those category lists from the MediaWiki API,
-  # one request at a time (1 s apart, maxlag 5), into categories.json; `stage.py index` keeps only what is in
-  # the profile's Wikisource ZIM (browse.json); the laptop's wikisource.html shows them.
+  # `wikisource` fetch kind (content/wikisource_browse.py) reads those category lists from the Wikimedia dumps
+  # into categories.json.gz; `stage.py index` keeps only what is in the profile's Wikisource ZIM (browse.json
+  # and 64 browse-NN.json files); the laptop's wikisource.html shows them.
   - id: wiki-wikisource-browse
     category: wikipedia
     name: Browse Wikisource (authors and works by era, genre, nationality, subject and type)
@@ -3415,22 +3415,27 @@ items:
     profiles: [usb64, usb128, usb256, usb512, usb1tb]
     format: JSON (category lists for the Browse Wikisource page)
     url: https://en.wikisource.org/wiki/Main_Page
-    file_name: wikisource-browse/categories.json, built by content/wikisource_browse.py
+    file_name: wikisource-browse/categories.json.gz, built by content/wikisource_browse.py
     latest_rule:
       type: fetch
       files:
-        - wikisource: https://en.wikisource.org/w/api.php
+        # The Wikimedia SQL dumps (DEV 2026-12-16; categorylinks 86 MB, linktarget 93 MB, page 141 MB on
+        # 2026-12-01), read locally: every category, about 10 minutes. Built again after 30 days. Fallback:
+        # `wikisource: https://en.wikisource.org/w/api.php` reads the API instead (about 1-2 hours, capped).
+        - wikisource: https://dumps.wikimedia.org/enwikisource/latest/
           save_as: wikisource-browse
     license: CC BY-SA 4.0 (Wikisource category lists)
     license_status: free
-    # [GUESS] a few thousand categories and a few hundred thousand titles of about 40 bytes each; no real run yet.
-    size_mb: 10
+    # Measured in the cloud on the 2026-12-01 dumps: 12,054 categories, 313,095 authors and works, 849,657 list
+    # entries; categories.json.gz 14 MB, the same lists as plain JSON 72 MB. [GUESS: browse.json plus its 64
+    # files hold a bit less (only what is in the ZIM), so about 14 + 70 MB.]
+    size_mb: 85
     size_guess: true
     dest: 05-wikipedia/
     viewer: kiwix
     sha256: ""
-    guess: [size, the depth (3 levels) and cap (4000 categories) reach the useful lists, about an hour to download]
-    notes: "Read at download time with the honest User-Agent; Wikimedia's robots.txt keeps crawlers off /w/, so no browser-like retry (fetch.polite_text checks robots.txt). The cloud got 429 from the API on 2026-12-15, so the first real run is on DEV's workstation."
+    guess: [size after keeping only what is in the ZIM, the Kiwix ZIM names pages by title (Author:Mark_Twain)]
+    notes: "From the Wikimedia SQL dumps (dumps.wikimedia.org, about 320 MB, kept in work/wikisource-dumps/<date>/), read in about 10 minutes (cloud, 2026-12-16; 0.6 GB memory). The stored lists are built again when 30 days old (max_age_days). The API crawl (1 request/s, honest User-Agent, no browser-like retry since robots.txt keeps crawlers off /w/) stays as a fallback."
 
   # LibreTexts college textbooks (DEV A1 (b), 2026-12-10, in place of Wikiversity). Content-Length 2026-12-10.
   - id: wiki-libretexts-bio
