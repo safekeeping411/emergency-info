@@ -191,6 +191,13 @@ if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Pref
 else
     bad "Firefox still shows the extensions (puzzle piece) button"
 fi
+# ... and draws its tabs in the window's title bar, one row less above the page (DEV VM check 2026-12-16).
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Preferences"]; sys.exit(p["browser.tabs.inTitlebar"]["Value"] != 1)' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox puts its tabs in the title bar"
+else
+    bad "Firefox keeps a separate title bar above its tabs"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi
