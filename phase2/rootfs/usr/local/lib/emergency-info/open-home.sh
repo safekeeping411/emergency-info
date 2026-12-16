@@ -10,7 +10,9 @@ for _ in $(seq 60); do
     sleep 1
 done
 mark "open-home.sh: home page answers; starting Firefox"
-firefox --new-window "$URL" &
+# Firefox draws its tabs and its own window buttons in one row, without xfwm4's title bar above them
+# (DEV VM check 2026-12-16: browser.tabs.inTitlebar alone does not hide it under xfwm4, Mozilla bug 1681356).
+MOZ_GTK_TITLEBAR_DECORATION=client firefox --new-window "$URL" &
 # Maximize the window once it appears (Firefox does not do it by itself on first start).
 if command -v wmctrl >/dev/null; then
     for _ in $(seq 30); do
