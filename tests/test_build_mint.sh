@@ -184,6 +184,13 @@ if [ -f "$ov" ] && grep -qx '\[org.gnome.nm-applet\]' "$ov" && grep -qx 'disable
 else
     bad "the network icon still pops up 'Connection Established' when the hotspot starts"
 fi
+# Firefox toolbar (DEV VM check 2026-12-16): the extensions (puzzle piece) button hides, as no extension is installed.
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Preferences"]; sys.exit(p["extensions.unifiedExtensions.button.always_visible"]["Value"] is not False)' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox hides the extensions (puzzle piece) button"
+else
+    bad "Firefox still shows the extensions (puzzle piece) button"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi
