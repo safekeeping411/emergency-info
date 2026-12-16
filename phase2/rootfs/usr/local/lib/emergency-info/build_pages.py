@@ -673,7 +673,10 @@ footer a { display: inline-block; padding: 0.4em 0; }
   .tt { flex-basis: calc(100% - 3em); }
   .end { margin-left: 2.8em; }
   a.cta { width: 100%; justify-content: center; } }
-@media print { .helpnow .buttons, .search, .back, .big, .segmented { display: none; } body { background: #fff; } }
+p.fstip { color: var(--text2); font-size: 0.9em; margin: 1.2em 0 0.6em; }
+p.fstip kbd { font: inherit; font-weight: bold; padding: 0 0.35em; border: 1px solid var(--line2); border-radius: 5px;
+              background: var(--subtle); }
+@media print { .helpnow .buttons, .search, .back, .big, .segmented, p.fstip { display: none; } body { background: #fff; } }
 """
 
 # Printing (DEV A1 2026-12-13: a clean print layout): always the Day colours on white paper, one fixed text size
@@ -1106,6 +1109,11 @@ def medical_banner(summary):
             "</div></section>")
 
 
+# One line on the Help now page (DEV A1 2026-12-16): the browser stays a normal window, full screen is one key away.
+FULL_SCREEN_TIP = ('<p class="fstip">On the laptop: press <kbd>F11</kbd> for full screen, and <kbd>F11</kbd> again '
+                   "to go back.</p>")
+
+
 def help_page(cards, books, medical_start):
     """help.html: every emergency card, plain HTML (works with scripts off, prints well). Second pass (DEV A1
     2026-12-13): the Help now buttons on top jump to each card; each card has its icon and numbered steps."""
@@ -1135,6 +1143,7 @@ def help_page(cards, books, medical_start):
                      f'<span class="eico" aria-hidden="true">{ico}</span>'
                      f'<ol class="steps">{steps}</ol>{more}<p class="top"><a href="/help.html#help-now">Back to the list</a></p>'
                      "</section>")
+    parts.append(FULL_SCREEN_TIP)
     parts.append(BACK)
     return page("Help now", "\n".join(parts), topbar(here="medical"), cls="helpsheet")
 

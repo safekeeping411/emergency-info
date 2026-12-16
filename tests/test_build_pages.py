@@ -951,6 +951,15 @@ console.log(JSON.stringify(out));
         self.assertIn(">Medicine books (Project Gutenberg)</a>", medical)
         self.assertNotIn("Project Gutenberg Library", medical)
 
+    def test_help_page_full_screen_tip(self):
+        # DEV A1 2026-12-16: one line on the Help page says how to go full screen and back (F11); not printed.
+        self.build()
+        page = self.read("help.html")
+        self.assertIn(build_pages.FULL_SCREEN_TIP, page)
+        self.assertIn("F11</kbd> again", page)
+        self.assertRegex(page, r"@media print \{[^}]*p\.fstip \{ display: none; \}")
+        self.assertNotIn("F11", self.read("index.html"))
+
     def test_topic_books_most_useful_first(self):
         # DEV 2026-12-16 (VM check d, i): the Medical page's Books list was by file name (Physical Fitness Q&A
         # second); the Wikipedia page's put Biology Q&A and Gutenberg above Wikipedia.
