@@ -20,8 +20,9 @@ body.mappage { margin: 0; display: flex; flex-direction: column; overflow: hidde
                 background: var(--accent); color: var(--on-accent); text-decoration: none; }
 
 /* The search box: the same box as the other pages' (class "search" in pages.css), on a card strip */
-.mapsearch { flex: none; padding: 0.5em 0.6em; background: var(--page); border-bottom: 1px solid var(--line); }
-.mapsearch .search { max-width: 62em; margin: 0 auto; display: flex; gap: 0.4em; }
+.mapsearch { flex: none; padding: 0.5em 0.6em; background: var(--page); border-bottom: 1px solid var(--line);
+             display: flex; flex-wrap: wrap; gap: 0.4em; align-items: center; justify-content: center; }
+.mapsearch .search { flex: 1 1 20em; max-width: 62em; margin: 0; display: flex; gap: 0.4em; }
 .mapsearch #q { flex: 1; min-width: 0; font: inherit; font-size: 1em; padding: 0.4em 0.6em; border: 2px solid var(--line2);
                 border-radius: 10px; background: var(--card); color: var(--text); }
 .mapsearch #q:focus { border-color: var(--accent); }
@@ -29,6 +30,12 @@ body.mappage { margin: 0; display: flex; flex-direction: column; overflow: hidde
                  border-radius: 10px; background: var(--accent); color: var(--on-accent); cursor: pointer; min-height: 2.4em; }
 .mapsearch #go:hover { background: var(--accent-hover); }
 #go:disabled, #q:disabled { opacity: 0.6; cursor: default; }
+/* Region buttons beside the search box ("US", "Portugal"; DEV A1 2026-12-16) */
+.mapsearch .jump { display: flex; gap: 0.4em; flex: none; }
+.mapsearch .jump button { font: inherit; font-size: 1em; font-weight: bold; padding: 0.4em 0.9em; min-height: 2.4em;
+                          border: 1px solid var(--line2); border-radius: 10px; background: var(--card);
+                          color: var(--text); cursor: pointer; }
+.mapsearch .jump button:hover { background: var(--hover); }
 
 #mapwrap { flex: 1; min-height: 0; position: relative; }
 #map { position: absolute; inset: 0; }

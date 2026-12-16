@@ -102,16 +102,17 @@ class BackgroundMaps(unittest.TestCase):
         self.assertIn('export const DEFAULT_BASEMAP = "street";', self.js)
         self.assertEqual(self.modes["street"], ("light", False))
         self.assertIn("const first = basemapForTheme(DEFAULT_BASEMAP, pageIsNight());", self.js)
-        self.assertRegex(self.js, r"style: buildStyle\(base, details, terrain, modeById\(first\), houses\)")
+        self.assertRegex(self.js, r"style: buildStyle\(base, details, terrains, modeById\(first\), houses\)")
         # Terrain layers are added only for a mode that asks for hills.
-        self.assertIn("if (terrain && mode.hills) {", self.js)
+        self.assertIn("if (terrains.length && mode.hills) {", self.js)
 
     def test_modes(self):
         self.assertEqual(self.modes, {"street": ("light", False), "terrain": ("light", True), "night": ("dark", False)})
         # Every flavor is a Protomaps color set; its icons come from sprites/, which the manifest keeps whole.
         self.assertTrue(all(f in ("light", "dark", "white", "grayscale", "black") for f, _ in self.modes.values()))
         # Terrain is offered only when the drive has a terrain file.
-        self.assertIn("BASEMAPS.filter((m) => !m.hills || terrain)", self.js)
+        # (an empty list is truthy in JavaScript: the length is what counts)
+        self.assertIn("BASEMAPS.filter((m) => !m.hills || terrains.length)", self.js)
 
     def test_buttons_sit_under_the_zoom_buttons(self):
         nav = self.js.index("new maplibregl.NavigationControl(")
@@ -164,7 +165,9 @@ out.label = [S.kindLabel("fire_station"), S.kindLabel("street"), S.kindLabel("so
 out.parse = {};
 for (const q of ["12 Main St, Camden, NJ", "12, Main St, Camden, NJ", "Main St, Camden, NJ",
                  "Camden, NJ", "Camden, New Jersey", "Main St, Camden NJ 08102", "12A Main St, Camden",
-                 "1st Street, Sampleton, PA", "Kings Hwy, nj", "Main St, Port Washington", "main street", "12 Main St, N.J."]) {
+                 "1st Street, Sampleton, PA", "Kings Hwy, nj", "Main St, Port Washington", "main street", "12 Main St, N.J.",
+                 "Rua Augusta 12, Lisboa", "Rua Augusta, 12, Lisboa", "Avenida da Liberdade 100, Lisboa, Portugal",
+                 "R. Augusta 12A, Lisboa PT", "Route 9, Camden", "Lisboa, Portugal"]) {
   out.parse[q] = S.parseAddress(q);
 }
 out.addr = {};
@@ -237,6 +240,16 @@ class SearchInNode(unittest.TestCase):
         self.assertEqual(p["Main St, Port Washington"]["town"], "Port Washington", "Washington here is no state")
         self.assertIsNone(p["main street"], "no comma: the plain search")
         self.assertEqual(p["12 Main St, N.J."], {"number": "12", "street": "Main St", "town": "", "place": "", "state": "NJ"})
+        # Portugal (DEV A1 2026-12-16): the number after the street, with or without its own comma.
+        rua = {"number": "12", "street": "Rua Augusta", "town": "Lisboa", "place": "", "state": ""}
+        self.assertEqual(p["Rua Augusta 12, Lisboa"], rua)
+        self.assertEqual(p["Rua Augusta, 12, Lisboa"], rua)
+        self.assertEqual(p["Avenida da Liberdade 100, Lisboa, Portugal"],
+                         {**rua, "number": "100", "street": "Avenida da Liberdade", "state": "PT"})
+        self.assertEqual(p["R. Augusta 12A, Lisboa PT"], {**rua, "number": "12A", "street": "R. Augusta", "state": "PT"})
+        self.assertEqual(p["Route 9, Camden"]["street"], "Route 9", "a US road number is no house number")
+        self.assertEqual(p["Route 9, Camden"]["number"], "")
+        self.assertEqual(p["Lisboa, Portugal"], {"number": "", "street": "", "town": "", "place": "Lisboa", "state": "PT"})
 
     def test_address_search(self):
         a = self.out["addr"]

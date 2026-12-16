@@ -336,6 +336,12 @@ names. House numbers are not read from the map files (they have none; see "House
   the town, a missing town shows the street anywhere in the state, each with a note. House numbers: see
   the next section; where a drive has none for the state (usb64, or a state not yet added), the pin goes
   on the street with a note ("look along that street for number 12").
+- **Portugal** (DEV A1 2026-12-16): Portuguese towns carry `PT` (Portugal's outline is in `states.geojson`
+  too), so `Rua Augusta, Lisboa, Portugal` and `..., PT` work; an address starting with a Portuguese street
+  type (Rua, Avenida, Largo, Travessa, ...) may have its number after the street (`Rua Augusta 12, Lisboa`,
+  `Rua Augusta, 12, Lisboa`). The linking words da, das, do, dos and de may be left out or typed
+  (`Rua das Flores` finds INE's `R FLORES`). Towns, regions and countries with an English name of their own
+  in OpenStreetMap are found by it too (`Lisbon`).
 
 ### House numbers (`map-house-numbers`, usb128 and up)
 
@@ -344,7 +350,10 @@ A1 2026-12-13 ("OpenAddresses and the plan as written"); CT, DE, MD, MA, NH and 
 files (Protomaps / OpenStreetMap) have no house numbers, so they come from [OpenAddresses](https://openaddresses.io):
 the state and county address lists (NJ Office of GIS, NYS GIS, Maine E911, 64 of the 67 Pennsylvania counties
 plus Allentown, no Jefferson or Schuylkill county file; the CT, MD, MA, NH and VT statewide files; Delaware's
-three counties, because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it).
+three counties, because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it), and
+Portugal's whole-country list (`pt/countrywide`, INE, CC BY 4.0, state `PT`; DEV A1 2026-12-16): its street
+names are all capitals with short forms and often without the linking words ("R DR MANUEL LOUZADA" becomes
+"Rua Doutor Manuel Louzada"; `clean_street_pt`), and about a third of its rows have no number.
 A source whose file has no usable address is logged as a WARNING and its state stays out of `index.json`,
 so the page says that state's numbers are not on the drive. The `openaddresses` fetch kind downloads them (`download`, not
 `index`) and [address_index.py](address_index.py) builds `02-maps/house-numbers/`:
@@ -392,11 +401,13 @@ many match, so a 0 shows at once if not.]**
 `link` copies the page from `content/map-viewer/` (index.html, map.js, map.css, search.js) into
 `02-maps/viewer/` as real files, beside the MapLibre, pmtiles.js, Protomaps style, font and icon files
 of the `map-viewer-files` item, and writes `02-maps/viewer/maps.json`: the profile's `.pmtiles` files and
-the start view (manifest `map_page: start:`, the household's area **[GUESS: centre and zoom]**). With no
+the start view (manifest `map_page: start:`, the household's area **[GUESS: centre and zoom]**) and the region
+buttons beside the search box (`map_page: jump:`, "US" and "Portugal", DEV A1 2026-12-16). With no
 map file, or before the `map-viewer-files` item is downloaded (a warning), the page is left out, so the
 home page does not link a map that cannot show anything. The page
-combines the files: the one covering the biggest area is the base, smaller files with more zoom levels
-add street detail where they cover; a raster file (Mapterhorn terrain) gives the "Terrain" background (height
+combines the files: the one covering the biggest area is the base, smaller files with at least as many zoom
+levels add street detail where they cover (Portugal, outside the US, at the same zoom 15 as the whole-US file);
+the raster files (Mapterhorn terrain, one per region) give the "Terrain" background (height
 colors and hill shading). Buttons under the zoom buttons pick the background: Street (the default), Terrain
 and Night (dark colors). The page has the other pages' top bar, Day / Night and Text size: it links
 `/pages.css` and `/map-bar.js`, which the laptop's page builder writes at every boot (without them, a plain Home
@@ -563,7 +574,8 @@ rounding **[GUESS]**.
 | Wikipedia | Simple English with pictures only (3.1 GB) | English top 1 million, no pictures (23.3 GB) | Full English with pictures (127.4 GB) |
 | Street map, whole US | zoom 0-13 (~4.5 GB) | zoom 0-13 (~4.5 GB) | zoom 0-15 (~18 GB) |
 | Street map, full detail | Northeast zoom 15 (~3 GB) | Northeast + Southeast zoom 15 (~3 + ~4.5 GB) | in the whole-US file |
-| Every street searchable | Northeast | Northeast, Southeast | Northeast, Southeast |
+| Portugal (mainland, Madeira, Azores) | zoom 15 + terrain (~0.85 GB) | zoom 15 + terrain + house numbers | zoom 15 + terrain + house numbers |
+| Every street searchable | Northeast, Portugal | Northeast, Southeast, Portugal | Northeast, Southeast, Portugal |
 | Topo PDFs | Camden + Burlington counties (0.69 GB) | Camden + Burlington counties (0.69 GB) | All of New Jersey (3.2 GB) |
 | Full English Wiktionary | no | no | no (dropped for headroom, DEV 2026-12-02) |
 
@@ -575,13 +587,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.8 GB, 89.2 GB (20%) free** for growth (real map sizes, 2026-12-15).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.7 GB, 88.3 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 178 items, **700.2 GB, 216.8 GB (24%) free** (real map sizes, 2026-12-15). Research: project files
+Learning Self-Reliance video (4.0 GB). 181 items, **701.2 GB, 215.8 GB (24%) free** (real map sizes 2026-12-15, Portugal estimated 2026-12-16). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -595,15 +607,22 @@ Output of `totals.py` (GB):
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Apps (Kiwix readers) | **0.4** | 0.4 | 0.0 | **0.4** | 0.4 | 0.0 | **0.4** |
 | Medical | **6.5** | 4.4 | 2.1 | **6.5** | 4.4 | 2.1 | **6.5** |
-| Maps | **8.9** | 7.8 | 6.0 | **13.8** | 0.1 | 26.6 | **26.8** |
+| Maps | **9.8** | 8.4 | 6.3 | **14.7** | 0.7 | 26.9 | **27.7** |
 | Repair | **12.5** | 7.7 | 4.8 | **12.5** | 7.7 | 4.8 | **12.5** |
 | Food | **5.2** | 0.6 | 4.6 | **5.2** | 0.6 | 4.6 | **5.2** |
 | Wikipedia | **8.2** | 23.3 | 9.8 | **33.1** | 127.4 | 9.8 | **137.2** |
 | PDF text ZIMs (search, PDFs inside, estimate) | **0.8** | | | **0.8** | | | **0.8** |
-| **Total** | **42.6** | 44.3 | 27.3 | **72.4** | 140.7 | 48.0 | **189.5** |
-| **Free of usable** | **11.4 (21%)** | | | **20.6 (22%)** | | | **29.5 (13%)** |
+| **Total** | **43.5** | 44.9 | 27.6 | **73.3** | 141.3 | 48.3 | **190.4** |
+| **Free of usable** | **10.5 (19%)** | | | **19.7 (21%)** | | | **28.6 (13%)** |
 
-Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map.
+Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
+Portugal's.
+
+(Updated 2026-12-16, DEV A1: Portugal is a second region on every profile, for an English-speaking household:
+street map (zoom 15) and terrain for the mainland, Madeira and the Azores (about 0.6 + 0.25 GB **[GUESS]**),
+the UK government's travel advice for Portugal as a PDF, and Portugal's house numbers on usb128 and up
+(+0.06 GB **[GUESS]**). usb64 is now 43.5 GB (19% free), usb128 73.3 GB (21%), usb256 190.4 GB (13%), usb512
+349.7 GB (20%), usb1tb 701.2 GB (24%).)
 
 (Updated 2026-12-13, DEV: Simple English Wikipedia (`wiki-simple-maxi`, 3.1 GB) is on usb64 only now; the
 bigger drives already have the regular English Wikipedia. usb128 is now 72.1 GB (22% free), usb256 184.7 GB

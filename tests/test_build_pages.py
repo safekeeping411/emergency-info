@@ -295,6 +295,10 @@ class PageBuilderTest(unittest.TestCase):
             for step in card["steps"]:
                 self.assertIn(f"<li>{html.escape(step)}</li>", helppage)
         self.assertIn('<a href="/ask.html?q=bleeding">Read about bleeding in the books</a>', helppage)
+        # Portugal, the second region (DEV A1 2026-12-16): its numbers on the sheet by the phone.
+        self.assertIn("Call 911 (112 in Portugal) if any phone works.", helppage)
+        self.assertIn("<b>In Portugal:</b> emergency 112", helppage)
+        self.assertIn("poison line (CIAV): 800 250 250", helppage)
         # Works with scripts off, and prints: the only scripts are the Day / Night and Text size ones (DEV 2026-12-13).
         self.assertEqual(helppage.count("<script"), 3)
         self.assertIn(build_pages.TEXT_SCRIPT, helppage)

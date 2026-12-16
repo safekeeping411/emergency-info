@@ -16,7 +16,7 @@ This drive holds offline guides for when there is **no Internet**: medical help,
 food and water, and Wikipedia. It is for our household only.
 
 <div class="box warn">
-**In a medical emergency, call 911 first if any phone works.** These guides help when help is far away.
+**In a medical emergency, call 911 first if any phone works (112 in Portugal).** These guides help when help is far away.
 They do not replace a doctor.
 </div>
 

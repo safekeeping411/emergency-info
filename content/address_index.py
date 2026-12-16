@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """House numbers for the offline street map (DEV A1 2026-12-10/13: NJ, PA, NY and ME first;
-CT, DE, MD, MA, NH and VT added 2026-12-15; usb128 and up).
+CT, DE, MD, MA, NH and VT added 2026-12-15; Portugal (pt/countrywide, state "PT") 2026-12-16; usb128 and up).
 
 Built by the `openaddresses` fetch kind (content/fetch.py) from OpenAddresses' per-source files
 (https://openaddresses.io, one gzip GeoJSON line per address: number, street, city, point). Output, one
@@ -20,8 +20,9 @@ where lat/lon (whole numbers, 1/100000 degree, about 1 m) are the first address'
 numbers, so the files pack well). The page reads them with fetch() and DecompressionStream
 (content/map-viewer/search.js, houseSearch); nothing runs on the server.
 
-Street names are written out the way people say them ("N MAPLE ST" becomes "North Maple Street"), so the
-page's typed short forms (ABBREVIATIONS) find them. Standard library only; memory stays small because the
+Street names are written out the way people say them ("N MAPLE ST" becomes "North Maple Street"; in
+Portugal "R DR MANUEL LOUZADA" becomes "Rua Doutor Manuel Louzada"), so the page's typed short forms
+(ABBREVIATIONS) find them. Standard library only; memory stays small because the
 points go through temporary bucket files (one per zoom-9 tile and one per state and first letter).
 """
 import gzip
@@ -65,6 +66,23 @@ SUFFIXES = {
     "pass": "Pass", "pnes": "Pines", "pt.": "Point", "shr": "Shore", "spg": "Spring", "spgs": "Springs",
     "sta": "Station", "trce": "Trace", "vis": "Vista", "wy": "Way", "cswy": "Causeway", "br": "Branch",
 }
+# Portugal (INE's list, all capitals, short forms, the linking words da/do/... often left out). Street types
+# only first; titles and saints anywhere before the last word.
+PT_TYPES = {
+    "r": "Rua", "rua": "Rua", "av": "Avenida", "avd": "Avenida", "tv": "Travessa", "trav": "Travessa",
+    "trv": "Travessa", "lg": "Largo", "estr": "Estrada", "est": "Estrada", "edf": "Edifício", "pc": "Praça",
+    "pca": "Praça", "pr": "Praça", "prq": "Parque", "pq": "Parque", "pct": "Praceta", "prct": "Praceta",
+    "bc": "Beco", "cc": "Calçada", "calc": "Calçada", "cal": "Calçada", "al": "Alameda", "cam": "Caminho",
+    "cmo": "Caminho", "urb": "Urbanização", "br": "Bairro", "bro": "Bairro", "br.": "Bairro", "qta": "Quinta",
+    "rot": "Rotunda", "lug": "Lugar", "lgo": "Largo", "esc": "Escadinhas", "azi": "Azinhaga", "az": "Azinhaga",
+    "ld": "Ladeira", "zi": "Zona Industrial", "lot": "Loteamento", "sit": "Sítio", "vl": "Vila", "rua.": "Rua",
+}
+PT_WORDS = {
+    "dr": "Doutor", "dra": "Doutora", "eng": "Engenheiro", "prof": "Professor", "s": "São", "sta": "Santa",
+    "sto": "Santo", "sra": "Senhora", "n": "Nossa", "gen": "General", "cmdt": "Comandante", "cap": "Capitão",
+    "cel": "Coronel", "pe": "Padre", "d": "Dom", "inf": "Infante", "mq": "Marquês", "cde": "Conde",
+}
+PT_SMALL = {"da", "das", "de", "do", "dos", "e", "em", "a", "o", "os", "as"}
 NUMBER = re.compile(r"^\d{1,6}(?:[A-Z]|-\d{1,5}[A-Z]?| 1/2)?$")
 
 
@@ -110,6 +128,35 @@ def clean_number(raw):
     return t if NUMBER.match(t) else ""
 
 
+def _title_pt(i, word):
+    low = word.lower()
+    return low if i and low in PT_SMALL else _title(word)
+
+
+def clean_street_pt(raw):
+    """A Portuguese street name written out ("R DR MANUEL LOUZADA" -> "Rua Doutor Manuel Louzada",
+    "URB S JOAO" -> "Urbanização São Joao"), or "" for an unusable one."""
+    parts = str(raw or "").replace(".", " ").split()
+    if not parts:
+        return ""
+    shout = str(raw) == str(raw).upper()
+    out = [_title_pt(i, p) if shout else p for i, p in enumerate(parts)]
+    low = [p.lower() for p in parts]
+    if len(out) > 1 and low[0] in PT_TYPES:
+        out[0] = PT_TYPES[low[0]]
+    for i in range(1, len(out) - 1):
+        if low[i] in PT_WORDS:
+            out[i] = PT_WORDS[low[i]]
+    return " ".join(out)
+
+
+def clean_city_pt(raw):
+    t = " ".join(str(raw or "").split())
+    if t and t == t.upper():
+        t = " ".join(_title_pt(i, w) for i, w in enumerate(t.split()))
+    return t
+
+
 def street_key(street):
     """The word a street is filed under: its first word that is not a direction or a street type
     ("North Maple Street" -> "maple", "Route 9" -> "9")."""
@@ -119,14 +166,18 @@ def street_key(street):
 
 
 def state_of_source(source):
-    """'us/nj/statewide' -> 'NJ'."""
+    """'us/nj/statewide' -> 'NJ'; Portugal, a country of its own, 'pt/countrywide' -> 'PT' (DEV A1 2026-12-16)."""
     parts = str(source).strip("/").split("/")
+    if parts and parts[0] == "pt":
+        return "PT"
     return parts[1].upper() if len(parts) > 1 and parts[0] == "us" else ""
 
 
-def read_source(path):
+def read_source(path, state=""):
     """Yield (number, street, city, lon, lat) for every usable address of one OpenAddresses file (gzip
-    GeoJSON, one Feature per line). Lines that are not JSON, or have no number, street or point, are skipped."""
+    GeoJSON, one Feature per line). Lines that are not JSON, or have no number, street or point, are skipped.
+    state "PT": Portuguese street and town names (clean_street_pt)."""
+    street_of, city_of = (clean_street_pt, clean_city_pt) if state == "PT" else (clean_street, clean_city)
     with gzip.open(path, "rt", encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.strip().rstrip(",")
@@ -142,9 +193,9 @@ def read_source(path):
             if not (-180 <= lon <= 180 and -85 <= lat <= 85) or (lon == 0 and lat == 0):
                 continue
             number = clean_number(props.get("number"))
-            street = clean_street(props.get("street"))
+            street = street_of(props.get("street"))
             if number and street:
-                yield number, street, clean_city(props.get("city")), lon, lat
+                yield number, street, city_of(props.get("city")), lon, lat
 
 
 # ------------------------------------------------------------------------------------------------
@@ -309,7 +360,7 @@ def build(sources, out_dir, work, log=print):
     for path, state, label in sources:
         n = 0
         st = state.lower()
-        for number, street, city, lon, lat in read_source(path):
+        for number, street, city, lon, lat in read_source(path, state):
             x, y, px, py = _pixel(lon, lat)
             b = (x >> shift, y >> shift)
             name = bucket_name.get(b)
@@ -380,8 +431,18 @@ def shard_files(index, street, state=""):
     return sorted(set(files))
 
 
+# Words Portuguese street names have or leave out ("Rua das Flores" is "R FLORES" in INE's list); search.js
+# has the same list (LINK_WORDS).
+LINK_WORDS = {"da", "das", "do", "dos", "de"}
+
+
+def key_words(text):
+    ws = words(text)
+    return [w for w in ws if w not in LINK_WORDS] or ws
+
+
 def street_matches(query, street):
-    qs, ws = words(query), words(street)
+    qs, ws = key_words(query), words(street)
     return bool(qs) and all(map_search.word_matches(q, ws) for q in qs)
 
 
@@ -400,7 +461,7 @@ def lookup(out_dir, number, street, town="", state=""):
                 continue
             for num, lat, lon in pts:
                 if num == want:
-                    exact = words(s) == words(clean_street(street)) or words(s) == words(street)
+                    exact = key_words(s) in (key_words(clean_street(street)), key_words(street))
                     in_town = bool(town) and words(city) == words(town)
                     hits.append(((0 if in_town else 1, 0 if exact else 1), (num, s, city, st, lat, lon)))
     hits.sort(key=lambda h: h[0])

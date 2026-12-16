@@ -950,7 +950,7 @@ CARD_ICONS = {"not-breathing": "lungs", "bleeding": "droplet", "choking": "choki
 
 
 def help_now(cards, medicines=(), title="Help now",
-             note="First steps for emergencies. Call 911 if any phone works."):
+             note="First steps for emergencies. Call 911 (112 in Portugal) if any phone works."):
     """The red "Help now" box at the top of the Medical page (DEV A1 2026-12-13, after his UI concept; on the home
     page until then): one red button per emergency card (all of them, in ask-data.json's order; DEV A1
     2026-12-10), opening its card on help.html, and the medicine buttons when given. Each button has the card's
@@ -991,7 +991,10 @@ def help_page(cards, books, medical_start):
     2026-12-13): the Help now buttons on top jump to each card; each card has its icon and numbered steps."""
     esc = html.escape
     parts = [page_head("Help now", "First steps only. Then read more in the books on this drive.", "alert", "c-red"),
-             f'<p class="call">{icon("phone", 22)}<b>Call 911 if any phone works.</b></p>']
+             f'<p class="call">{icon("phone", 22)}<b>Call 911 (112 in Portugal) if any phone works.</b></p>',
+             # The second region (DEV A1 2026-12-16): Portugal's numbers, checked 2026-12-16.
+             f'<p class="call portugal">{icon("phone", 22)}<span><b>In Portugal:</b> emergency 112 &middot; '
+             'health advice line SNS 24: 808 24 24 24 &middot; poison line (CIAV): 800 250 250</span></p>']
     if cards:   # all the cards on one sheet, to keep by the phone (DEV A1 2026-12-13, PRINT_CSS)
         parts.append('<p class="printit js-only"><button type="button" onclick="window.print()">'
                      f'{icon("doc", 18)}Print these cards (one sheet)</button></p>')
