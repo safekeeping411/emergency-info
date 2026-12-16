@@ -214,7 +214,7 @@ class PackAndRestore(unittest.TestCase):
         dest = self.tmp / "w.img"
 
         def loop(size):
-            f = self.tmp / f"stick-{size}"
+            f = self.tmp / f"stick-{size}-{len(list(self.tmp.glob('stick-*')))}"
             with open(f, "wb") as fh:
                 fh.truncate(size)
             dev = subprocess.run(["losetup", "-f", "--show", str(f)], capture_output=True, text=True,
@@ -248,6 +248,28 @@ class PackAndRestore(unittest.TestCase):
         self.assertIn("really holds what it says", out)                # the fake-stick check ran first
         self.assertIn("The stick holds exactly the image", out)
         self.assertIn("sgdisk -e", out)
+        stream = loop(96 * MB)                                     # --write without --img: no .img file
+        rc, out = run(folder / "restore.py", "restore", "--write", stream, "--allow-loop", stdin=stream + "\n")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("straight onto", out)
+        self.assertIn("The stick holds exactly the image", out)
+        self.assertEqual(sorted(p.name for p in self.tmp.glob("*.img*")), ["w.img"])   # only the --img one
+        with open(stream, "rb") as f:
+            f.seek(1024 * 1024)
+            self.assertEqual(f.read(40 * MB), self.img.read_bytes()[1024 * 1024:1024 * 1024 + 40 * MB])
+        bad = self.tmp / "bad" / folder.name                       # a damaged chunk while streaming
+        shutil.copytree(folder, bad)
+        c = bad / m["chunks"][1]["name"]
+        data = bytearray(c.read_bytes())
+        data[50] ^= 1
+        c.write_bytes(bytes(data))
+        rc, out = run(bad / "restore.py", "restore", "--write", stream, "--allow-loop", stdin=stream + "\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn(m["chunks"][1]["name"], out)
+        self.assertIn("only partly written", out)
+        rc, out = run(folder / "restore.py", "restore")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("give --img", out)
         v = subprocess.run(["sgdisk", "-v", big], capture_output=True, text=True)
         self.assertIn("No problems found", v.stdout)
         p = subprocess.run(["sgdisk", "-i", "1", big], capture_output=True, text=True).stdout

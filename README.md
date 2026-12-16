@@ -769,7 +769,7 @@ NAME
 SYNOPSIS
     python3 restore.py verify [--archive FOLDER] [--full]
     python3 restore.py restore [--archive FOLDER] --img OUT.img
-    sudo python3 restore.py restore [--archive FOLDER] --img OUT.img --write /dev/sdX [--allow-loop]
+    sudo python3 restore.py restore [--archive FOLDER] [--img OUT.img] --write /dev/sdX [--allow-loop]
 
 DESCRIPTION
     Standard library only, plus the zstd program; it is copied into every archive folder as
@@ -794,7 +794,11 @@ DESCRIPTION
 OPTIONS
     --archive FOLDER   The archive folder (default: the folder restore.py is in).
     --full             verify: also unpack and check the whole image.
-    --img OUT.img      restore: the image file to make.
+    --img OUT.img      restore: the image file to make. Leave it out with --write to unpack the
+                       chunks straight onto the stick: no .img file and no disk space needed;
+                       each chunk is checked on the way and the whole image at the end, then the
+                       stick is read back (DEV 2026-12-16). A damaged chunk stops it with the
+                       stick half written: copy that chunk again and run it again.
     --write /dev/sdX   restore: then write the image to this stick (Linux, root). Refuses anything
                        that is not a whole USB or removable drive, a drive smaller than the image,
                        and a drive that is mounted or in use, all before unpacking; you type the
@@ -813,6 +817,7 @@ EXIT STATUS
 EXAMPLES
     python3 restore.py verify
     python3 restore.py restore --img ~/usb512-480000000000.img
+    sudo python3 restore.py restore --write /dev/sdb                   # straight onto the stick
     sudo python3 restore.py restore --img ~/usb512-480000000000.img --write /dev/sdb
 
 SEE ALSO

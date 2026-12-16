@@ -3,7 +3,7 @@
 
     python3 usb/archive_image.py pack IMAGE --to ARCHIVE_FOLDER     # compress, cut into chunks, check them
     python3 usb/archive_image.py verify --archive FOLDER [--full]  # check the chunks (later, after a copy)
-    python3 usb/archive_image.py restore --archive FOLDER --img OUT.img [--write /dev/sdX]
+    python3 usb/archive_image.py restore --archive FOLDER [--img OUT.img] [--write /dev/sdX]
 
 pack reads a drive image made by make-stick.py (best: --practice --size standard, which fits any stick of the
 profile's class), compresses it with zstd as one stream, and cuts the stream into chunks (4 GB by default:
@@ -227,7 +227,8 @@ Copy or sync the whole folder. To check it later (needs Python 3):
 
 To make the .img again and write it to a USB stick (needs Python 3 and zstd; it prints the steps):
     python3 restore.py restore --img ~/{base}
-    sudo python3 restore.py restore --img ~/{base} --write /dev/sdX     (Linux; asks you to type /dev/sdX)
+    sudo python3 restore.py restore --write /dev/sdX     (Linux; straight onto the stick, no .img file;
+                                                           asks you to type /dev/sdX)
 
 The same by hand, without Python (Linux or Mac with zstd):
     sha256sum -c SHA256SUMS                          (Mac: shasum -a 256 -c SHA256SUMS; every line OK)

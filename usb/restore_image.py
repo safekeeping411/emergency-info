@@ -7,7 +7,8 @@ restore needs only this folder, Python 3 and the zstd program: not the emergency
     python3 restore.py verify                          # are all the chunks here and undamaged?
     python3 restore.py verify --full                   # also unpack in memory and check the whole image
     python3 restore.py restore --img ~/usb512.img      # check, join, unpack, check the image, print dd steps
-    sudo python3 restore.py restore --img ~/usb512.img --write /dev/sdX   # ... and write it to the stick
+    sudo python3 restore.py restore --write /dev/sdX   # check and unpack straight onto the stick (no .img file)
+    sudo python3 restore.py restore --img ~/usb512.img --write /dev/sdX   # make the .img, then write it
 
 The archive folder holds:
   <name>.img.zst.001, .002, ...  one zstd stream of the drive image, cut into chunks (4 GB by default)
@@ -316,6 +317,7 @@ How to put this image on a USB stick (it erases the stick):
   Or let this script do steps 5 to 7 after step 4 (it refuses a drive that is not USB, is too small
   or is in use, and asks you to type the name):
        sudo python3 {shlex.quote(str(Path(sys.argv[0]).resolve()))} restore --img {q} --write /dev/sdX
+  (Next time, leave out --img: --write alone unpacks the chunks straight onto the stick, no .img file.)
 
   On Windows or a Mac: write the .img with balenaEtcher (etcher.balena.io), or Rufus on Windows in "DD
   image" mode. They show the stick's name and size; pick the USB stick.""")
@@ -418,8 +420,10 @@ def probe_drive(dev, allow_loop):
                       f"Nothing was written. Fix that and run again:  {retry_cmd()}", code=2)
 
 
-def write_drive(img, m, dev, allow_loop):
-    """After confirm_drive: write every byte, read the image area back, move the backup GPT on a bigger stick."""
+def write_drive(img, m, dev, allow_loop, folder=None):
+    """After confirm_drive: write every byte, read the image area back, move the backup GPT on a bigger stick.
+    img None (--write without --img; DEV 2026-12-16): the chunks are unpacked straight onto the stick, each chunk
+    and the whole image checked on the way, with no .img file in between."""
     name, _sysdir, size = check_drive(m, dev, allow_loop)
     try:
         fd = os.open(dev, os.O_WRONLY | os.O_EXCL)
@@ -428,13 +432,27 @@ def write_drive(img, m, dev, allow_loop):
                       f"run again:  {retry_cmd()}", code=2) from None
     prog = Progress("writing", m["image_bytes"])
     try:
-        with open(img, "rb") as f:
-            while True:
-                b = f.read(BLOCK)
-                if not b:
-                    break
+        if img is None:
+            print(f"Unpacking {len(m['chunks'])} chunks straight onto {dev} (each chunk is checked on the way) ...",
+                  flush=True)
+
+            def sink(b):
                 os.write(fd, b)
-                prog.add(len(b))
+                prog.done += len(b)          # unpack() prints the progress
+            try:
+                digest, got = unpack(folder, m, sink)
+                check_image_hash(m, digest, got, "the unpacked image")
+            except Problem as e:
+                raise Problem(f"{e}\n{dev} is only partly written now, so it will not boot until a run like this "
+                              "one finishes.") from None
+        else:
+            with open(img, "rb") as f:
+                while True:
+                    b = f.read(BLOCK)
+                    if not b:
+                        break
+                    os.write(fd, b)
+                    prog.add(len(b))
         print("  waiting for the stick to finish writing ...", flush=True)
         os.fsync(fd)
     except OSError as e:
@@ -494,8 +512,9 @@ def parse_args(argv):
     r = sub.add_parser("restore", help="check, join and unpack the chunks into an .img, check it, and print how "
                        "to write it to a stick (or write it with --write)")
     r.add_argument("--archive", default=default_folder(), help="the archive folder (default: this script's)")
-    r.add_argument("--img", required=True, help="the .img file to make (on a Linux disk: it is sparse). If it "
-                   "exists and is this image, it is checked and used")
+    r.add_argument("--img", help="the .img file to make (on a Linux disk: it is sparse). If it exists and is this "
+                   "image, it is checked and used. Leave it out with --write to unpack straight onto the stick "
+                   "(no file in between)")
     r.add_argument("--write", metavar="/dev/sdX", help="then write it to this USB stick (Linux, root; you type "
                    "the name to confirm), read it back and check it")
     r.add_argument("--allow-loop", action="store_true", help="allow a loop device for --write (tests)")
@@ -517,9 +536,18 @@ def main(argv=None):
             else:
                 verify_chunks(folder, m)
             return 0
-        img = Path(os.path.expanduser(args.img)).resolve()
+        if not args.img and not args.write:
+            raise Problem("give --img OUT.img (make the image file) or --write /dev/sdX (unpack straight onto "
+                          "a stick), or both.", code=2)
         if args.write:
+            if not args.img:
+                need_zstd()
+                check_present(folder, m)
             confirm_drive(m, args.write, args.allow_loop)    # refusals, typed name, fake check: before the unpack
+        if not args.img:
+            write_drive(None, m, args.write, args.allow_loop, folder=folder)
+            return 0
+        img = Path(os.path.expanduser(args.img)).resolve()
         restore_img(folder, m, img)
         if args.write:
             write_drive(img, m, args.write, args.allow_loop)

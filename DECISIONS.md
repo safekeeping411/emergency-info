@@ -84,6 +84,11 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   stick's end (`sgdisk -e`); a smaller stick is refused before anything is unpacked. [GUESS: real "N GB" sticks
   are never under these sizes (make-usb.sh's notes: 61-64, 123-128, 480-512 GB).] Rejected: growing exFAT to the
   stick (the boot partitions sit right after it). PR: this thread's archive PR.
+- **[DEV]** 2026-12-16: `restore.py restore --write /dev/sdX` without `--img` unpacks the chunks straight onto
+  the stick, with no .img file in between (each chunk and the whole image checked on the way, then the stick read
+  back). Reason: the .img first took about 350 GB on the busy output disk and one more full read. Rejected:
+  keeping the .img step mandatory. A damaged chunk leaves the stick half written (copy the chunk, run again).
+  PR: this thread's streaming-restore PR.
 
 
 ## Look (boot splash, home page, browser)
