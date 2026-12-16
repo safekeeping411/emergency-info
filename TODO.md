@@ -227,6 +227,21 @@ only for the final good run. The tests below that write a real stick say so in t
          ended with "The stick holds exactly the image".
       5. Boot a laptop from that stick and check the home page, a map and a Wikipedia page open. Then delete
          `"$OUT"/restored-usb512.img`. Send back the notes from steps 1-5.
+- [ ] **Browse Wikisource, first real download** (about an hour **[GUESS]**; the cloud was refused by the
+      Wikisource API, so this is its first real run). It reads Wikisource's category lists one request a second.
+      1. Download, then index one profile (leave it running):
+         ```
+         time python3 content/stage.py download --profile usb64 --only wiki-wikisource-browse 2>&1 | tee ~/wikisource.log
+         python3 content/stage.py index --profile usb64 --no-ocr --no-maps 2>&1 | grep -i wikisource
+         ```
+      2. The download log should end with `... categories, ... authors and works`; the index line says how many
+         of them are in your Wikisource book (`... of ... authors and works are in wikisource_en_all_nopic_...`).
+         A small first number (say under half) means the Kiwix book names its pages differently **[GUESS]**.
+      3. Send back the `real` time, those two lines and
+         `du -s --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/downloads/wiki-wikisource-browse/`.
+         A session then puts the real size in the manifest (guessed at 10 MB) and tunes the depth or cap.
+      4. If the download fails with 403 or 429, send the `FAIL` line: Wikimedia may want a contact address in
+         the User-Agent.
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -298,6 +313,14 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       4. Press **Night**, then **Text size** up to Extra large: note anything cut off.
       5. Repeat steps 1-2 on a phone on the hotspot.
       6. Write down anything to change (the card's words, the groups, books to add or drop).
+- [ ] **Browse Wikisource** (about 5 minutes; after the first real download and an index run). On the Wikipedia
+      page, a "Browse Wikisource" row sits right under Wikisource. Open it:
+      1. Two groups, Authors and Works, each with By era, By genre, ... Open "Authors by nationality", then a
+         country: the authors open in the Wikisource book.
+      2. Back (the browser's) returns to the list you came from.
+      3. On the first view, type `twain` in the Filter box: Mark Twain should show; open him.
+      4. Repeat on a phone on the hotspot. Note anything slow (the list file is about 10 MB **[GUESS]**) or any
+         list you want added or dropped.
 
 ## DEV: tests on other computers and phones (stick not booted)
 
@@ -342,7 +365,5 @@ Deferred on purpose or only if needed.
 - [ ] Add a second access control for admin or user-specific features on the Phase 3 server
 - [ ] Phase 2: optional fixes for picky firmware, only if a real laptop needs them: a 32-bit `BOOTIA32.EFI` for old 32-bit-UEFI tablets. (The protective MBR "boot" flag now exists as `write-tail.sh --bios-boot-flag`, off by default; not needed on DEV's laptops, 2026-12-08.)
 - [ ] Street map: "where am I" (phone GPS) needs a secure (https) page, which the open hotspot does not have; look at a local certificate or a manual "I am here" pin later
-- [ ] START-HERE.pdf: the same CI up-to-date check as PROFILES.pdf (source hash in the PDF's Keywords), so an edit to START-HERE.md without a rebuild fails CI (today only `tests/test_start_here.py` looks for a few words in the PDF)
 - [ ] `make-stick.py --practice`: one rsync per top-level folder in parallel for the first (or `--fresh-image`) copy; about 2x faster in the cloud with exfat-fuse (2026-12-09), not measured on a kernel exFAT driver or a spinning disk. Repeat practice runs already copy only changes (kept image).
 - [ ] Revisit auto-merge for thread PRs into claude-project if the repo goes public or moves to GitHub Pro (skipped 2026-12-02 because the private free plan does not allow it; split out of the done auto-merge item)
-- [ ] "Browse Wikisource" page (DEV A1 2026-12-10, later): the "Explore Wikisource" links (authors and works by era, genre, nationality, type, subject) are plain text in the Kiwix ZIM because it leaves out Category: and Wikisource: pages. Build our own page at build time from Wikisource's category lists, each entry opening the book in Kiwix; size a few MB **[GUESS]**

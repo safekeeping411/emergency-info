@@ -41,8 +41,8 @@ STAGE_COMMANDS = ["plan", "download", "manual", "guide", "check", "index", "link
                   "verify", "usb", "cleanup", "migrate"]
 # Scripts that are only imported or sourced, with no command line of their own.
 NO_CLI = {"content/fetch.py", "content/drug_reference.py", "content/pdf_index.py", "content/map_search.py",
-          "content/address_index.py", "content/progress_log.py", "phase2/rootfs/usr/local/lib/emergency-info/qrmake.py",
-          "phase2/config.sh"}
+          "content/address_index.py", "content/wikisource_browse.py", "content/progress_log.py",
+          "phase2/rootfs/usr/local/lib/emergency-info/qrmake.py", "phase2/config.sh"}
 
 
 def long_options(text):

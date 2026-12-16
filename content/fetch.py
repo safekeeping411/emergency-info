@@ -1164,7 +1164,35 @@ def openaddresses_jobs(net, entry):
     return [job]
 
 
-KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri", "openaddresses")
+def wikisource_jobs(net, entry):
+    """One folder Job: categories.json for the "Browse Wikisource" page (content/wikisource_browse.py), read
+    from the MediaWiki API one request at a time with a pause between requests. `wikisource:` is the API URL;
+    `depth`, `max_cats` and `pause` may override the module's defaults."""
+    import wikisource_browse                      # standard library only; imported here like the other builders
+    api = entry["wikisource"]
+    name = entry.get("save_as") or wikisource_browse.FOLDER
+    depth = int(entry.get("depth", wikisource_browse.DEPTH))
+    max_cats = int(entry.get("max_cats", wikisource_browse.MAX_CATS))
+    pause = float(entry.get("pause", wikisource_browse.PAUSE))
+
+    def make(part, quiet):
+        print(f"    reading Wikisource's category lists ({depth} levels, at most {max_cats} categories, "
+              f"one request every {pause:g} s)", flush=True)
+        data = wikisource_browse.crawl(net.text, api=api, depth=depth, max_cats=max_cats, pause=pause,
+                                       log=lambda m: print(m, flush=True))
+        cats, pages = wikisource_browse.count(data)
+        if not pages:
+            raise RuntimeError(f"no pages found under the Explore Wikisource categories at {api}")
+        print(f"    {cats} categories, {pages} authors and works", flush=True)
+        part.mkdir(parents=True, exist_ok=True)
+        wikisource_browse.write_json(data, part / wikisource_browse.RAW)
+    return [Job(name, make, url=api, folder=True,
+                note=f"Wikisource category lists ({wikisource_browse.ROOTS[0][0]} and {wikisource_browse.ROOTS[1][0]} "
+                     "by era, genre, nationality, subject and type) for the Browse Wikisource page")]
+
+
+KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri",
+         "openaddresses", "wikisource")
 
 
 def entry_kind(entry):
@@ -1185,7 +1213,7 @@ def entry_jobs(entry, net, store_folder):
         return organicmaps_jobs(net, entry, store_folder)
     return {"page": page_jobs, "crawl": crawl_jobs, "npm": npm_jobs, "zip": zip_jobs,
             "usgs": usgs_jobs, "pmtiles": pmtiles_jobs, "openfda": openfda_jobs,
-            "kolibri": kolibri_jobs, "openaddresses": openaddresses_jobs}[kind](net, entry)
+            "kolibri": kolibri_jobs, "openaddresses": openaddresses_jobs, "wikisource": wikisource_jobs}[kind](net, entry)
 
 
 DEFAULT_OPEN = {
@@ -1193,6 +1221,7 @@ DEFAULT_OPEN = {
     "openfda": "https://open.fda.gov/data/downloads/",
     "kolibri": "https://studio.learningequality.org/",
     "openaddresses": "https://batch.openaddresses.io/data",
+    "wikisource": "https://en.wikisource.org/wiki/Main_Page",
 }
 
 DEFAULT_DO = {
@@ -1205,6 +1234,8 @@ DEFAULT_DO = {
     "openfda": "The openFDA download list could not be read; run `download` again later.",
     "kolibri": "Kolibri Studio could not be read, or kolibri2zim failed; read the message and run `download` again.",
     "openaddresses": "OpenAddresses could not be read; run `download` again later (nothing to do by hand).",
+    "wikisource": "Wikisource's category lists could not be read; run `download` again later (nothing to do by "
+                  "hand; the Browse Wikisource page is left out until then).",
 }
 
 

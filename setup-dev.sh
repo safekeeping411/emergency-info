@@ -124,7 +124,7 @@ ITEMS=(
     "phase2|cmd|mtype|mtools|write-tail.sh reads the EFI partition"
     "search|cmd|zimwriterfs|zim-tools|stage.py index: PDF text ZIMs"
     "search|cmd|zimsearch|zim-tools|stage.py index: checks the finished ZIMs"
-    "search|cmd|zimdump|zim-tools|tests: read a PDF back out of a PDF text ZIM"
+    "search|cmd|zimdump|zim-tools|stage.py index: Browse Wikisource list; tests: read a PDF back out of a PDF text ZIM"
     "search|cmd|pdftoppm|poppler-utils|stage.py index: page images for OCR"
     "search|cmd|tesseract|tesseract-ocr|stage.py index: text of scanned PDF pages"
     "checks|cmd|shellcheck|shellcheck|repo checks (CI lints every shell script)"

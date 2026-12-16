@@ -84,6 +84,9 @@ jobs:
       - name: PROFILES.pdf up to date with the manifest (rebuild with python3 usb/build_profiles.py)
         run: python3 usb/build_profiles.py --check
 
+      - name: START-HERE.pdf up to date with its Markdown and CSS (rebuild with bash usb/build-start-here.sh)
+        run: bash usb/build-start-here.sh --check
+
   usb:
     name: USB and Phase 2 build scripts
     runs-on: ubuntu-latest

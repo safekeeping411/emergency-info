@@ -29,6 +29,9 @@ Writes into --out:
                  file and is put into the page. The home page has the ask box above the search box.
   pages.css      the colours and top bar styles, and map-bar.js, the top bar for this boot: for the street map
   map-bar.js     page (02-maps/viewer/ on the drive), which links both, so it looks like the other pages.
+  wikisource.html  "Browse Wikisource": authors and works by era, genre, nationality, subject and type, from
+  wikisource.js    05-wikipedia/wikisource-browse/ (content/wikisource_browse.py), each opening the Kiwix
+                 Wikisource book; linked under Wikisource on the Wikipedia page.
   pdf.html       the phone PDF reader, and pdf-viewer.js, its script (copied from beside this file): on
                  the phones' WiFi, nginx sends a phone that opens a PDF here, because many phone
                  browsers download PDFs instead of showing them (etc/nginx/conf.d/emergency-info-pdf.conf).
@@ -98,6 +101,15 @@ SEARCH_JS = Path(__file__).resolve().parent / "search.js"
 ASK_JS = Path(__file__).resolve().parent / "ask.js"
 ASK_DATA = Path(__file__).resolve().parent / "ask-data.json"
 PDF_VIEWER_JS = Path(__file__).resolve().parent / "pdf-viewer.js"
+WIKISOURCE_JS = Path(__file__).resolve().parent / "wikisource.js"
+# "Browse Wikisource" (TODO later idea, DEV A1 2026-12-10): the category lists content/wikisource_browse.py
+# writes into the Wikipedia folder. browse.json holds only what is in this drive's Wikisource book (`stage.py
+# index`); categories.json is the whole download, used when the index step has not run.
+WIKISOURCE_DIR = "wikisource-browse"
+WIKISOURCE_FILES = ("browse.json", "categories.json")
+WIKISOURCE_PREFIX = "wikisource_en_all_"
+WIKISOURCE_TITLE = "Browse Wikisource"
+WIKISOURCE_LEAD = "Authors and works by era, genre, nationality, subject and type"
 # The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
 # and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
 ICON_FILES = ("icon-96.png", "icon-180.png")
@@ -1283,6 +1295,49 @@ def kids_page(found, books):
     return page(KIDS_TITLE, "\n".join(parts), topbar())
 
 
+def wikisource_browse(content, found, books):
+    """(data URL, Wikisource book info) when the drive has the Browse Wikisource lists and the Wikisource book
+    opens in Kiwix, else None."""
+    folder = next(f for k, f, *_ in SECTIONS if k == "wikipedia")
+    data = next((Path(content) / folder / WIKISOURCE_DIR / n for n in WIKISOURCE_FILES
+                 if (Path(content) / folder / WIKISOURCE_DIR / n).is_file()), None)
+    if data is None:
+        return None
+    for zim in sorted(found["wikipedia"]["zims"], reverse=True):
+        info = books.get(os.path.realpath(zim))
+        if info and info["name"].startswith(WIKISOURCE_PREFIX):
+            return file_url(data, content), info
+    return None
+
+
+def wikisource_row(browse):
+    """The row under Wikisource on the Wikipedia page that opens Browse Wikisource."""
+    return (f'<li class="row" data-kind="book" data-find="wikisource authors works poems"><span class="badge c-blue">'
+            f'{icon("book")}</span><span class="tt"><a href="/wikisource.html">{html.escape(WIKISOURCE_TITLE)}</a>'
+            f'<span class="desc">{html.escape(WIKISOURCE_LEAD)}, in the Wikisource book.</span></span></li>')
+
+
+def wikisource_page(content, found, books):
+    """Browse Wikisource: the page shell; wikisource.js draws the lists from the JSON file on the drive."""
+    browse = wikisource_browse(content, found, books)
+    head = page_head(WIKISOURCE_TITLE, WIKISOURCE_LEAD + ".", "book", "c-blue", filter_box=bool(browse))
+    if not browse:
+        body = (f'{head}\n<p class="missing">Not on this drive. Open Wikisource itself from the '
+                f'<a href="{topic_url("wikipedia")}">Wikipedia page</a>.</p>\n{BACK}')
+        return page(WIKISOURCE_TITLE, body, topbar(here="wikipedia"))
+    url, info = browse
+    data = json.dumps({"data": url, "book": info["name"]}).replace("</", "<\\/")
+    body = f"""{head}
+<p class="crumbs" id="ws-here" hidden><a href="/wikisource.html">{icon("back", 16)}{html.escape(WIKISOURCE_TITLE)}</a> / <span></span></p>
+<div id="ws" aria-live="polite"><p>Loading the lists...</p></div>
+{NOMATCH}
+<noscript><p class="missing">This page needs JavaScript, which is switched off in this browser.</p></noscript>
+<script id="ws-config" type="application/json">{data}</script>
+<script src="/wikisource.js"></script>
+{BACK}"""
+    return page(WIKISOURCE_TITLE, body, topbar(here="wikipedia"))
+
+
 def drive_status(found, books):
     """The status line in the home page's top bar (laptops): "98 books · 412 PDF guides · 184 GB"."""
     nbooks = sum(1 for key, *_ in SECTIONS for z in found[key]["zims"]
@@ -1553,6 +1608,10 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
             else:
                 lis.append(f'<li class="row missing" data-kind="book">{book_logo(None, label)}<span class="tt">'
                            f"{esc(label)}{d}</span></li>")
+        browse = wikisource_browse(content, {"wikipedia": entry}, books) if key == "wikipedia" else None
+        if browse:
+            at = next((n for n, (_k, url, *_r) in enumerate(readers) if url == kiwix_url(browse[1]["name"])), None)
+            lis.insert(len(lis) if at is None else at + 1, wikisource_row(browse))
         parts.append('<section class="fgroup"><h2 class="part">Books</h2><ul class="list">'
                      + "\n".join(lis) + "</ul></section>")
     if entry["pdfs"]:
@@ -1853,6 +1912,11 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
     write_atomic(out / "pdfs.html", pdf_shelf(content, found))
     write_atomic(out / "kids.html", kids_page(found, books))
+    write_atomic(out / "wikisource.html", wikisource_page(content, found, books))
+    if WIKISOURCE_JS.is_file():
+        shutil.copyfile(WIKISOURCE_JS, out / "wikisource.js")
+    else:
+        log(f"Wikisource script not found: {WIKISOURCE_JS}")
     write_atomic(out / "search.html", search_page(found, books))
     if SEARCH_JS.is_file():
         shutil.copyfile(SEARCH_JS, out / "search.js")

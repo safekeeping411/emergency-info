@@ -3,6 +3,8 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -68,6 +70,49 @@ class StartHerePermissions(unittest.TestCase):
         self.assertIn("PROFILES.pdf", text, "rebuild the PDF: usb/build-start-here.sh")
         info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
         self.assertRegex(info, r"Pages:\s+3\b")
+
+
+class StartHereUpToDate(unittest.TestCase):
+    """build-start-here.sh --check (CI): the PDF's Keywords carry the hash of the Markdown and CSS."""
+
+    def setUp(self):
+        if not shutil.which("pdfinfo"):
+            self.skipTest("pdfinfo (poppler-utils) not installed")
+
+    def check(self, usb_dir):
+        return subprocess.run(["bash", str(usb_dir / "build-start-here.sh"), "--check"],
+                              capture_output=True, text=True, check=False)
+
+    def test_committed_pdf_is_up_to_date(self):
+        res = self.check(REPO / "usb")
+        self.assertEqual(res.returncode, 0, res.stderr + "\nRebuild: bash usb/build-start-here.sh")
+
+    def test_same_hash_as_profiles_pdf(self):
+        # One stamp format for both PDFs: build_profiles.source_hash over the same Markdown and CSS.
+        sys.path.insert(0, str(REPO / "usb"))
+        import build_profiles
+        md = GUIDE.read_text(encoding="utf-8")
+        css = (GUIDE.parent / "style.css").read_text(encoding="utf-8")
+        pdf = GUIDE.parent / "START-HERE.pdf"
+        self.assertEqual(build_profiles.pdf_stamp(pdf), build_profiles.source_hash(md, css))
+
+    def test_edit_without_rebuild_fails(self):
+        # The guard: before this check, an edit to START-HERE.md or style.css without a rebuild passed CI.
+        for name in ("START-HERE.md", "style.css"):
+            with tempfile.TemporaryDirectory() as tmp:
+                usb = pathlib.Path(tmp) / "usb"
+                (usb / "start-here").mkdir(parents=True)
+                shutil.copy(REPO / "usb" / "build-start-here.sh", usb)
+                for f in ("START-HERE.md", "style.css", "START-HERE.pdf"):
+                    shutil.copy(GUIDE.parent / f, usb / "start-here")
+                self.assertEqual(self.check(usb).returncode, 0)
+                with open(usb / "start-here" / name, "a", encoding="utf-8") as fh:
+                    fh.write("\n")
+                res = self.check(usb)
+                self.assertEqual(res.returncode, 1, name)
+                self.assertIn("OUT OF DATE", res.stderr)
+                (usb / "start-here" / "START-HERE.pdf").unlink()
+                self.assertEqual(self.check(usb).returncode, 1, "missing PDF")
 
 
 if __name__ == "__main__":

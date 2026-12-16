@@ -427,10 +427,12 @@ COMMANDS
         --report FILE      default <root>/work/check-PROFILE.md
 
     index --profile PROFILE|all [--no-ocr] [--force] [--no-maps] [--jobs N]
-        Make the PDFs searchable (one PDF text ZIM per category) and build the street map's
-        place-name search. Run after download.
+        Make the PDFs searchable (one PDF text ZIM per category), build the street map's
+        place-name search, and keep only the authors and works in the profile's Wikisource
+        book in the Browse Wikisource list (browse.json). Run after download.
         --no-ocr           do not OCR scanned pages (faster; they stay unsearchable)
-        --force            rebuild every ZIM and the map search even if nothing changed
+        --force            rebuild every ZIM, the map search and the Wikisource list even if
+                           nothing changed
         --no-maps          skip the street map place-name search
         --jobs N           PDFs read, scanned pages OCR'd and map files read at a time
                            (default: every processor core)
@@ -825,23 +827,32 @@ NAME
 
 SYNOPSIS
     bash usb/build-start-here.sh [OUT.pdf]
+    bash usb/build-start-here.sh --check
 
 DESCRIPTION
     Turns usb/start-here/START-HERE.md and style.css into a PDF with pandoc and WeasyPrint.
     The built PDF is committed to the repo, so you only need this after editing the
     Markdown or the CSS; stage.py link copies it to the top of each staging folder.
-    Takes no options: its only argument is the output file.
+    The PDF's Keywords field carries the sha256 of the Markdown and CSS it was built
+    from (the same stamp as PROFILES.pdf), because two WeasyPrint runs never give the
+    same bytes.
+
+OPTIONS
+    --check   change nothing; fail if START-HERE.pdf was not built from the current
+              START-HERE.md and style.css (CI runs it). Needs only pdfinfo.
 
 FILES
     usb/start-here/START-HERE.md, usb/start-here/style.css   the source
     usb/start-here/START-HERE.pdf                            the default output
 
 EXIT STATUS
-    0 written, 1 pandoc or weasyprint missing, or the build failed.
+    0 written (or up to date with --check), 1 pandoc or weasyprint missing, the build
+    failed, or --check found the PDF out of date; 2 unknown option.
 
 EXAMPLES
     bash usb/build-start-here.sh
     bash usb/build-start-here.sh /tmp/START-HERE.pdf
+    bash usb/build-start-here.sh --check
 
 SEE ALSO
     usb/build_profiles.py(1)
