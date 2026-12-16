@@ -20,6 +20,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    not run again on a drive already written. Suggested: A5 - yes, as built.
 6. The Kids card and page (Look, 2026-12-15): last card in "By topic", not in the top bar; Gutenberg "Fiction
    and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
+7. No real stick sold as "64/128/256/512 GB" or "1 TB" is smaller than its standard archive size (60, 120, 240,
+   480, 940 GB), so an archived image fits any of them. Suggested: A7 - yes; restore refuses a smaller one anyway.
 
 ## Build (make-stick)
 
@@ -61,6 +63,24 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   runs as root (or as you with `--container`) before the downloads, the one root command before step 5; it is
   not run again on a drive already written.] Rejected: f3probe (a new tool to install, minutes not seconds);
   filling the whole drive (hours). PR: this thread's fake-stick PR.
+- **[DEV + GUESS]** 2026-12-15: archive finished drive images in checked chunks (`usb/archive_image.py pack`,
+  `verify`, `restore`; DEV picked all of the proposed choices): zstd compression of the image as one stream, cut into
+  4 GB chunks (under FAT32's file limit and most cloud upload limits), a `MANIFEST.json` with each chunk's and the
+  whole image's SHA-256, a plain folder that DEV syncs (no upload by the tool), and a stand-alone `restore.py`
+  (standard library plus zstd) saved in every archive folder. Restore checks every chunk and the whole image,
+  makes a sparse .img and prints the dd steps (find the stick with lsblk, cmp, `sgdisk -e`), or writes the stick
+  itself with `--write` (typed device path, then PR 13's fake-stick check `probe_drive.py`, copied into the
+  archive folder, before anything is unpacked; reads the whole image back after writing). Rejected: an upload to a cloud service (rclone),
+  no compression (a usb512 image is mostly empty space), 1 GB chunks (`--chunk-size 1G` is there for slow links).
+  PR: this thread's archive PR.
+- **[DEV + GUESS]** 2026-12-15: an archived image goes on any stick at least its size, so each profile has a
+  standard image size a little under the smallest stick of its class: usb64 60 GB, usb128 120 GB, usb256 240 GB,
+  usb512 480 GB, usb1tb 940 GB (`make-stick.py --practice --size standard`). DEV accepted the unused space on
+  bigger sticks and usb256's smaller free margin at 240 GB (about 7% free with today's totals, not 10%). On a
+  bigger stick the partitions sit where they were and the rest stays unused; restore moves the backup GPT to the
+  stick's end (`sgdisk -e`); a smaller stick is refused before anything is unpacked. [GUESS: real "N GB" sticks
+  are never under these sizes (make-usb.sh's notes: 61-64, 123-128, 480-512 GB).] Rejected: growing exFAT to the
+  stick (the boot partitions sit right after it). PR: this thread's archive PR.
 
 
 ## Look (boot splash, home page, browser)

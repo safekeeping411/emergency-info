@@ -1273,6 +1273,14 @@ class PracticeAtStickSize(Base):
         self.assertIn("--practice --size /dev/sdX", out)
         self.assertTrue((self.root / "images" / f"usb128-{self.SIZE}.img").exists())
 
+    def test_size_standard_is_the_archive_size(self):
+        """--size standard: the profile's archive size (usb/archive_image.py), which fits any "128 GB" stick."""
+        rc, out, r = self.go(["--practice", "--size", "standard"], fail={"self_test.py": 1})
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.img.stat().st_size, 120 * GB)
+        self.assertIn("the usb128 standard size, 120,000,000,000 bytes (--size standard", out)
+        self.assertIn("--practice --size standard", out)                    # the resume command keeps it
+
     def test_refusals(self):
         rc, out, r = self.go(["--practice", "--size", "/dev/sdz"], drives=[disk("sdb", 128)])
         self.assertEqual(rc, 1)
