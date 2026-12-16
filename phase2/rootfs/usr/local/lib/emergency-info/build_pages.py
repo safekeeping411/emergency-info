@@ -110,6 +110,7 @@ WIKISOURCE_FILES = ("browse.json",)
 WIKISOURCE_PREFIX = "wikisource_en_all_"
 WIKISOURCE_TITLE = "Browse Wikisource"
 WIKISOURCE_LEAD = "Authors and works by era, genre, nationality, subject and type"
+BROWSE_LINE = "Browse Wikisource by author or subject"
 # The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
 # and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
 ICON_FILES = ("icon-96.png", "icon-180.png")
@@ -1133,9 +1134,11 @@ def collection_of(name):
     return "other"
 
 
-def collections(found, books):
+def collections(found, books, browse=False):
     """[(key, title, what, icon, colour, [(url, title, logo url, letter, size)], total size)], only groups with
-    books. Wikis are listed biggest first (Wikipedia on top); the others by title."""
+    books. Wikis are listed biggest first (Wikipedia on top); the others by title. browse: the drive has Browse
+    Wikisource, which gets its own line right under the Wikisource book (DEV VM check 2026-12-16: it was only
+    on the Wikipedia page, hard to find again)."""
     groups = {key: [] for key, *_ in COLLECTIONS}
     for key, *_ in SECTIONS:
         for zim in found[key]["zims"]:
@@ -1157,6 +1160,9 @@ def collections(found, books):
             listed.append((kiwix_url(info["name"]), label, logo, letter, file_size(zim)))
         if key == "wikis":
             listed.sort(key=lambda b: (-b[4], b[1].lower()))
+            ws = next((i for i, b in enumerate(listed) if b[0].startswith(kiwix_url(WIKISOURCE_PREFIX))), None)
+            if browse and ws is not None:
+                listed.insert(ws + 1, ("/wikisource.html", BROWSE_LINE, "", "", 0, "extra"))
         else:
             listed.sort(key=lambda b: b[1].lower())
         out.append((key, title, what, ico, colour, listed, sum(b[4] for b in listed)))
@@ -1168,13 +1174,16 @@ def book_row(url, title, logo, letter):
     letter, which shows when the book has no picture."""
     esc = html.escape
     img = f'<img src="{logo}" alt="" loading="lazy" onerror="this.remove()">' if logo else ""
+    if not logo and not letter:      # a page of ours, not a book (Browse Wikisource): a book icon
+        img = icon("book", 18)
     return (f'<li><a href="{url}"><span class="logo" data-l="{esc(letter)}">{img}</span>'
             f"<span>{esc(title)}</span></a></li>")
 
 
 def collection_card(key, title, what, ico, colour, listed, total):
     esc = html.escape
-    count = f"{len(listed)} book" + ("" if len(listed) == 1 else "s")
+    books_n = sum(1 for b in listed if len(b) == 5)      # not the Browse Wikisource line
+    count = f"{books_n} book" + ("" if books_n == 1 else "s")
     rows = [book_row(*b[:4]) for b in listed]
     more = ""
     if len(rows) > SHOW_BOOKS:
@@ -1416,7 +1425,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
                      f"</form>{mapline}</section>")
     # Topics with nothing on this drive share one short line under the cards instead of empty cards
     # (DEV A1 2026-12-10, home page item 7).
-    groups = collections(found, books)
+    groups = collections(found, books, browse=bool(wikisource_browse(content, found, books)))
     cards_html, missing = [], []
     for key, folder, title, blurb in SECTIONS:
         entry = found[key]

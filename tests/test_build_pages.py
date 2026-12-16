@@ -822,11 +822,21 @@ console.log(JSON.stringify(out));
         rows = re.findall(r'<li class="row"[^>]*>.*?<a href="([^"]+)"', wiki)
         at = rows.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09")
         self.assertEqual(rows[at + 1], "/wikisource.html")
+        # DEV VM check 2026-12-16 (hard to find again): the home page's Wikis card has it right under Wikisource,
+        # with a book icon, and it is not counted as a book.
+        home = self.read("index.html")
+        card = home[home.index('id="k-wikis"'):]
+        card = card[:card.index("</section>")]
+        links = re.findall(r'<li><a href="([^"]+)"', card)
+        self.assertEqual(links[links.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09") + 1], "/wikisource.html")
+        self.assertIn(build_pages.BROWSE_LINE, card)
+        self.assertIn('<span class="count">3 books</span>', card)
         # Only browse.json (from `stage.py index`, only what is in the book) counts: the raw download shows no row.
         (self.content / "05-wikipedia/wikisource-browse/browse.json").unlink()
         self.make("05-wikipedia/wikisource-browse/categories.json.gz", b"{}")
         self.build()
         self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
+        self.assertNotIn("/wikisource.html", self.read("index.html"))
 
     def test_browse_wikisource_needs_lists_and_book(self):
         self.make("05-wikipedia/wikisource_en_all_nopic_2026-09.zim")
