@@ -52,8 +52,8 @@ bash setup-dev.sh --install                # once: installs the tools (asks for 
 Every option of every command, with examples, is in the [Command reference](#command-reference).
 
 Pick the profile for the drive size: `usb64`, `usb128`, `usb256`, `usb512` or `usb1tb`. Run it as yourself,
-not with `sudo`. Plug the drive in first: every question comes at the start (download `Continue? y/n`, the
-drive to erase, your password, once), so you can walk away for the rest, overnight too. sudo's ticket is kept
+not with `sudo`. Plug the drive in first: every question comes at the start (download `Continue? y/n` when
+there is more than 20 GB to download, the drive to erase, your password, once), so you can walk away for the rest, overnight too. sudo's ticket is kept
 fresh by the run and forgotten (`sudo -k`) when it ends; no sudo setting is changed. Steps 1 to 4 run nothing
 as root. It:
 
@@ -66,14 +66,15 @@ as root. It:
    `content/stage.py` and the `phase2/` scripts use the same saved folders when you give no `--root`/`--out`
    (and print which they use); only `make-stick.py` writes the file;
 2. checks the workstation tools (`setup-dev.sh`);
-3. shows how much there is to download and roughly how long it takes, asks `Continue? y/n`, then downloads
-   the profile's content (stopping is safe: downloads resume);
+3. shows how much there is to download and roughly how long it takes, then downloads the profile's content
+   (stopping is safe: downloads resume); it asks `Continue? y/n` first only when there is more than 20 GB to
+   download (`--ask-above GB` changes that; `0` always asks);
 4. links and indexes the staging folder (the downloads are not all re-read here: step 9 checks every copied
    file); 5. builds the boot system (the first time it also downloads the Linux Mint ISO) in the background,
    so it runs during steps 6 and 7 (log: `<out>/work/make-stick/build-mint.log`; step 8 waits for it);
 6. lists the removable USB drives big enough for the profile (internal disks are never offered); you pick one
    and type its name to confirm. It warns you specially if that drive is already an EMERGENCY drive. This
-   question comes right after `Continue? y/n`; at step 6 the run checks it is still the same drive (serial
+   question comes right after the download size (and `Continue? y/n`, if asked); at step 6 the run checks it is still the same drive (serial
    number and size) first. Right after you pick it, a few seconds' **fake-drive check** (`usb/probe_drive.py`)
    writes about 30 spots of 1 MiB from the drive's start to its end, reads them back and puts back what was
    there, so a drive that is smaller than it says stops the run now instead of after hours of building.
@@ -190,19 +191,20 @@ NAME
 SYNOPSIS
     ./make-stick.py --profile PROFILE [--root DIR] [--out DIR]
                     [--dry-run | --practice [--size BYTES|/dev/sdX|standard] [--boot [--firmware uefi|bios]]]
-                    [--fresh-image] [--full-check] [--container]
+                    [--fresh-image] [--full-check] [--container] [--ask-above GB]
 
 DESCRIPTION
     Runs the whole build in 11 steps and stops at the first one that fails, printing the
     one command that carries on (finished steps are skipped). Run it as yourself, not with
-    sudo: every question comes first (download "Continue? y/n", the drive to erase and its
-    typed name, your sudo password once), then it can run unattended. Steps 1 to 4 run
+    sudo: every question comes first (download "Continue? y/n" above 20 GB, the drive to
+    erase and its typed name, your sudo password once), then it can run unattended. Steps 1 to 4 run
     nothing as root; sudo's ticket is renewed every minute and forgotten (sudo -k) when
     the run ends, fails or is stopped.
 
      1  Build folder and output folder: print them (the first run asks and saves them).
      2  Workstation check: bash setup-dev.sh.
-     3  Downloads: size and time estimate, "Continue? y/n", content/stage.py download.
+     3  Downloads: size and time estimate, "Continue? y/n" only above --ask-above GB (20),
+        content/stage.py download.
      4  Staging: stage.py link, then index in the background during steps 5 to 7 (no full
         re-read; step 9 checks every copied file). On a spinning hard disk the index runs 2
         at a time with idle disk priority, so it does not slow step 7's copy.
@@ -253,6 +255,9 @@ OPTIONS
     --full-check
         Step 9 reads every file's checksum, also on a kept image (normally only the files
         copied since its last full check).
+    --ask-above GB
+        Step 3 asks "Continue? y/n" before downloading only when there is more than GB
+        to download (default 20); a smaller download just starts. 0 always asks.
     --container
         Rootless run, being built (docs/rootless-build.md): no sudo password at all. Steps
         2 to 9 run inside the builder image (phase2/builder/build.sh) with podman, as you,
@@ -769,7 +774,7 @@ NAME
 SYNOPSIS
     python3 restore.py verify [--archive FOLDER] [--full]
     python3 restore.py restore [--archive FOLDER] --img OUT.img
-    sudo python3 restore.py restore [--archive FOLDER] --img OUT.img --write /dev/sdX [--allow-loop]
+    sudo python3 restore.py restore [--archive FOLDER] [--img OUT.img] --write /dev/sdX [--allow-loop]
 
 DESCRIPTION
     Standard library only, plus the zstd program; it is copied into every archive folder as
@@ -794,7 +799,11 @@ DESCRIPTION
 OPTIONS
     --archive FOLDER   The archive folder (default: the folder restore.py is in).
     --full             verify: also unpack and check the whole image.
-    --img OUT.img      restore: the image file to make.
+    --img OUT.img      restore: the image file to make. Leave it out with --write to unpack the
+                       chunks straight onto the stick: no .img file and no disk space needed;
+                       each chunk is checked on the way and the whole image at the end, then the
+                       stick is read back (DEV 2026-12-16). A damaged chunk stops it with the
+                       stick half written: copy that chunk again and run it again.
     --write /dev/sdX   restore: then write the image to this stick (Linux, root). Refuses anything
                        that is not a whole USB or removable drive, a drive smaller than the image,
                        and a drive that is mounted or in use, all before unpacking; you type the
@@ -813,6 +822,7 @@ EXIT STATUS
 EXAMPLES
     python3 restore.py verify
     python3 restore.py restore --img ~/usb512-480000000000.img
+    sudo python3 restore.py restore --write /dev/sdb                   # straight onto the stick
     sudo python3 restore.py restore --img ~/usb512-480000000000.img --write /dev/sdb
 
 SEE ALSO

@@ -97,7 +97,7 @@ class FakeRunner:
             if re.search(pattern, line):
                 return rc, ""
         if " plan " in line:
-            return 0, "Profile total: 70.0 GB of about 93.0 GB usable on the USB.\nStill to download: 12.5 GB (...)\n"
+            return 0, "Profile total: 70.0 GB of about 93.0 GB usable on the USB.\nStill to download: 25.0 GB (...)\n"
         if "losetup -fP" in line:
             return 0, "/dev/loop7\n"
         if "blkid -p -o export" in line:
@@ -324,10 +324,41 @@ class Flow(Base):
         r = FakeRunner()
         rc, out = self.build(["--profile", "usb128"], r, answers="n\n")
         self.assertEqual(rc, 1)
-        self.assertIn("To download: 15.5 GB (content plus the 3 GB Linux Mint ISO)", out)
+        self.assertIn("To download: 28.0 GB (content plus the 3 GB Linux Mint ISO)", out)
         self.assertIn("at 50 Mbit/s", out)
         self.assertIn("stopped at your answer", out)
         self.assertFalse(any(" download --profile" in c or "--download-only" in c for c in r.cmds), r.cmds)
+
+    def test_small_download_does_not_ask(self):
+        """DEV 2026-12-16: "To download: 87 MB ... Continue? y/n" was one question too many. At or under
+        --ask-above (default 20 GB) step 3 shows the size and goes on; 0 always asks."""
+        def plan(gb):
+            return lambda self: (0, f"Still to download: {gb}")
+        (self.root / "phase2" / "cache").mkdir(parents=True)
+        (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").touch()
+        r = FakeRunner(drives=[disk("sdb", 128)], fail={"stage.py .* download": 1})
+        with mock.patch.object(ms.Build, "download_plan", plan("87 MB")):
+            rc, out = self.build(["--profile", "usb128"], r, answers="sdb\n")
+        self.assertIn("To download: 87 MB (content). Time: under 1 min at 50 Mbit/s, under 1 min at 200 Mbit/s", out)
+        self.assertIn("Stopping is safe", out)
+        self.assertNotIn("Continue? y/n", out)
+        self.assertIn("Not asking: 20 GB or less", out)
+        self.assertEqual(sum(" download --profile" in c for c in r.cmds), 1, r.cmds)   # went on to download
+        for argv, size, asked in ((["--ask-above", "0"], "87 MB", True), ([], "20.0 GB", False),
+                                  ([], "20.1 GB", True), (["--ask-above", "50"], "30.0 GB", False)):
+            with mock.patch.object(ms.Build, "download_plan", plan(size)):
+                rc, out = self.build(["--profile", "usb128", *argv], FakeRunner(), answers="n\n")
+            self.assertEqual("Continue? y/n" in out, asked, (argv, size, out))
+            if asked:
+                self.assertIn("stopped at your answer", out)
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
+            ms.parse_args(["--profile", "usb128", "--ask-above", "-1"])
+
+    def test_time_estimate_never_says_0_min(self):
+        self.assertEqual(ms.hours(87e6, 200), "under 1 min")
+        self.assertEqual(ms.hours(87e6, 50), "under 1 min")
+        self.assertEqual(ms.hours(1e9, 50), "about 3 min")
+        self.assertEqual(ms.hours(28 * ms.GB, 50), "about 1.2 h")
 
     def test_refused_lookup_offers_guide_then_plans_again(self):
         # ncvec.org refused stage.py at DEV's home (2026-12-07): make-stick stopped and he had to know to run
@@ -345,7 +376,7 @@ class Flow(Base):
         self.assertIn("Fetch them in your browser now? y/n", out)
         self.assertTrue(any(" guide --profile usb128" in c for c in r.cmds), r.cmds)
         self.assertEqual(sum(" plan " in c for c in r.cmds), 2)
-        self.assertIn("To download: 15.5 GB", out)          # planned again and reached the y/n question
+        self.assertIn("To download: 28.0 GB", out)          # planned again and reached the y/n question
         self.assertIn("stopped at your answer", out)
         r2 = Refused()                                       # "n": stops as before, with the guide command
         rc, out = self.build(["--profile", "usb128"], r2, answers="n\n")
@@ -916,7 +947,7 @@ class OutFolder(Base):
         self.mark_done("tools")
         r = FakeRunner(drives=[disk("sdb", 128)], fail={"stage.py .* download": 1})
         with mock.patch.object(ms.Build, "download_plan", lambda self: (0, "Still to download: 1.0 GB")):
-            rc, out = self.build(["--profile", "usb128", "--out", str(self.out)], r, answers="y\nsdb\n")
+            rc, out = self.build(["--profile", "usb128", "--out", str(self.out)], r, answers="sdb\n")
         self.assertEqual(rc, 1)
         dl = [c for c in r.cmds if " download --profile" in c]
         self.assertEqual(len(dl), 1, r.cmds)

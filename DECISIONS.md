@@ -25,11 +25,13 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 8. Browse Wikisource (Content, 2026-12-16): on every profile; linked only under Wikisource on the Wikipedia
    page (no home page card); the filter box searches category names only (titles go to the Kiwix search).
    Suggested: A8 - yes, as built.
-9. Portugal (Content, 2026-12-16): the English source is the UK government's travel advice for Portugal (all
+9. make-stick step 3 asks "Continue? y/n" only above 20 GB to download (`--ask-above`). Suggested: A9 - yes,
+   20 GB.
+10. Portugal (Content, 2026-12-16): the English source is the UK government's travel advice for Portugal (all
    pages, printed to one PDF); the Help now page lists 112, SNS 24 808 24 24 24 and CIAV 800 250 250; search
-   also finds towns by their English names ("Lisbon"). Suggested: A9 - yes, as built.
-10. The laptop's clock (Look, 2026-12-16): read as local time, so most Windows laptops show the right local time
-   and Macs and Linux laptops show UTC. Suggested: A10 - yes; check it on your laptop in the boot test.
+   also finds towns by their English names ("Lisbon"). Suggested: A10 - yes, as built.
+11. The laptop's clock (Look, 2026-12-16): read as local time, so most Windows laptops show the right local time
+   and Macs and Linux laptops show UTC. Suggested: A11 - yes; check it on your laptop in the boot test.
 
 ## Build (make-stick)
 
@@ -89,7 +91,17 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   stick's end (`sgdisk -e`); a smaller stick is refused before anything is unpacked. [GUESS: real "N GB" sticks
   are never under these sizes (make-usb.sh's notes: 61-64, 123-128, 480-512 GB).] Rejected: growing exFAT to the
   stick (the boot partitions sit right after it). PR: this thread's archive PR.
-
+- **[DEV]** 2026-12-16: `restore.py restore --write /dev/sdX` without `--img` unpacks the chunks straight onto
+  the stick, with no .img file in between (each chunk and the whole image checked on the way, then the stick read
+  back). Reason: the .img first took about 350 GB on the busy output disk and one more full read. Rejected:
+  keeping the .img step mandatory. A damaged chunk leaves the stick half written (copy the chunk, run again).
+  PR: this thread's streaming-restore PR.
+- **[DEV + GUESS]** 2026-12-16: step 3 of `make-stick.py` asks "Continue? y/n" only when there is more than
+  20 GB to download (`--ask-above GB`, default 20; `0` always asks); a smaller download shows its size, time
+  and "Stopping is safe" line and starts. The time estimate says "under 1 min" instead of "about 0 min".
+  Reason: DEV found the question for an 87 MB top-up one question too many. Rejected: never asking; keeping
+  the question always. [GUESS: 20 GB is the threshold; DEV picked "ask only for big downloads", the number is
+  Claude's.] PR: this thread's download-prompt PR.
 
 ## Look (boot splash, home page, browser)
 
