@@ -174,6 +174,16 @@ if grep -qxF "printf '0.0 0 0.0\\n0\\nLOCAL\\n' > /etc/adjtime" "$cs" && grep -q
 else
     bad "chroot-setup.sh does not leave the laptop's clock as it is"
 fi
+# No "Connection Established ... connected to the wifi network Emergency-Info" pop-up when the hotspot starts
+# (DEV VM check 2026-12-16): nm-applet's notifications are off by a schema override that configure compiles.
+ov="$REPO/phase2/rootfs/usr/share/glib-2.0/schemas/90_emergency-info.gschema.override"
+if [ -f "$ov" ] && grep -qx '\[org.gnome.nm-applet\]' "$ov" && grep -qx 'disable-connected-notifications=true' "$ov" \
+   && grep -qx 'disable-disconnected-notifications=true' "$ov" \
+   && grep -q '^glib-compile-schemas /usr/share/glib-2.0/schemas$' "$cs"; then
+    ok "no network pop-ups when the hotspot starts (nm-applet notifications off)"
+else
+    bad "the network icon still pops up 'Connection Established' when the hotspot starts"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi

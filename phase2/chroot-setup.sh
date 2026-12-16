@@ -166,6 +166,10 @@ echo Etc/UTC > /etc/timezone
 printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 systemctl mask systemd-timesyncd.service
 
+# Desktop defaults from phase2/rootfs/usr/share/glib-2.0/schemas/90_emergency-info.gschema.override (no network
+# pop-ups when the hotspot starts).
+glib-compile-schemas /usr/share/glib-2.0/schemas
+
 # ---- boot splash, boot menu fonts, initrd (pictures from phase2/branding/) ---------------------
 # Our Plymouth theme (phase2/rootfs/usr/share/plymouth/themes/emergency-info/) replaces mint-logo, for
 # shutting down here and, through the new initrd below, for starting up.
