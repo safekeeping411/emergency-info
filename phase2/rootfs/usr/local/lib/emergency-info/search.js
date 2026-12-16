@@ -13,7 +13,26 @@
   "use strict";
 
   var PER_TOPIC = 5;          // results shown per topic; "More results" opens Kiwix's own result pages
+  var ASK_FOR = PER_TOPIC * 3; // asked per request, so enough are left after tidy() drops some
   var KIWIX = "/kiwix/";
+
+  // Tidier results (DEV 2026-12-16, VM check "tourniquet"): no disambiguation or category pages (Wikipedia's
+  // 2026 books have "Category:..." and "_categories_partials..." pages), and pages about a band, film, song and
+  // the like after the rest. Book names: ours (from build_pages.py) instead of Kiwix's ("wikiHow" without its
+  // slogan).
+  var SKIP = /\(disambiguation\)$|^Category:|^_categories_partials/i;
+  var OFFTOPIC = new RegExp("\\((?:[^()]*\\s)?(band|album|song|single|EP|film|movie|TV series|television series|" +
+    "miniseries|novel|video game|musician|rapper|singer|soundtrack|opera|comics|manga|character|magazine|" +
+    "newspaper|surname|given name)\\)$", "i");
+  function tidy(items, names) {
+    var keep = [], late = [];
+    items.forEach(function (item) {
+      if (SKIP.test(item.title || "")) { return; }
+      if (names && item.book && names[item.book]) { item.book = names[item.book]; }
+      (OFFTOPIC.test(item.title || "") ? late : keep).push(item);
+    });
+    return keep.concat(late);
+  }
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -34,7 +53,7 @@
 
   // One request; resolves to {total, items: [{title, link, snippet, book}]}.
   function ask(books, pattern) {
-    return fetch(searchUrl(books, pattern, "xml", PER_TOPIC)).then(function (resp) {
+    return fetch(searchUrl(books, pattern, "xml", ASK_FOR)).then(function (resp) {
       if (!resp.ok) { throw new Error("HTTP " + resp.status); }
       return resp.text();
     }).then(function (text) {
@@ -133,8 +152,15 @@
         result.failed ? "Could not search this topic." : "Nothing found here."));
       return;
     }
+    var names = {};
+    topic.books.forEach(function (b) { if (b.kiwixTitle) { names[b.kiwixTitle] = b.title; } });
+    var items = tidy(result.items, names);
+    if (!items.length) {
+      section.appendChild(el("p", { "class": "missing" }, "Nothing found here."));
+      return;
+    }
     var ul = el("ul", { "class": "list" });
-    result.items.slice(0, PER_TOPIC).forEach(function (item) {
+    items.slice(0, PER_TOPIC).forEach(function (item) {
       var li = el("li");
       li.appendChild(el("a", { href: item.link }, item.title || item.link));
       if (item.book) { li.appendChild(el("span", { "class": "book" }, item.book)); }
@@ -183,7 +209,9 @@
     });
   }
 
-  if (document.readyState === "loading") {
+  if (typeof module !== "undefined" && module.exports) {   // Node, for tests/test_build_pages.py
+    module.exports = { tidy: tidy };
+  } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", run);
   } else {
     run();

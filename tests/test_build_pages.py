@@ -940,13 +940,33 @@ console.log(JSON.stringify(out));
         self.assertNotIn("Project Gutenberg Library", card)
         # A title only one book has is kept.
         self.assertIn("<span>Title of ifixit_en_all_2025-12</span>", home)
-        # On a topic page the whole description names the row (the heading there is the topic, not Gutenberg),
-        # and is not repeated under it.
+        # On a topic page the row says "Technology books (Project Gutenberg)" (DEV b, 2026-12-16 VM check: the
+        # Medical page showed "Project Gutenberg Library" over "Project Gutenberg books: Medicine").
         repair = self.read("repair.html")
-        self.assertIn('<a href="/kiwix/viewer#gutenberg_en_lcc-t_2026-01">Project Gutenberg books: Technology</a>'
-                      '</span>', repair)
-        self.assertIn('>Project Gutenberg books: Naval science</a></span>', repair)
+        self.assertIn('<a href="/kiwix/viewer#gutenberg_en_lcc-t_2026-01">Technology books (Project Gutenberg)</a>',
+                      repair)
+        self.assertIn('>Naval science books (Project Gutenberg)</a>', repair)
         self.assertNotIn("Project Gutenberg Library", repair)
+        medical = self.read("medical.html")      # one Gutenberg book alone on a page: the same name
+        self.assertIn(">Medicine books (Project Gutenberg)</a>", medical)
+        self.assertNotIn("Project Gutenberg Library", medical)
+
+    def test_tidy_book_names(self):
+        # DEV 2026-12-16 (VM check f, j): wikiHow without Kiwix's slogan, Wikisource without the typo; search.js
+        # gets Kiwix's own title too, to rename the book on its results.
+        tidy = build_pages.tidy_book
+        how = tidy({"name": "wikihow_en_maxi_2023-03", "title": "wikiHow: How-to instructions you can trust.",
+                    "description": ""})
+        self.assertEqual((how["title"], how["description"]), ("wikiHow", "How-to instructions you can trust."))
+        ws = tidy({"name": "wikisource_en_all_maxi_2026-09", "title": "Wikisource",
+                   "description": "Wikisource is an library of public domain texts"})
+        self.assertNotIn("an library", ws["description"])
+        self.make("03-repair/wikihow_en_maxi_2023-03.zim")
+        self.build()
+        data = json.loads(re.search(r'<script id="books" type="application/json">(.*?)</script>',
+                                    self.read("search.html"), re.S).group(1))
+        book = [b for t in data["topics"] for b in t["books"] if b["name"] == "wikihow_en_maxi_2023-03"][0]
+        self.assertEqual(book["kiwixTitle"], "Title of wikihow_en_maxi_2023-03")
 
     def test_distinct_labels(self):
         label = build_pages.distinct_labels
@@ -1219,6 +1239,26 @@ console.log(JSON.stringify(out));
         node = shutil.which("node")
         if node:                                       # syntax check where Node.js is installed
             subprocess.run([node, "--check", str(LIB / "search.js")], check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_search_results_tidied(self):
+        # DEV 2026-12-16 (VM check g, "tourniquet"): no disambiguation or category pages; a band, film, song...
+        # after the rest; the book named as on our pages. Asks for 3x the shown results, so 5 are left.
+        code = ("const t=require(process.argv[1]).tidy; const items=JSON.parse(process.argv[2]);"
+                "console.log(JSON.stringify(t(items,{'wikiHow: How-to instructions you can trust.':'wikiHow'})))")
+        items = [{"title": "Tourniquet (band)", "book": "Wikipedia"},
+                 {"title": "Tourniquet (disambiguation)", "book": "Wikipedia"},
+                 {"title": "Category:American law by year", "book": "Wikipedia"},
+                 {"title": "_categories_partials_Category:American_novels_by_year_subcats_1", "book": "Wikipedia"},
+                 {"title": "Tourniquet", "book": "wikiHow: How-to instructions you can trust."},
+                 {"title": "Hair tourniquet", "book": "Wikipedia"}]
+        out = json.loads(subprocess.run(["node", "-e", code, str(LIB / "search.js"), json.dumps(items)],
+                                        check=True, capture_output=True, text=True).stdout)
+        self.assertEqual([(i["title"], i["book"]) for i in out],
+                         [("Tourniquet", "wikiHow"), ("Hair tourniquet", "Wikipedia"),
+                          ("Tourniquet (band)", "Wikipedia")])
+        self.assertIn("pageLength=", (LIB / "search.js").read_text())
+        self.assertIn("var ASK_FOR = PER_TOPIC * 3;", (LIB / "search.js").read_text())
 
     def test_pdf_reader_page_and_script(self):
         # Phones are sent to /pdf.html for PDFs (nginx, phones' server), because many phone browsers

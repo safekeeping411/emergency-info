@@ -212,14 +212,40 @@ def read_library(library):
         if not path:
             continue
         full = Path(path) if os.path.isabs(path) else library.parent / path
-        books[os.path.realpath(full)] = {
+        info = {
             "title": book.get("title") or "",
             "description": book.get("description") or "",
             "name": book_name(full),
             "language": book.get("language") or "",
             "id": book.get("id") or "",
         }
+        info["kiwix_title"] = info["title"]       # what kiwix-serve's search results call it (search.js)
+        books[os.path.realpath(full)] = tidy_book(info)
     return books
+
+
+# Our own names where Kiwix's read badly (DEV 2026-12-16, usb512 VM check: b, f, j).
+GUTENBERG_PREFIX = "gutenberg_en_lcc-"
+GUTENBERG_SUFFIX = " books (Project Gutenberg)"
+
+
+def tidy_book(info):
+    """Fix a Kiwix book's title or description in place (and return it): wikiHow without its slogan, Wikisource
+    without the "an library" typo, and each Project Gutenberg class as "Medicine books (Project Gutenberg)"
+    instead of "Project Gutenberg Library" (its subject was only in the description)."""
+    name, title, desc = info["name"], info["title"], info["description"]
+    if name.startswith("wikihow_") and title.lower().startswith("wikihow:"):
+        info["title"] = "wikiHow"
+        if not desc or desc == title:
+            info["description"] = title.split(":", 1)[1].strip()
+    elif name.startswith("wikisource_"):
+        info["description"] = "A library of public domain texts: books, poems, speeches and documents."
+    elif name.startswith(GUTENBERG_PREFIX):
+        subject = re.sub(r"^Project Gutenberg books:\s*", "", " ".join(desc.split()))
+        if subject and title.strip().lower() == "project gutenberg library":
+            info["title"] = subject + GUTENBERG_SUFFIX
+            info["description"] = f"Free classic books from Project Gutenberg: {subject}."
+    return info
 
 
 def book_name(zim_path):
@@ -1053,6 +1079,7 @@ def search_topics(found, books):
             if not info:
                 continue
             listed.append({"name": info["name"], "title": info["title"] or pretty_name(zim),
+                           "kiwixTitle": info.get("kiwix_title", ""),
                            "lang": info.get("language", ""),
                            "pdfText": Path(zim).name.startswith(PDF_TEXT_PREFIX)})
         listed.sort(key=lambda b: not b["pdfText"])
@@ -1168,6 +1195,8 @@ def collections(found, books, browse=False):
                                   for zim, info in groups[key]])
         listed = []
         for (zim, info), label in zip(groups[key], labels):
+            if key == "gutenberg":         # the card's heading already says Project Gutenberg: "Medicine"
+                label = label.removesuffix(GUTENBERG_SUFFIX)
             logo = f"{KIWIX_URL}catalog/v2/illustration/{quote(info['id'])}?size=48" if info.get("id") else ""
             letter = next((ch for ch in label if ch.isalnum()), "?").upper()
             listed.append((kiwix_url(info["name"]), label, logo, letter, file_size(zim)))
