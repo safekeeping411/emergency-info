@@ -31,11 +31,11 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 | Maps (`02-maps`) | 8.9 | 13.8 | 26.8 | 26.8 | 26.8 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
-| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 216.0 | 555.2 |
+| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 216.0 | 555.3 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **42.5** | **72.3** | **189.4** | **348.7** | **700.2** |
-| **Free** | **11.5 (21%)** | **20.7 (22%)** | **29.6 (14%)** | **89.3 (20%)** | **216.8 (24%)** |
+| **Used** | **42.6** | **72.4** | **189.5** | **348.8** | **700.2** |
+| **Free** | **11.4 (21%)** | **20.6 (22%)** | **29.5 (13%)** | **89.2 (20%)** | **216.8 (24%)** |
 
 </div>
 
@@ -214,7 +214,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
-| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | ~10 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | ~85 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wiktionary | ZIM | 31 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Wikivoyage (maxi) | ZIM | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wikipedia, with pictures | ZIM | 3.1 GB | ✓ |  |  |  |  |
@@ -278,7 +278,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Project Gutenberg: West Germanic languages | ZIM | 21 MB |  |  |  |  | ✓ |
 | TED-Ed lessons (animated short lessons, video) | ZIM | 6.4 GB |  |  |  |  | ✓ |
 | Wikibooks (maxi, includes the Cookbook) | ZIM | 4.7 GB |  |  |  |  | ✓ |
-| **Total** |  |  | **8.2** | **33.1** | **137.2** | **216.0** | **555.2** |
+| **Total** |  |  | **8.2** | **33.1** | **137.2** | **216.0** | **555.3** |
 
 ### Search files for the PDFs
 

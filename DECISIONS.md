@@ -22,9 +22,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
 7. No real stick sold as "64/128/256/512 GB" or "1 TB" is smaller than its standard archive size (60, 120, 240,
    480, 940 GB), so an archived image fits any of them. Suggested: A7 - yes; restore refuses a smaller one anyway.
-8. Browse Wikisource (Content, 2026-12-16): its lists come from the Wikisource API at download time, 3 levels deep,
-   at most 4000 categories, one request a second; on every profile; linked only under Wikisource on the Wikipedia
-   page (no home page card). Suggested: A8 - yes, as built; change depth or cap after the first real download.
+8. Browse Wikisource (Content, 2026-12-16): on every profile; linked only under Wikisource on the Wikipedia
+   page (no home page card); the filter box searches category names only (titles go to the Kiwix search).
+   Suggested: A8 - yes, as built.
 
 ## Build (make-stick)
 
@@ -178,4 +178,16 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   10 MB **[GUESS]**. Rejected: the Wikimedia SQL dumps (`categorylinks`, `page`, `linktarget`: hundreds of MB to
   download and a schema that changed in 2025); one HTML page per category (thousands of small files, each
   taking a whole exFAT cluster); filtering at boot (the boot has no list of a ZIM's pages without reading it).
-  PR: this thread's Browse Wikisource PR.
+  PR: this thread's Browse Wikisource PR. (The API part was replaced the same day, next entry.)
+- **[DEV]** 2026-12-16: **Browse Wikisource reads the Wikimedia SQL dumps, cached**. DEV's first real build sat
+  on the API crawl for over half an hour with no sign of progress ("there has to be a better way"; "yes, the
+  dumps plus the cache"). The `wikisource` fetch kind now downloads `categorylinks`, `linktarget` and `page`
+  from dumps.wikimedia.org/enwikisource/latest/ (320 MB on 2026-12-01, kept in `work/wikisource-dumps/<date>/`)
+  and reads them locally: every category below the roots, no depth or 4000 cap (12,054 categories, 313,095
+  authors and works, 612 s, 0.6 GB memory in the cloud). The lists are stored as `categories.json.gz` (14 MB)
+  and built again only when 30 days old (`max_age_days`). Because the full lists are 72 MB as JSON, `index`
+  now writes `browse.json` (category names and counts) plus 64 `browse-NN.json` files, and the page loads one
+  per category; the filter box looks through category names only, with a link to the Kiwix search for titles
+  **[GUESS]**. Long builds now also log what they are doing to the progress log. Kept: the API crawl as a
+  fallback (an `api.php` URL). Rejected: keeping the API crawl as the default (1 request/s, an hour or more,
+  429 in the cloud); one 72 MB file for the page (too slow on a phone). PR: 19.

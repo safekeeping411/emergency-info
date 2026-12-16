@@ -103,10 +103,10 @@ ASK_DATA = Path(__file__).resolve().parent / "ask-data.json"
 PDF_VIEWER_JS = Path(__file__).resolve().parent / "pdf-viewer.js"
 WIKISOURCE_JS = Path(__file__).resolve().parent / "wikisource.js"
 # "Browse Wikisource" (TODO later idea, DEV A1 2026-12-10): the category lists content/wikisource_browse.py
-# writes into the Wikipedia folder. browse.json holds only what is in this drive's Wikisource book (`stage.py
-# index`); categories.json is the whole download, used when the index step has not run.
+# writes into the Wikipedia folder. `stage.py index` writes browse.json (the category index, only what is in
+# this drive's Wikisource book) and browse-NN.json (each category's pages), which wikisource.js reads.
 WIKISOURCE_DIR = "wikisource-browse"
-WIKISOURCE_FILES = ("browse.json", "categories.json")
+WIKISOURCE_FILES = ("browse.json",)
 WIKISOURCE_PREFIX = "wikisource_en_all_"
 WIKISOURCE_TITLE = "Browse Wikisource"
 WIKISOURCE_LEAD = "Authors and works by era, genre, nationality, subject and type"
