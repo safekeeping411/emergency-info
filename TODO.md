@@ -195,6 +195,38 @@ only for the final good run. The tests below that write a real stick say so in t
       3. Open it. Write down any book you want added (for example Project Gutenberg "Fiction and children's
          books", left out because it is mostly grown-up fiction) or taken off, and any wording to change.
       4. Stop the container: `bash phase2/test-container.sh --stop`.
+- [ ] **Archive a drive image and restore it to a stick** (DEV 2026-12-15; about 3-5 hours, mostly unattended).
+      Needs zstd (`sudo apt install zstd`), an archive folder with room (a usb512 image packs to roughly its
+      content size, about 350 GB [GUESS]) and a spare stick of the same class. Do not start it while a
+      make-stick run is going: pack refuses then.
+      1. Make the standard-size practice image (hours if everything is copied; the size is new, so it is):
+         ```
+         ./make-stick.py --profile usb512 --practice --size standard
+         ```
+         Write down that it says "the usb512 standard size, 480,000,000,000 bytes" and PASS. Note: this
+         replaces your kept practice image (there is one practice image per profile), so your next
+         `--practice --size /dev/sdX` run for a real stick copies everything again.
+      2. Pack it (about 1-2 hours on a hard disk [GUESS]); put your archive folder in place of the path:
+         ```
+         mkdir -p /media/$USER/ARCHIVE/emergency-info
+         python3 usb/archive_image.py pack "$OUT"/work/make-stick/practice-usb512.img --to /media/$USER/ARCHIVE/emergency-info
+         ```
+         Write down the time, the number of chunks and the size on the "Done" line.
+      3. Check the archive as a later reader would (about 30-60 minutes):
+         ```
+         A=$(ls -d /media/$USER/ARCHIVE/emergency-info/usb512-480000000000-* | tail -n 1); echo "$A"
+         python3 "$A"/restore.py verify --full
+         ```
+      4. Restore and write the spare stick (plug it in after the first lsblk; about 2-3 hours):
+         ```
+         lsblk -d -o NAME,SIZE,TRAN,MODEL,SERIAL
+         python3 "$A"/restore.py restore --img "$OUT"/restored-usb512.img
+         sudo python3 "$A"/restore.py restore --img "$OUT"/restored-usb512.img --write /dev/sdX
+         ```
+         (`/dev/sdX`: the stick's line from lsblk.) Write down the stick's size in bytes, the time and whether it
+         ended with "The stick holds exactly the image".
+      5. Boot a laptop from that stick and check the home page, a map and a Wikipedia page open. Then delete
+         `"$OUT"/restored-usb512.img`. Send back the notes from steps 1-5.
 - [ ] **Browse Wikisource, first real download** (about an hour **[GUESS]**; the cloud was refused by the
       Wikisource API, so this is its first real run). It reads Wikisource's category lists one request a second.
       1. Download, then index one profile (leave it running):
@@ -322,6 +354,8 @@ Work a session can do without new decisions from DEV.
 - [ ] usb512 fit: once the real Khan Academy size is in the manifest (workstation test above), run `python3 content/totals.py`; if usb512 drops under 20% free, take WikiHow off usb512 first (re-checked 2026-12-15: still no new Kiwix build, archive file unchanged, 20.4% free)
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
 - [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
+- [ ] `make-stick.py --practice --size standard` replaces the kept stick-size practice image (one practice image
+      per profile). If DEV archives often, keep the standard one as its own file (`practice-<profile>-standard.img`).
 
 ## Ideas and later
 

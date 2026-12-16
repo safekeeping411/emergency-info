@@ -99,6 +99,7 @@ ITEMS=(
     "drive|cmd|losetup|mount|loop-device practice runs and tests"
     "drive|cmd|fallocate|util-linux|write-tail.sh --image empties a partition range in a drive image"
     "drive|cmd|pdfinfo|poppler-utils|self_test.py checks START-HERE.pdf"
+    "drive|cmd|zstd|zstd|usb/archive_image.py packs and restores drive images"
     "pages|cmd|pdftotext|poppler-utils|stage.py check (printed pages), search index"
     "pages|printer|chromium|chromium|printing web pages to PDF (stage.py print items)"
     "pages|cmd|weasyprint|weasyprint|START-HERE.pdf; page printing when there is no Chrome"
