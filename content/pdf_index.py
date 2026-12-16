@@ -53,7 +53,7 @@ EMBED_DIR = "files"                # embedded PDFs sit at files/<rel> inside the
 MIN_TEXT = 25                      # a page with fewer letters and digits than this counts as scanned
 OCR_DPI = 200
 CACHE_VERSION = 1
-STAMP_VERSION = 2                  # 2: embedded PDFs (a change rebuilds the ZIMs)
+STAMP_VERSION = 3                  # 2: embedded PDFs; 3: item names in shared folders (a change rebuilds the ZIMs)
 
 
 def zim_name(category):
@@ -321,14 +321,29 @@ def find_pdfs(content, folder):
     return sorted(out)
 
 
-def item_for(rel, items):
-    """The manifest item whose dest holds rel (longest dest wins)."""
-    best = None
+def item_for(rel, items, content=None):
+    """The manifest item whose dest holds rel (longest dest wins). Several items often share one dest (all the
+    loose PDFs in 01-medical/pdf/, for example): then the staging link names the item, since it points into
+    downloads/<item id>/ (DEV VM check 2026-12-16: the Red Cross manual was filed under Psychological First Aid,
+    the first item with that dest)."""
+    best = []
     for it in items:
         dest = it["dest"].strip("/") + "/"
-        if rel.startswith(dest) and (best is None or len(dest) > len(best["dest"].strip("/")) + 1):
-            best = it
-    return best
+        if not rel.startswith(dest):
+            continue
+        if not best or len(dest) > len(best[0]["dest"].strip("/")) + 1:
+            best = [it]
+        elif len(dest) == len(best[0]["dest"].strip("/")) + 1:
+            best.append(it)
+    if len(best) > 1 and content is not None:
+        try:
+            parts = Path(os.path.realpath(Path(content) / rel)).parts
+        except OSError:
+            parts = ()
+        for it in best:
+            if it.get("id") and it["id"] in parts:
+                return it
+    return best[0] if best else None
 
 
 def read_pdfs(content, pdfs, digests, found, work, log, jobs=1):
@@ -390,7 +405,7 @@ def index_profile(content, folders, items, work, hasher, found, log, force=False
         got_text = {} if category in NAME_ONLY else read_pdfs(content, pdfs, digests, found, work, log, jobs)
         docs = []
         for rel, digest in zip(pdfs, digests):
-            it = item_for(rel, items)
+            it = item_for(rel, items, content)
             item = it["name"] if it else ""
             if category in NAME_ONLY:
                 docs.append({"rel": rel, "item": item, "title": fallback_title(item, rel), "pages": None, "ocr": []})
