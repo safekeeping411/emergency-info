@@ -13,6 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "content"))
+import fetch  # noqa: E402  pylint: disable=wrong-import-position
 import map_sample  # noqa: E402  pylint: disable=wrong-import-position
 import map_search  # noqa: E402  pylint: disable=wrong-import-position
 import stage  # noqa: E402  pylint: disable=wrong-import-position
@@ -312,6 +313,66 @@ class ManifestRegions(unittest.TestCase):
             streets = [it for it in items if it.get("viewer") == "map-page" and it.get("format") == "PMTiles"
                        and "streets" in it["id"]]
             self.assertTrue(any("-us-" in it["id"] for it in streets), f"{p} has a whole-US street map")
+
+
+class PortugalRegion(unittest.TestCase):
+    """DEV A1 2026-12-16: Portugal (mainland, Madeira and the Azores) next to the US on every profile."""
+
+    def test_every_profile_has_portugal_streets_and_terrain(self):
+        data = stage.load_manifest(REPO / "content" / "manifest.yaml")
+        for p in data["profiles"]:
+            ids = {it["id"] for it in stage.select_items(data, p, None)}
+            self.assertIn("map-streets-portugal-z15", ids, p)
+            self.assertIn("map-terrain-portugal", ids, p)
+            self.assertIn("rep-portugal-safety", ids, p)
+
+    def test_region_covers_the_islands(self):
+        _path, polys = fetch.load_region("portugal.geojson")
+        x0, y0, x1, y1 = fetch.bbox_of(polys)
+        self.assertLess(x0, -31.0, "the Azores (Flores, about 31.2 W)")
+        self.assertLess(y0, 32.7, "Madeira (Funchal, 32.65 N)")
+        self.assertGreater(x1, -6.3, "the mainland's east border")
+        for lat, lon, where in ((38.7223, -9.1393, "Lisbon"), (32.6669, -16.9241, "Funchal"),
+                                (37.7412, -25.6756, "Ponta Delgada")):
+            self.assertTrue(any(fetch.point_in_ring(lon, lat, poly[0]) for poly in polys), where)
+
+    def test_towns_get_pt_as_their_state(self):
+        finder = map_search.StateFinder()
+        self.assertEqual(finder.state(38.7223, -9.1393), "PT")
+        self.assertEqual(finder.state(37.7412, -25.6756), "PT", "Azores")
+        self.assertEqual(finder.state(39.926, -75.12), "NJ")
+        self.assertEqual(finder.state(40.4168, -3.7038), "", "Madrid is not in Portugal")
+
+    def test_english_place_names(self):
+        self.assertEqual(map_search.english_name("places", {"name": "Lisboa", "name:en": "Lisbon"}), "Lisbon")
+        self.assertEqual(map_search.english_name("places", {"name": "Évora", "name:en": "Evora"}), "", "accents only")
+        self.assertEqual(map_search.english_name("places", {"name": "Porto", "name:en": "Porto"}), "")
+        self.assertEqual(map_search.english_name("roads", {"name": "Rua Augusta", "name:en": "Augusta St"}), "",
+                         "streets keep their Portuguese names, as on the signs")
+
+    def test_jump_buttons_in_maps_json(self):
+        data = stage.load_manifest(REPO / "content" / "manifest.yaml")
+        labels = [j["label"] for j in data["map_page"]["jump"]]
+        self.assertEqual(labels, ["US", "Portugal"])
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        content = tmp / "info_partition"
+        map_sample.write_sample_maps(content / "02-maps" / "streets")
+        viewer = content / stage.MAP_VIEWER_DEST
+        for need in stage.MAP_VIEWER_NEEDS:
+            (viewer / need).parent.mkdir(parents=True, exist_ok=True)
+            (viewer / need).write_text("// stub\n")
+        self.assertEqual(stage.write_map_viewer(content, data["map_page"]), [])
+        cfg = json.loads((viewer / "maps.json").read_text())
+        self.assertEqual([j["label"] for j in cfg["jump"]], ["US", "Portugal"])
+        self.assertEqual(cfg["jump"][1], {"label": "Portugal", "lat": 39.6, "lon": -8.0, "zoom": 6.3})
+
+    def test_page_takes_detail_files_at_the_base_zoom(self):
+        # On usb256 and up the US base is zoom 15 too: Portugal (zoom 15, outside the US) must still be drawn.
+        js = (stage.MAP_VIEWER_SRC / "map.js").read_text()
+        self.assertIn("filter((a) => a.header.maxZoom >= base.header.maxZoom)", js)
+        self.assertIn("const terrains = archives.filter((a) => a.header.tileType !== 1);", js)
+        self.assertIn("addJumpButtons(map, config.jump);", js)
 
 
 class MapViewerFiles(unittest.TestCase):

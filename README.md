@@ -45,14 +45,15 @@ bash setup-dev.sh --install                # once: installs the tools (asks for 
 ./make-stick.py --profile usb128 --dry-run # optional: shows every step and the drive it would erase
 ./make-stick.py --profile usb128 --practice  # optional: steps 1-9 on a pretend drive (disk image)
 ./make-stick.py --profile usb64 --practice --boot  # optional: ...then use that drive in a virtual machine
+./make-stick.py --profile usb64 --practice --size /dev/sdb  # optional: practice at the stick's exact size; the real run then writes that image
 ./make-stick.py --profile usb128           # the real thing
 ```
 
 Every option of every command, with examples, is in the [Command reference](#command-reference).
 
 Pick the profile for the drive size: `usb64`, `usb128`, `usb256`, `usb512` or `usb1tb`. Run it as yourself,
-not with `sudo`. Plug the drive in first: every question comes at the start (download `Continue? y/n`, the
-drive to erase, your password, once), so you can walk away for the rest, overnight too. sudo's ticket is kept
+not with `sudo`. Plug the drive in first: every question comes at the start (download `Continue? y/n` when
+there is more than 20 GB to download, the drive to erase, your password, once), so you can walk away for the rest, overnight too. sudo's ticket is kept
 fresh by the run and forgotten (`sudo -k`) when it ends; no sudo setting is changed. Steps 1 to 4 run nothing
 as root. It:
 
@@ -65,15 +66,19 @@ as root. It:
    `content/stage.py` and the `phase2/` scripts use the same saved folders when you give no `--root`/`--out`
    (and print which they use); only `make-stick.py` writes the file;
 2. checks the workstation tools (`setup-dev.sh`);
-3. shows how much there is to download and roughly how long it takes, asks `Continue? y/n`, then downloads
-   the profile's content (stopping is safe: downloads resume);
+3. shows how much there is to download and roughly how long it takes, then downloads the profile's content
+   (stopping is safe: downloads resume); it asks `Continue? y/n` first only when there is more than 20 GB to
+   download (`--ask-above GB` changes that; `0` always asks);
 4. links and indexes the staging folder (the downloads are not all re-read here: step 9 checks every copied
    file); 5. builds the boot system (the first time it also downloads the Linux Mint ISO) in the background,
    so it runs during steps 6 and 7 (log: `<out>/work/make-stick/build-mint.log`; step 8 waits for it);
 6. lists the removable USB drives big enough for the profile (internal disks are never offered); you pick one
    and type its name to confirm. It warns you specially if that drive is already an EMERGENCY drive. This
-   question comes right after `Continue? y/n`; at step 6 the run checks it is still the same drive (serial
-   number and size) first. Nothing is written to the drive yet. Its exact size in bytes sets the size of its
+   question comes right after the download size (and `Continue? y/n`, if asked); at step 6 the run checks it is still the same drive (serial
+   number and size) first. Right after you pick it, a few seconds' **fake-drive check** (`usb/probe_drive.py`)
+   writes about 30 spots of 1 MiB from the drive's start to its end, reads them back and puts back what was
+   there, so a drive that is smaller than it says stops the run now instead of after hours of building.
+   Nothing else is written to the drive yet. Its exact size in bytes sets the size of its
    **drive image**, a sparse file `<out>/images/<profile>-<bytes>.img` (it uses disk space only for the
    content: about 78 GB for usb128, 700 GB for usb1tb, on the output folder's disk, which must be a Linux
    file system such as ext4);
@@ -165,6 +170,9 @@ when a command gains an option or a script that this reference does not name.
 | [usb/make-usb.sh](#usbmake-usbsh8) | Partitions and formats a drive (erases it). |
 | [usb/self_test.py](#usbself_testpy1) | Read-only check of a finished drive. |
 | [usb/write_image.py](#usbwrite_imagepy8) | Writes a drive image to a drive and reads it back. |
+| [usb/probe_drive.py](#usbprobe_drivepy8) | Checks in seconds that a drive is not fake (smaller than it says). |
+| [usb/archive_image.py](#usbarchive_imagepy1) | Keeps a drive image on an archive drive in checked chunks. |
+| [usb/restore_image.py](#usbrestore_imagepy8) | `restore.py` in an archive folder: checks it, makes the .img, writes a stick. |
 | [usb/build-start-here.sh](#usbbuild-start-heresh1) | Rebuilds `START-HERE.pdf`. |
 | [usb/build_profiles.py](#usbbuild_profilespy1) | Rebuilds `PROFILES.pdf` from the manifest. |
 | [phase2/build-mint.sh](#phase2build-mintsh8) | Builds the boot system from the Linux Mint ISO. |
@@ -182,25 +190,29 @@ NAME
 
 SYNOPSIS
     ./make-stick.py --profile PROFILE [--root DIR] [--out DIR]
-                    [--dry-run | --practice [--boot [--firmware uefi|bios]]]
-                    [--fresh-image] [--full-check] [--container]
+                    [--dry-run | --practice [--size BYTES|/dev/sdX|standard] [--boot [--firmware uefi|bios]]]
+                    [--fresh-image] [--full-check] [--container] [--ask-above GB]
 
 DESCRIPTION
     Runs the whole build in 11 steps and stops at the first one that fails, printing the
     one command that carries on (finished steps are skipped). Run it as yourself, not with
-    sudo: every question comes first (download "Continue? y/n", the drive to erase and its
-    typed name, your sudo password once), then it can run unattended. Steps 1 to 4 run
+    sudo: every question comes first (download "Continue? y/n" above 20 GB, the drive to
+    erase and its typed name, your sudo password once), then it can run unattended. Steps 1 to 4 run
     nothing as root; sudo's ticket is renewed every minute and forgotten (sudo -k) when
     the run ends, fails or is stopped.
 
      1  Build folder and output folder: print them (the first run asks and saves them).
      2  Workstation check: bash setup-dev.sh.
-     3  Downloads: size and time estimate, "Continue? y/n", content/stage.py download.
+     3  Downloads: size and time estimate, "Continue? y/n" only above --ask-above GB (20),
+        content/stage.py download.
      4  Staging: stage.py link, then index in the background during steps 5 to 7 (no full
-        re-read; step 9 checks every copied file).
+        re-read; step 9 checks every copied file). On a spinning hard disk the index runs 2
+        at a time with idle disk priority, so it does not slow step 7's copy.
      5  Boot system: phase2/build-mint.sh, in the background during steps 6 and 7.
-     6  Drive: re-check the picked drive (serial number, size); make or reuse its image
-        <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size.
+     6  Drive: picked before step 3 and checked for fakes then (usb/probe_drive.py); here
+        re-check it (serial number, size); make or reuse its image
+        <out>/images/<profile>-<bytes>.img, a sparse file of the drive's exact size (or the
+        practice image, when it is exactly the drive's size: see --size).
      7  usb/make-usb.sh on the image, then rsync the staging folder into it (while index
         still runs: a first copy without the search files, then the full copy once it ends).
      8  phase2/write-tail.sh on the image (waits for step 5).
@@ -230,11 +242,22 @@ OPTIONS
     --practice
         Steps 1 to 9 only, on <out>/work/make-stick/practice-<profile>.img (the profile's
         nominal size). No real drive is written. The image is kept for the next practice run.
+    --size BYTES|/dev/sdX|standard
+        With --practice: make the practice image exactly this size, a number of bytes or a
+        plugged-in stick whose size is read (nothing is written to it). A later real run on a
+        stick of exactly that size writes this practice image (step 6 picks it up), so only
+        what changed since the last practice run is copied. Later practice runs keep the
+        kept image's size without --size. standard: the profile's archive size (usb64 60 GB,
+        usb128 120 GB, usb256 240 GB, usb512 480 GB, usb1tb 940 GB), which fits any stick of
+        its class; keep that image with usb/archive_image.py pack.
     --fresh-image
         Make a new drive image (format, copy everything) instead of reusing the kept one.
     --full-check
         Step 9 reads every file's checksum, also on a kept image (normally only the files
         copied since its last full check).
+    --ask-above GB
+        Step 3 asks "Continue? y/n" before downloading only when there is more than GB
+        to download (default 20); a smaller download just starts. 0 always asks.
     --container
         Rootless run, being built (docs/rootless-build.md): no sudo password at all. Steps
         2 to 9 run inside the builder image (phase2/builder/build.sh) with podman, as you,
@@ -285,7 +308,8 @@ EXAMPLES
 
 SEE ALSO
     setup-dev.sh(1), content/stage.py(1), phase2/build-mint.sh(8), usb/make-usb.sh(8),
-    phase2/write-tail.sh(8), usb/self_test.py(1), usb/write_image.py(8), phase2/vm-test.sh(8)
+    phase2/write-tail.sh(8), usb/self_test.py(1), usb/write_image.py(8), usb/probe_drive.py(8),
+    phase2/vm-test.sh(8)
 ```
 
 ### setup-dev.sh(1)
@@ -408,10 +432,12 @@ COMMANDS
         --report FILE      default <root>/work/check-PROFILE.md
 
     index --profile PROFILE|all [--no-ocr] [--force] [--no-maps] [--jobs N]
-        Make the PDFs searchable (one PDF text ZIM per category) and build the street map's
-        place-name search. Run after download.
+        Make the PDFs searchable (one PDF text ZIM per category), build the street map's
+        place-name search, and keep only the authors and works in the profile's Wikisource
+        book in the Browse Wikisource list (browse.json). Run after download.
         --no-ocr           do not OCR scanned pages (faster; they stay unsearchable)
-        --force            rebuild every ZIM and the map search even if nothing changed
+        --force            rebuild every ZIM, the map search and the Wikisource list even if
+                           nothing changed
         --no-maps          skip the street map place-name search
         --jobs N           PDFs read, scanned pages OCR'd and map files read at a time
                            (default: every processor core)
@@ -642,7 +668,165 @@ EXAMPLES
     sudo venv/bin/python usb/write_image.py --yes --compare IMAGE /dev/sdb   # same stick again
 
 SEE ALSO
-    make-stick.py(1), usb/self_test.py(1)
+    make-stick.py(1), usb/self_test.py(1), usb/probe_drive.py(8)
+```
+
+### usb/probe_drive.py(8)
+
+```text
+NAME
+    probe_drive.py - check in seconds that a USB drive really holds as much as it says
+
+SYNOPSIS
+    sudo venv/bin/python usb/probe_drive.py [--yes] [--allow-loop] DEVICE
+
+DESCRIPTION
+    A fake drive says it holds more than it does; what is written past its real size is
+    lost or lands on top of earlier data ("wraps around"). make-stick.py runs this right
+    after you pick the drive (DEV A33 2026-12-13). About 30 spots of 1 MiB are tested: the
+    first and last MiB, every sixteenth of the drive and every power of two from 1 GiB up.
+    It reads and keeps what is there, writes marked data to every spot, reads it all back
+    from the drive itself (O_DIRECT), then puts the kept data back: nothing on the drive
+    changes. A few seconds. A fake that wraps at a size that is not a power of two can slip
+    through; make-stick's step 10 read-back still catches it. Dry run unless --yes.
+    Standard library only.
+
+OPTIONS
+    --yes          Really test (you type the device path to confirm).
+    --allow-loop   Allow a loop device as the drive (tests).
+
+    Refuses (as write_image.py): anything that is not a whole USB or removable drive,
+    and a drive that is mounted or in use.
+
+EXIT STATUS
+    0 every spot kept, 1 fake or damaged (or an I/O error), 2 refused or usage error.
+
+EXAMPLES
+    sudo venv/bin/python usb/probe_drive.py /dev/sdb          # dry run
+    sudo venv/bin/python usb/probe_drive.py --yes /dev/sdb
+
+SEE ALSO
+    make-stick.py(1), usb/write_image.py(8)
+```
+
+### usb/archive_image.py(1)
+
+```text
+NAME
+    archive_image.py - keep a finished drive image on an archive drive, in checked chunks
+
+SYNOPSIS
+    python3 usb/archive_image.py pack IMAGE --to FOLDER [--profile PROFILE] [--chunk-size SIZE]
+                                 [--level 1-19] [--no-check]
+    python3 usb/archive_image.py verify | restore ...      (the same as usb/restore_image.py)
+
+DESCRIPTION
+    pack compresses IMAGE (a drive image made by make-stick.py) with zstd as one stream, cuts the
+    stream into chunks and writes a new folder FOLDER/<profile>-<bytes>-<date>/ with the chunks
+    (<profile>-<bytes>.img.zst.001, ...), MANIFEST.json (each chunk's size and SHA-256 and the whole
+    image's), SHA256SUMS (for sha256sum -c), restore.py (a copy of usb/restore_image.py, so a restore
+    needs no repository; with probe_drive.py and write_image.py for its fake-stick check) and
+    README.txt (the restore by hand). It then reads every chunk back and
+    checks it. The folder is <name>.partial until it is finished. Nothing is uploaded: copy or
+    sync the folder yourself (DEV 2026-12-15).
+
+    An image fits only sticks at least its size. Make the image to archive with
+        ./make-stick.py --profile PROFILE --practice --size standard
+    which gives the profile's standard size, a little under the smallest stick of its class [GUESS]:
+    usb64 60 GB, usb128 120 GB, usb256 240 GB, usb512 480 GB, usb1tb 940 GB (each keeps its class's
+    Phase 2 reserve). Written to a bigger stick, the space after the boot partitions stays unused.
+
+    Refuses an image that a make-stick run is using (it takes that output folder's run lock, so no
+    run starts while it packs) or that is attached as a loop device; stops if the image changes
+    while it is read; warns when the image's make-stick marker (<image>.json) is missing.
+
+OPTIONS
+    --to FOLDER        The folder on the archive drive (or a folder you sync); must exist.
+    --profile PROFILE  The image's profile (default: from its name, practice-<profile>.img or
+                       <profile>-<bytes>.img).
+    --chunk-size SIZE  Decimal size: 4G (default; under FAT32's 4 GiB file limit and most cloud
+                       upload limits), 1G for slow links, 500M, or bytes.
+    --level 1-19       zstd level (default 3). The content is mostly compressed already; empty
+                       space shrinks to almost nothing at any level.
+    --no-check         Do not read the chunks back after writing them.
+
+EXIT STATUS
+    0 packed and checked, 1 failed (the message names the cause and the command to run again),
+    2 refused or usage error.
+
+EXAMPLES
+    ./make-stick.py --profile usb512 --practice --size standard
+    python3 usb/archive_image.py pack "$INFO_PREPPER_OUT"/work/make-stick/practice-usb512.img \
+        --to /media/$USER/ARCHIVE/emergency-info
+    python3 /media/$USER/ARCHIVE/emergency-info/usb512-480000000000-20261215-2200/restore.py verify
+
+SEE ALSO
+    usb/restore_image.py(8), make-stick.py(1)
+```
+
+### usb/restore_image.py(8)
+
+```text
+NAME
+    restore_image.py (restore.py in an archive folder) - check an archived drive image and turn it
+    back into an .img or a USB stick
+
+SYNOPSIS
+    python3 restore.py verify [--archive FOLDER] [--full]
+    python3 restore.py restore [--archive FOLDER] --img OUT.img
+    sudo python3 restore.py restore [--archive FOLDER] [--img OUT.img] --write /dev/sdX [--allow-loop]
+
+DESCRIPTION
+    Standard library only, plus the zstd program; it is copied into every archive folder as
+    restore.py and works on the folder it is in unless --archive names another one.
+
+    verify checks every chunk's size and SHA-256 against MANIFEST.json and names every missing,
+    short or damaged chunk. --full also unpacks the chunks (writing nothing) and checks the whole
+    image's SHA-256.
+
+    restore streams the chunks through zstd into OUT.img (a sparse file: empty space takes no disk
+    space on ext4), checking each chunk on the way and the whole image's SHA-256 at the end; the
+    file is OUT.img.partial until it matches. An OUT.img that already exists is checked and used if
+    it is this image, else refused. Then it prints the steps to write it to a stick: find the stick
+    with lsblk (unplugged, then plugged in), check its size, dd, cmp, and sgdisk -e on a bigger
+    stick; or balenaEtcher / Rufus (DD image mode) on Windows and Mac.
+
+    Stick size: the stick must be at least the image's size. A smaller one is refused before
+    anything is unpacked. On a bigger one the partitions land in the same places and the space
+    after the boot partitions stays unused; only the partition table's backup copy, which belongs
+    at the disk's very end, is moved there (sgdisk -e).
+
+OPTIONS
+    --archive FOLDER   The archive folder (default: the folder restore.py is in).
+    --full             verify: also unpack and check the whole image.
+    --img OUT.img      restore: the image file to make. Leave it out with --write to unpack the
+                       chunks straight onto the stick: no .img file and no disk space needed;
+                       each chunk is checked on the way and the whole image at the end, then the
+                       stick is read back (DEV 2026-12-16). A damaged chunk stops it with the
+                       stick half written: copy that chunk again and run it again.
+    --write /dev/sdX   restore: then write the image to this stick (Linux, root). Refuses anything
+                       that is not a whole USB or removable drive, a drive smaller than the image,
+                       and a drive that is mounted or in use, all before unpacking; you type the
+                       device path to confirm. Then the fake-stick check (usb/probe_drive.py, saved
+                       in the archive folder with write_image.py) tests about 30 spots in seconds
+                       and refuses a stick smaller than it says, still before unpacking. Writes
+                       every byte, reads the whole image area back
+                       and compares its SHA-256 (a fake or failing stick fails here), then runs
+                       sgdisk -e on a bigger stick.
+    --allow-loop       Allow a loop device for --write (tests).
+
+EXIT STATUS
+    0 done and checked, 1 a check failed (the message names the chunk or the cause and the command
+    to run again), 2 refused or usage error.
+
+EXAMPLES
+    python3 restore.py verify
+    python3 restore.py restore --img ~/usb512-480000000000.img
+    sudo python3 restore.py restore --write /dev/sdb                   # straight onto the stick
+    sudo python3 restore.py restore --img ~/usb512-480000000000.img --write /dev/sdb
+
+SEE ALSO
+    usb/archive_image.py(1), usb/write_image.py(8)
 ```
 
 ### usb/build-start-here.sh(1)
@@ -653,23 +837,32 @@ NAME
 
 SYNOPSIS
     bash usb/build-start-here.sh [OUT.pdf]
+    bash usb/build-start-here.sh --check
 
 DESCRIPTION
     Turns usb/start-here/START-HERE.md and style.css into a PDF with pandoc and WeasyPrint.
     The built PDF is committed to the repo, so you only need this after editing the
     Markdown or the CSS; stage.py link copies it to the top of each staging folder.
-    Takes no options: its only argument is the output file.
+    The PDF's Keywords field carries the sha256 of the Markdown and CSS it was built
+    from (the same stamp as PROFILES.pdf), because two WeasyPrint runs never give the
+    same bytes.
+
+OPTIONS
+    --check   change nothing; fail if START-HERE.pdf was not built from the current
+              START-HERE.md and style.css (CI runs it). Needs only pdfinfo.
 
 FILES
     usb/start-here/START-HERE.md, usb/start-here/style.css   the source
     usb/start-here/START-HERE.pdf                            the default output
 
 EXIT STATUS
-    0 written, 1 pandoc or weasyprint missing, or the build failed.
+    0 written (or up to date with --check), 1 pandoc or weasyprint missing, the build
+    failed, or --check found the PDF out of date; 2 unknown option.
 
 EXAMPLES
     bash usb/build-start-here.sh
     bash usb/build-start-here.sh /tmp/START-HERE.pdf
+    bash usb/build-start-here.sh --check
 
 SEE ALSO
     usb/build_profiles.py(1)
@@ -1087,12 +1280,37 @@ SYNOPSIS
 
 DESCRIPTION
     Renders splash.png, shutdown.png (1920x1080), grub-background.png (1024x768) and
-    wallpaper.png (3840x2160) from emergency-info.svg into phase2/branding/. Run it after
-    editing the SVG, then rebuild with build-mint.sh. Takes no options. Needs rsvg-convert
+    wallpaper.png (3840x2160) from emergency-info.svg and the app icon
+    (graphics/icon_512px.png) into phase2/branding/. Run it after editing the SVG or the
+    icon, then rebuild with build-mint.sh. Takes no options. Needs rsvg-convert
     (setup-dev.sh --with branding).
 
 EXIT STATUS
-    0 written, 1 rsvg-convert missing or a render failed.
+    0 written, 1 rsvg-convert or the icon missing, or a render failed.
+```
+
+#### graphics/make_icons.py(1)
+
+```text
+NAME
+    make_icons.py - make every copy of the app icon from graphics/icon_512px.png
+
+SYNOPSIS
+    python3 graphics/make_icons.py [--src PNG]
+
+DESCRIPTION
+    Writes the browser tab and top bar icon (icon-96.png), the phone home-screen icon
+    (icon-180.png), the desktop icon (usr/share/pixmaps/emergency-info.png), and the drive
+    icons usb/drive-icon/autorun.ico (Windows) and VolumeIcon.icns (Mac). stage.py link
+    copies the drive icons to the top of every staging folder with autorun.inf. Run it after
+    changing the icon, then commit the files. The boot splash takes the icon through
+    phase2/branding/render.sh. Needs rsvg-convert (setup-dev.sh --with branding).
+
+OPTIONS
+    --src PNG   the icon picture (default graphics/icon_512px.png).
+
+EXIT STATUS
+    0 written, 1 rsvg-convert missing.
 ```
 
 #### phase2/chroot-setup.sh(8)
@@ -1160,7 +1378,7 @@ SYNOPSIS
     python3 $LIB/build_pages.py --content DIR --out DIR [--kiwix-manage PATH
                                 [--library FILE] [--reuse-library]]
                                 [--hotspot-ssid NAME [--hotspot-address URL]
-                                [--hotspot-ip IP]]
+                                [--hotspot-ip IP]] [--hotspot-problem STATUS]
 
 DESCRIPTION
     Reads the drive's content (read-only) and writes the pages into memory. start.sh runs
@@ -1176,6 +1394,10 @@ OPTIONS
     --hotspot-ssid NAME    Phase 3: WiFi name; writes phone.html and links it
     --hotspot-address URL  Phase 3: address phones open (default http://info.lan/) [GUESS]
     --hotspot-ip IP        Phase 3: the laptop's hotspot address, shown as a fallback
+    --hotspot-problem STATUS
+                           Phase 3: why the hotspot could not start (no-wifi, no-ap or
+                           failed, from hotspot.sh); the home page says so, with the USB
+                           WiFi adapter hint
 
 EXAMPLES
     python3 phase2/rootfs/usr/local/lib/emergency-info/build_pages.py \

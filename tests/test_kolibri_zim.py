@@ -9,10 +9,12 @@ import json
 import os
 import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -85,6 +87,33 @@ def make_channel(path):
     conn.commit()
     conn.close()
     return ids
+
+
+FAKE_KOLIBRI2ZIM = {
+    "requests/__init__.py": "class Session:\n    def request(self, method, url, *args, **kwargs):\n"
+                            "        return kwargs.get('timeout')\n",
+    "kolibri2zim/__init__.py": "",
+    "kolibri2zim/database.py": "class KolibriDB:\n    pass\n",
+    "kolibri2zim/entrypoint.py": "def main():\n    return 0\n",
+    "kolibri2zim/scraper.py": "class Kolibri2Zim:\n    pass\n",
+}
+
+
+class WrapperTest(unittest.TestCase):
+    def test_every_download_has_a_timeout(self):
+        """DEV 2026-12-15: the usb512 build hung for hours on a download that stopped sending (zimscraperlib asks
+        requests for no timeout). The wrapper gives every request one unless the caller set its own."""
+        tmp = Path(tempfile.mkdtemp())
+        for rel, text in FAKE_KOLIBRI2ZIM.items():
+            (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / rel).write_text(text)
+        code = ("import runpy, sys; sys.argv = ['wrap.py', 'pruned.sqlite3']; "
+                f"runpy.run_path({str(kolibri_zim.WRAPPER)!r}, run_name='wrapped'); import requests; "
+                "s = requests.Session(); print(s.request('GET', 'u'), s.request('GET', 'u', timeout=5))")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False,
+                             env=dict(os.environ, PYTHONPATH=str(tmp)))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.split(), ["(60,", "180)", "5"])
 
 
 class PruneTest(unittest.TestCase):
@@ -210,6 +239,7 @@ class FetchKindTest(unittest.TestCase):
     def run_job(self, entry):
         jobs = fetch.entry_jobs(entry, self.net(), self.tmp / "store")
         self.assertEqual([j.name for j in jobs], ["khan_household_2026-01-23.zim"])
+        self.assertEqual(jobs[0].watch, self.tmp / "work" / "kolibri")      # progress: its work folder grows
         part = self.tmp / "store" / "out.part"
         old = dict(os.environ)
         os.environ.update(self.env)
@@ -245,6 +275,23 @@ class FetchKindTest(unittest.TestCase):
         self.env["FAKE_PODMAN_RC"] = "1"
         with self.assertRaisesRegex(RuntimeError, r"kolibri2zim failed \(exit 1\)"):
             self.run_job(self.entry())
+
+    def test_in_the_builder_container_it_uses_your_podman_through_the_socket(self):
+        """DEV 2026-12-15: make-stick.py --container stopped at "podman is not installed": stage.py download runs
+        in the builder container, which has no podman. There it is podman-remote, through make-stick's socket."""
+        (self.bin / "podman").rename(self.bin / "podman-remote")
+        self.env.update(INFO_PREPPER_CONTAINER="1", CONTAINER_HOST="unix:///run/emergency-info-podman.sock")
+        part = self.run_job(self.entry())
+        self.assertEqual(part.read_bytes(), b"ZIM\x04fake")
+
+    def test_in_the_builder_container_without_the_socket_it_says_so(self):
+        (self.bin / "podman").rename(self.bin / "podman-remote")
+        self.env.update(INFO_PREPPER_CONTAINER="1")
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CONTAINER_HOST", None)
+            with self.assertRaisesRegex(RuntimeError, r"builder container, which cannot reach podman on your "
+                                                      r"computer.*Run make-stick\.py again"):
+                self.run_job(self.entry())
 
     def test_bad_channel_id_and_missing_keep(self):
         with self.assertRaisesRegex(RuntimeError, "32-character"):

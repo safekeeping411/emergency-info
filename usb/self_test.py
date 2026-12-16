@@ -359,7 +359,8 @@ def check_checksums(report, root, quick, only_log=None, jobs=None):
     only = copied_files(only_log) if only_log else None
     if only is None:
         print(f"Checking every file against {stage.CHECKSUMS}. This reads the whole drive and can take an hour "
-              "or more on a big drive [GUESS: about 30 MB/s to 100 MB/s for a USB stick].", flush=True)
+              f"or more on a big drive; a progress line every {stage.VERIFY_EVERY} seconds shows the files and GB "
+              "done, the speed and the time left.", flush=True)
     else:
         print(f"Checking only the {len(only)} file(s) copied since the last full check ({only_log}); every listed "
               "file must still be there.", flush=True)

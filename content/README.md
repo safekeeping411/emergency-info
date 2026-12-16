@@ -176,6 +176,7 @@ Items with `latest_rule: {type: fetch, files: [...]}` are fetched by [fetch.py](
 | `openfda: drug/label`, `save_as` (with `{date}`), `extras` | Reads openFDA's `download.json`, downloads every part of that data set into `work/openfda/<export date>/` (resumes; older exports are deleted after a build), and builds one ZIM with [drug_reference.py](drug_reference.py) (needs `zimwriterfs`). `extras` are pinned JSON files (`url` + `sha256`) for the situation pages. A new export date gives a new ZIM name, so `download` builds it again. | FDA medicine labels (14 parts, 1.8 GB to download on 2026-12-08) |
 | `kolibri: CHANNEL_ID`, `keep`, `save_as` (with `{date}`), `name`, `title`, `description`, `use_webm` | Builds a ZIM of only the `keep` topics (title paths like `Math/Algebra 1`) of a Kolibri channel: downloads the channel database into `work/kolibri/`, prunes it with [kolibri_zim.py](kolibri_zim.py) (picked topics, everything under them and the topics above; nothing else, so no dead links) and runs kolibri2zim 1.2.1 in its podman image, pinned by digest (`fetch.KOLIBRI_IMAGE`), through [kolibri2zim_pruned.py](kolibri2zim_pruned.py). Downloads only the picked videos. Needs `podman`. A renamed topic stops the build with the titles that are there. The channel's publish date is in the name, so a new channel version is built again. | Khan Academy household pick on usb512 (19.6 GB, DEV A1 2026-12-10) |
 | `openaddresses: [SOURCE, ...]`, `save_as`, `api`, `files` | House numbers for the street map (DEV A1 2026-12-13). Asks OpenAddresses' public list (`batch.openaddresses.io/api/data`, no login) for the newest finished run of each source (`us/nj/statewide`; a name ending in `/`, like `us/pa/`, means every source under it), downloads each run's gzip GeoJSON into `work/openaddresses/` (kept, so a stopped build only fetches what is missing; an older run of the same source is deleted), and builds one folder with [address_index.py](address_index.py): `addresses.pmtiles`, `index.json` and the `a-*.tsv.gz` lookup files. A source with no finished run is left out with a note; an unknown source name fails (a `guide` step that says to try again later). | NJ, PA (64 of 67 counties), NY, ME: 16.1 M addresses, about 0.49 GB to download on 2026-12-10 |
+| `wikisource: dumps folder URL` (or API URL), `save_as`, `max_age_days`, `depth`; API only: `max_cats`, `pause` | The category lists for the Browse Wikisource page ([wikisource_browse.py](wikisource_browse.py)): every category below the Wikisource main page's "Explore Wikisource" links (authors and works by era, genre, nationality, subject and type). Default (DEV 2026-12-16): the Wikimedia SQL dumps `categorylinks`, `linktarget` and `page` from the dumps folder (about 320 MB, newest date from its listing, kept in `work/wikisource-dumps/<date>/`), read locally in about 10 minutes, every level unless `depth` is given. Writes `categories.json.gz`; the stored lists are built again once they are `max_age_days` old (default 30), from the kept dumps when no newer ones are out. An `api.php` URL walks the trees with the MediaWiki API instead, one request at a time, `pause` seconds apart (default 1), `depth` levels (default 3), at most `max_cats` categories (default 4000); no browser-like retry (robots.txt keeps crawlers off `/w/`). | `wiki-wikisource-browse`, every profile (dumps of 2026-12-01: 12,054 categories, 313,095 authors and works, 612 s and 0.6 GB memory in the cloud) |
 
 Any entry may also give `open:` and `do:`: the page and the instruction a person gets in `guide` if the
 entry fails. Region files are in [regions/](regions/) (US Census cartographic boundaries, public domain,
@@ -218,8 +219,8 @@ Research with the size of every subject: [docs/khan-trim.md](../docs/khan-trim.m
   database is at `https://studio.learningequality.org/content/databases/<channel id>.sqlite3`, 120 MB).
 - Videos go in as Khan's own mp4 files (854x480; DEV A1 2026-12-10: keep MP4), so the build takes about as long as
   the download. They play in browsers (phones on the hotspot, and the booted laptop, whose system now has
-  `libavcodec60` for Firefox) and on Android and Mac; Kiwix on Windows and Linux
-  probably does not play mp4 **[GUESS]**. `use_webm: true` would re-encode them to WebM (plays everywhere,
+  `libavcodec60` for Firefox) and on Android and Mac, and in Kiwix on Windows (DEV checked a video and an exercise there, 2026-12-15); Kiwix on
+  Linux probably does not play mp4 **[GUESS]**. `use_webm: true` would re-encode them to WebM (plays everywhere,
   about 10% bigger, 480 wide, roughly 3x real time per process: about 35 CPU hours here **[GUESS]**).
 - Exercises run offline in the page (Khan's Perseus player inside the ZIM). Nothing is saved between visits.
 - Tested 2026-12-10 in the cloud with small picks (6 to 47 videos, 45 exercises) built from the real channel:
@@ -254,7 +255,8 @@ Idea from Project NOMAD's Drug Reference (DEV chose it 2026-12-08). `download` f
   kiwix-serve and its viewer (tested with Chromium); the Kiwix readers: **[GUESS]**, untested (TODO.md).
 - Left out: homeopathic products (labels saying HPUS or homeopathic) and labels without the FDA product type.
 - Every page says it is label text, not a doctor's advice.
-- Size: **[GUESS: 150-400 MB]**; the manifest says 300 MB until the first real build. Time: unknown
+- Size: 28 MB on DEV's first real build (usb512 image, 2026-12-16), in the manifest; far under the 150-400 MB
+  guess, so TODO.md has a check that it holds every medicine **[GUESS: it does]**. Time: unknown
   (**[GUESS: 10-30 minutes]**, mostly reading 1 GB of JSON per part). Not built in the cloud (project rule:
   no real content downloads in sessions); `tests/test_drug_reference.py` builds one from made-up labels.
 
@@ -335,14 +337,26 @@ names. House numbers are not read from the map files (they have none; see "House
   the town, a missing town shows the street anywhere in the state, each with a note. House numbers: see
   the next section; where a drive has none for the state (usb64, or a state not yet added), the pin goes
   on the street with a note ("look along that street for number 12").
+- **Portugal** (DEV A1 2026-12-16): Portuguese towns carry `PT` (Portugal's outline is in `states.geojson`
+  too), so `Rua Augusta, Lisboa, Portugal` and `..., PT` work; an address starting with a Portuguese street
+  type (Rua, Avenida, Largo, Travessa, ...) may have its number after the street (`Rua Augusta 12, Lisboa`,
+  `Rua Augusta, 12, Lisboa`). The linking words da, das, do, dos and de may be left out or typed
+  (`Rua das Flores` finds INE's `R FLORES`). Towns, regions and countries with an English name of their own
+  in OpenStreetMap are found by it too (`Lisbon`).
 
 ### House numbers (`map-house-numbers`, usb128 and up)
 
 DEV A1 2026-12-10 ("search plus numbers drawn on the map, NJ, PA, NY and ME first, on usb128 and larger") and
-A1 2026-12-13 ("OpenAddresses and the plan as written"). The street map files (Protomaps / OpenStreetMap)
-have no house numbers, so they come from [OpenAddresses](https://openaddresses.io): the state and county
-address lists (NJ Office of GIS, NYS GIS, Maine E911, 64 of the 67 Pennsylvania counties plus Allentown;
-no Jefferson or Schuylkill county file). The `openaddresses` fetch kind downloads them (`download`, not
+A1 2026-12-13 ("OpenAddresses and the plan as written"); CT, DE, MD, MA, NH and VT added 2026-12-15 (DEV). The street map
+files (Protomaps / OpenStreetMap) have no house numbers, so they come from [OpenAddresses](https://openaddresses.io):
+the state and county address lists (NJ Office of GIS, NYS GIS, Maine E911, 64 of the 67 Pennsylvania counties
+plus Allentown, no Jefferson or Schuylkill county file; the CT, MD, MA, NH and VT statewide files; Delaware's
+three counties, because OpenAddresses' Delaware statewide run of 2026-12-11 has no house numbers in it), and
+Portugal's whole-country list (`pt/countrywide`, INE, CC BY 4.0, state `PT`; DEV A1 2026-12-16): its street
+names are all capitals with short forms and often without the linking words ("R DR MANUEL LOUZADA" becomes
+"Rua Doutor Manuel Louzada"; `clean_street_pt`), and about a third of its rows have no number.
+A source whose file has no usable address is logged as a WARNING and its state stays out of `index.json`,
+so the page says that state's numbers are not on the drive. The `openaddresses` fetch kind downloads them (`download`, not
 `index`) and [address_index.py](address_index.py) builds `02-maps/house-numbers/`:
 
 - `addresses.pmtiles`: zoom 16 vector tiles, layer `addresses`, one point per house with its number. The
@@ -357,21 +371,44 @@ no Jefferson or Schuylkill county file). The `openaddresses` fetch kind download
 
 Sources other than OpenAddresses were compared on 2026-12-10: the US DOT National Address Database (public
 domain, but one 8.5 GB Deflate64 zip for the whole US, and Pennsylvania only through Montgomery County) and
-OpenStreetMap house numbers (patchy in all four states). **[GUESS: 0.3-0.6 GB on the drive (manifest says
-0.4 GB); about 8 minutes to build on a 4-core PC, from a made-up test of 1 million addresses in 28 s.]**
-Licences: Maine E911 says "no restrictions"; NJ, NY and most PA counties give none (public government data),
-so the item is `ambiguous` and listed in PERMISSIONS.txt. More states later: add their sources to the item.
+OpenStreetMap house numbers (patchy in all four states). Real size 0.25 GB for NJ, PA, NY and ME (DEV's build,
+2026-12-15, 16.0 M addresses); with the six new states (8.5 M more addresses) about 0.39 GB **[GUESS: same
+bytes per address]**, and 0.28 GB more to download. **[GUESS: about 12 minutes to build on a 4-core PC, from a
+made-up test of 1 million addresses in 28 s.]**
+Licences: Maine E911 says "no restrictions"; CT and MA are public domain; NJ, NY, DE, MD, NH, VT and most PA
+counties give none (public government data), so the item is `ambiguous` and listed in PERMISSIONS.txt. More
+states later: add their sources to the item. `download` builds the folder again when the list of sources
+changes (a new run of the same sources needs a refresh: delete `downloads/map-house-numbers/` first).
+
+### Browse Wikisource (`wiki-wikisource-browse`, every profile)
+
+The Kiwix Wikisource ZIM leaves out Wikisource's Category: and Wikisource: pages, so the "Explore Wikisource"
+links on its main page are plain text there (DEV A1 2026-12-10: build our own page, later). `download` reads
+the category lists (fetch kind `wikisource` above) into `05-wikipedia/wikisource-browse/categories.json.gz`.
+`index` (step 3 of 4, after the street map search) lists the pages of the profile's Wikisource ZIM with
+`zimdump list` (zim-tools) and writes `browse.json` beside it with only the authors and works that are in
+that ZIM, and only categories that still hold one; it prints how many of each were kept, and skips the work
+when the ZIM and the download are unchanged. The lists are too big for a phone in one file (72 MB from the
+2026-12-01 dumps), so `browse.json` holds only the category names with their counts, and each category's
+authors and works sit in one of 64 files `browse-00.json` ... `browse-63.json` (picked by a CRC-32 of the name). On the laptop, `wikisource.html` (written at boot by
+`build_pages.py`, linked right under Wikisource on the Wikipedia page, only once `index` has run) reads
+`browse.json`, loads one `browse-NN.json` per category opened, and opens each author or work in the Kiwix
+book. Its filter box looks through the category names; a title search goes to the Kiwix book's own search.
+**[GUESS: the Kiwix ZIM keeps Author: pages under their own titles (`Author:Mark_Twain`); `index` counts how
+many match, so a 0 shows at once if not.]**
 
 ### The street map page (`link`)
 
 `link` copies the page from `content/map-viewer/` (index.html, map.js, map.css, search.js) into
 `02-maps/viewer/` as real files, beside the MapLibre, pmtiles.js, Protomaps style, font and icon files
 of the `map-viewer-files` item, and writes `02-maps/viewer/maps.json`: the profile's `.pmtiles` files and
-the start view (manifest `map_page: start:`, the household's area **[GUESS: centre and zoom]**). With no
+the start view (manifest `map_page: start:`, the household's area **[GUESS: centre and zoom]**) and the region
+buttons beside the search box (`map_page: jump:`, "US" and "Portugal", DEV A1 2026-12-16). With no
 map file, or before the `map-viewer-files` item is downloaded (a warning), the page is left out, so the
 home page does not link a map that cannot show anything. The page
-combines the files: the one covering the biggest area is the base, smaller files with more zoom levels
-add street detail where they cover; a raster file (Mapterhorn terrain) gives the "Terrain" background (height
+combines the files: the one covering the biggest area is the base, smaller files with at least as many zoom
+levels add street detail where they cover (Portugal, outside the US, at the same zoom 15 as the whole-US file);
+the raster files (Mapterhorn terrain, one per region) give the "Terrain" background (height
 colors and hill shading). Buttons under the zoom buttons pick the background: Street (the default), Terrain
 and Night (dark colors). The page has the other pages' top bar, Day / Night and Text size: it links
 `/pages.css` and `/map-bar.js`, which the laptop's page builder writes at every boot (without them, a plain Home
@@ -538,7 +575,8 @@ rounding **[GUESS]**.
 | Wikipedia | Simple English with pictures only (3.1 GB) | English top 1 million, no pictures (23.3 GB) | Full English with pictures (127.4 GB) |
 | Street map, whole US | zoom 0-13 (~4.5 GB) | zoom 0-13 (~4.5 GB) | zoom 0-15 (~18 GB) |
 | Street map, full detail | Northeast zoom 15 (~3 GB) | Northeast + Southeast zoom 15 (~3 + ~4.5 GB) | in the whole-US file |
-| Every street searchable | Northeast | Northeast, Southeast | Northeast, Southeast |
+| Portugal (mainland, Madeira, Azores) | zoom 15 + terrain (~0.85 GB) | zoom 15 + terrain + house numbers | zoom 15 + terrain + house numbers |
+| Every street searchable | Northeast, Portugal | Northeast, Southeast, Portugal | Northeast, Southeast, Portugal |
 | Topo PDFs | Camden + Burlington counties (0.69 GB) | Camden + Burlington counties (0.69 GB) | All of New Jersey (3.2 GB) |
 | Full English Wiktionary | no | no | no (dropped for headroom, DEV 2026-12-02) |
 
@@ -550,13 +588,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **344.5 GB, 93.5 GB (21%) free** for growth.
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.4 GB, 88.6 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 177 items, **695.9 GB, 221.1 GB (24%) free**. Research: project files
+Learning Self-Reliance video (4.0 GB). 181 items, **700.9 GB, 216.1 GB (24%) free** (real map sizes 2026-12-15, Portugal estimated 2026-12-16). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -570,13 +608,26 @@ Output of `totals.py` (GB):
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Apps (Kiwix readers) | **0.4** | 0.4 | 0.0 | **0.4** | 0.4 | 0.0 | **0.4** |
 | Medical | **6.5** | 4.4 | 2.1 | **6.5** | 4.4 | 2.1 | **6.5** |
-| Maps | **9.1** | 8.4 | 5.2 | **13.6** | 0.2 | 21.9 | **22.1** |
+| Maps | **9.8** | 8.4 | 6.3 | **14.7** | 0.7 | 26.9 | **27.7** |
 | Repair | **12.5** | 7.7 | 4.8 | **12.5** | 7.7 | 4.8 | **12.5** |
 | Food | **5.2** | 0.6 | 4.6 | **5.2** | 0.6 | 4.6 | **5.2** |
-| Wikipedia | **8.2** | 23.3 | 9.7 | **33.0** | 127.4 | 9.7 | **137.1** |
+| Wikipedia | **8.2** | 23.3 | 9.8 | **33.1** | 127.4 | 9.8 | **137.2** |
 | PDF text ZIMs (search, PDFs inside, estimate) | **0.8** | | | **0.8** | | | **0.8** |
-| **Total** | **42.7** | 44.8 | 26.5 | **72.1** | 140.7 | 43.2 | **184.7** |
-| **Free of usable** | **11.3 (21%)** | | | **20.9 (22%)** | | | **34.3 (16%)** |
+| **Total** | **43.5** | 44.9 | 27.6 | **73.3** | 141.3 | 48.3 | **190.4** |
+| **Free of usable** | **10.5 (19%)** | | | **19.7 (21%)** | | | **28.6 (13%)** |
+
+Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
+Portugal's.
+
+(Updated 2026-12-16, DEV: the medicine labels book is 28 MB on DEV's first real build, not the 300 MB guessed:
+-0.27 GB on every profile. usb64 is now 43.2 GB (20% free), usb128 73.0 GB (21%), usb256 190.1 GB (13%), usb512
+349.4 GB (20%), usb1tb 700.9 GB (24%).)
+
+(Updated 2026-12-16, DEV A1: Portugal is a second region on every profile, for an English-speaking household:
+street map (zoom 15) and terrain for the mainland, Madeira and the Azores (about 0.6 + 0.25 GB **[GUESS]**),
+the UK government's travel advice for Portugal as a PDF, and Portugal's house numbers on usb128 and up
+(+0.06 GB **[GUESS]**). usb64 is now 43.5 GB (19% free), usb128 73.3 GB (21%), usb256 190.4 GB (13%), usb512
+349.7 GB (20%), usb1tb 701.2 GB (24%).)
 
 (Updated 2026-12-13, DEV: Simple English Wikipedia (`wiki-simple-maxi`, 3.1 GB) is on usb64 only now; the
 bigger drives already have the regular English Wikipedia. usb128 is now 72.1 GB (22% free), usb256 184.7 GB
@@ -630,8 +681,8 @@ which is why maps "must" looks smaller there.)
 
 ### Fit check
 
-- **usb64 fits**: 47.4 GB of about 54 GB leaves about 6.6 GB (12%), above the 10% the self-test wants.
-  10.0 GB of the sizes are estimates (mostly maps), so re-check once they are real. Many "64 GB" sticks
+- **usb64 fits**: 42.6 GB of about 54 GB leaves about 11.4 GB (21%), above the 10% the self-test wants.
+  Only 1.7 GB of the sizes are still estimates (the map sizes are real since 2026-12-15). Many "64 GB" sticks
   hold only about 62 GB **[GUESS]**; that gives about 52 GB usable and still about 10% free. If real sizes
   push it under 10%, drop nice-to-haves from the bottom of the priority list first: Wikisource (3.9 GB),
   then Wikivoyage (1.1 GB).
@@ -642,15 +693,16 @@ which is why maps "must" looks smaller there.)
   topics (about 270,000 articles **[GUESS]**) in plain, easy words, which suits a family and children.
   Regular English goes deeper on fewer topics, and the deep medical articles are already on every drive
   as WikiMed. Sizes are from download.kiwix.org on 2026-12-02 (2026-09 builds).
-- **usb128 fits easily**: 72.5 GB of about 93 GB, with every must-have and nice-to-have, leaves about
-  20.5 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 14.9 GB.
-- **usb256 fits**: 185.1 GB of about 219 GB leaves about 33.9 GB (15%), above the 10% headroom the
-  Wikipedia research suggested. The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
-  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**, and 20.9 GB of the
-  sizes are estimates (mostly maps), so re-check after the real sizes are known.
-- **usb512 fits** with 20% free (`tests/test_totals.py` keeps it at 20% or more). WikiHow is the first to
-  drop if it runs short.
-- **usb1tb fits** with 25% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
+- **usb128 fits easily**: 72.4 GB of about 93 GB, with every must-have and nice-to-have, leaves about
+  20.6 GB (22%) for refreshes, START-HERE.pdf and the home pages. Sizes still estimated: 6.6 GB (mostly
+  the Southeast street map, 4.5 GB **[GUESS]**, and the house numbers of the six states added 2026-12-15).
+- **usb256 fits**: 189.5 GB of about 219 GB leaves about 29.5 GB (13%), above the 10% headroom the
+  Wikipedia research suggested (real map sizes, 2026-12-15, took 4.1 GB more than the guesses). The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
+  2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**; 2.1 GB of the sizes
+  are still estimates.
+- **usb512 fits** with 20.4% free (348.8 of 438 GB, 1.6 GB above the 20% line; `tests/test_totals.py` keeps
+  it at 20% or more). WikiHow is the first to drop if it runs short.
+- **usb1tb fits** with 24% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
   the first to drop if it runs short.
 - The **large optional items** from the 2026-12-02 research are no longer in "no profile": Electronics Q&A,
   Gutenberg Agriculture and the full English Wiktionary are on usb512 and usb1tb; Army Publishing

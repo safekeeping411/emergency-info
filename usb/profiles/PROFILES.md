@@ -25,17 +25,17 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 |:---------------------------|-------:|-------:|-------:|-------:|-------:|
 | Kept for starting a laptop from the drive | 8 GB | 32 GB | 32 GB | 64 GB | 64 GB |
 | Space for information (about) | 54 GB | 93 GB | 219 GB | 438 GB | 917 GB |
-| Number of items | 103 | 105 | 103 | 136 | 177 |
+| Number of items | 107 | 109 | 107 | 140 | 181 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
-| Medical help (`01-medical`) | 6.5 | 6.5 | 6.5 | 8.3 | 8.3 |
-| Maps (`02-maps`) | 9.1 | 14.0 | 22.5 | 22.5 | 22.5 |
+| Medical help (`01-medical`) | 6.2 | 6.2 | 6.2 | 8.0 | 8.0 |
+| Maps (`02-maps`) | 9.8 | 14.7 | 27.7 | 27.7 | 27.7 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
-| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.0 | 137.1 | 216.0 | 555.2 |
+| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 216.0 | 555.3 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **42.7** | **72.5** | **185.1** | **344.5** | **695.9** |
-| **Free** | **11.3 (21%)** | **20.5 (22%)** | **33.9 (15%)** | **93.5 (21%)** | **221.1 (24%)** |
+| **Used** | **43.2** | **73.0** | **190.1** | **349.4** | **700.9** |
+| **Free** | **10.8 (20%)** | **20.0 (21%)** | **28.9 (13%)** | **88.6 (20%)** | **216.1 (24%)** |
 
 </div>
 
@@ -47,8 +47,8 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 
 |Drive|Adds|Takes out (replaced by a bigger version)|Change|
 |:-----------|:-----------------------------------------------|:-------------------------|---------:|
-| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search (~400 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
-| **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (~18.0 GB); USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) (3.2 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (~4.5 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (~3.0 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (688 MB) | 3 in, 5 out, +112.6 GB |
+| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search (~445 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
+| **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (17.3 GB); USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) (7.9 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (3.8 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (2.4 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (1.4 GB) | 3 in, 5 out, +117.1 GB |
 | **512 GB** over 256 GB | WikiHow (maxi, last build March 2023) (51.3 GB); Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (~19.6 GB); English Wiktionary (no pictures) (14.8 GB); Project Gutenberg: Fiction and children's books (14.5 GB); Project Gutenberg: Science (12.9 GB); Project Gutenberg: Technology (building, engineering, crafts, cooking) (9.6 GB); Project Gutenberg: Geography, anthropology, recreation (6.3 GB); S2 Underground (video: communications and field radio) (5.5 GB); Electronics Q&A (4.3 GB); TED kids (videos) (4.0 GB); Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide) (3.5 GB); Project Gutenberg: Agriculture (3.4 GB); Urban Prepper (video) (2.2 GB); Project Gutenberg: Medicine (historical; follow modern medical guides first) (1.5 GB); Wikiquote (maxi): quotations (999 MB); Project Gutenberg: Military science (field skills) (906 MB); Project Gutenberg: Naval science (boats, seamanship) (812 MB); Project Gutenberg: Education (451 MB); Biology Q&A (425 MB); Chemistry Q&A (420 MB); Prunelle interactive books for children (376 MB); K-12 Education LibreTexts (school textbooks) (370 MB); Raspberry Pi Q&A (299 MB); Personal Finance & Money Q&A (254 MB); Earth Science Q&A (weather, floods, earthquakes) (133 MB); PhET interactive science and math simulations (115 MB); Pets Q&A (87 MB); Physical Fitness Q&A (80 MB); Vikidia (encyclopedia for children, maxi) (78 MB); Parenting Q&A (60 MB); Arts & Crafts Q&A (59 MB); Lifehacks Q&A (49 MB); Homebrewing Q&A (fermentation, sanitizing) (37 MB) | nothing | 33 in, 0 out, +159.3 GB |
 | **1 TB** over 512 GB | Khan Academy (English, US curriculum: videos and exercises) (180.0 GB); Project Gutenberg: History (46.9 GB); Crash Course (video lessons for teens) (24.8 GB); Project Gutenberg: Fine arts (16.7 GB); Project Gutenberg: English literature (13.0 GB); Book Dash picture books (read-aloud for young children) (11.7 GB); Project Gutenberg: American literature (11.6 GB); Project Gutenberg: General works (9.7 GB); Army Publishing Directorate (scrape of armypubs.army.mil) (8.2 GB); TED-Ed lessons (animated short lessons, video) (6.4 GB); Project Gutenberg: Philosophy, psychology, religion (5.4 GB); Wikibooks (maxi, includes the Cookbook) (4.7 GB); Project Gutenberg: Social sciences (4.1 GB); Learning Self-Reliance (video: gardening, beekeeping, homesteading) (4.0 GB); Project Gutenberg: Music and books on music (3.7 GB); Project Gutenberg: Literature (general) (3.1 GB); Project Gutenberg: French, Italian, Spanish, Portuguese literature (2.8 GB); Project Gutenberg: Bibliography, library science (2.5 GB); LibreTexts: Biology (college textbooks) (2.2 GB); LibreTexts: Chemistry (college textbooks) (2.2 GB); LibreTexts: Geology and Earth science (college textbooks) (1.2 GB); LibreTexts: Mathematics (college textbooks) (831 MB); LibreTexts: Engineering (college textbooks) (678 MB); Project Gutenberg: Germanic and Scandinavian literature (647 MB); Project Gutenberg: English language (620 MB); LibreTexts: Physics (college textbooks) (560 MB); LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) (514 MB); Project Gutenberg: Greek and Latin language and literature (503 MB); Project Gutenberg: Political science (478 MB); Project Gutenberg: Slavic, Baltic and Albanian languages (223 MB); Project Gutenberg: Law (218 MB); LibreTexts: Statistics (college textbooks) (216 MB); Project Gutenberg: Oriental languages and literatures (211 MB); Project Gutenberg: Romance languages (125 MB); Project Gutenberg: Eastern Asia, Africa, Oceania languages (100 MB); Project Gutenberg: Indo-Iranian languages and literatures (78 MB); Project Gutenberg: Modern and Celtic languages (62 MB); Project Gutenberg: Uralic and Basque languages (50 MB); Project Gutenberg: Hyperborean, Indian, and artificial languages (46 MB); Project Gutenberg: Language and literature (41 MB); Project Gutenberg: Germanic and Scandinavian languages (21 MB); Project Gutenberg: West Germanic languages (21 MB) | Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (~19.6 GB) | 42 in, 1 out, +351.5 GB |
 
@@ -84,7 +84,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | LibrePathology (pathology reference for identifying diseases) | ZIM | 79 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Library (zimgit-medicine, field and emergency medicine books) | ZIM | 70 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Sciences Stack Exchange | ZIM | 61 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Medicine labels (FDA): every over-the-counter and prescription label by ingredient, what to take for what, home measures and herbs | ZIM | ~300 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Medicine labels (FDA): every over-the-counter and prescription label by ingredient, what to take for what, home measures and herbs | ZIM | 28 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medicine LibreTexts | ZIM | 1.2 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MedlinePlus (US National Library of Medicine) | ZIM | 1.9 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Military Medicine (FAS mirror of US Army medical manuals) | ZIM | 65 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -104,23 +104,25 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Pets Q&A | ZIM | 87 MB |  |  |  | ✓ | ✓ |
 | Physical Fitness Q&A | ZIM | 80 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Medicine (historical; follow modern medical guides first) | ZIM | 1.5 GB |  |  |  | ✓ | ✓ |
-| **Total** |  |  | **6.5** | **6.5** | **6.5** | **8.3** | **8.3** |
+| **Total** |  |  | **6.2** | **6.2** | **6.2** | **8.0** | **8.0** |
 
 ### Maps (`02-maps`)
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
-| NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia) | PDF | ~120 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets) | HTML/JS | ~50 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Terrain shading for the Northeast (Mapterhorn elevation tiles) | PMTiles | ~750 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~3.0 GB | ✓ | ✓ |  |  |  |
-| Street map, whole US, zoom 0-13 (town and highway level) | PMTiles | ~4.5 GB | ✓ | ✓ |  |  |  |
-| USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) | PDF | 688 MB | ✓ | ✓ |  |  |  |
-| House numbers for New Jersey, Pennsylvania, New York and Maine (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | ~400 MB |  | ✓ | ✓ | ✓ | ✓ |
+| NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia) | PDF | 117 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets) | HTML/JS | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Street map, Portugal (mainland, Madeira and the Azores), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~600 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Terrain shading for Portugal, mainland, Madeira and the Azores (Mapterhorn elevation tiles) | PMTiles | ~250 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Terrain shading for the Northeast (Mapterhorn elevation tiles) | PMTiles | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | 2.4 GB | ✓ | ✓ |  |  |  |
+| Street map, whole US, zoom 0-13 (town and highway level) | PMTiles | 3.8 GB | ✓ | ✓ |  |  |  |
+| USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) | PDF | 1.4 GB | ✓ | ✓ |  |  |  |
+| House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | ~445 MB |  | ✓ | ✓ | ✓ | ✓ |
 | Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~4.5 GB |  | ✓ |  |  |  |
-| Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) | PMTiles | ~18.0 GB |  |  | ✓ | ✓ | ✓ |
-| USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) | PDF | 3.2 GB |  |  | ✓ | ✓ | ✓ |
-| **Total** |  |  | **9.1** | **14.0** | **22.5** | **22.5** | **22.5** |
+| Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) | PMTiles | 17.3 GB |  |  | ✓ | ✓ | ✓ |
+| USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set) | PDF | 7.9 GB |  |  | ✓ | ✓ | ✓ |
+| **Total** |  |  | **9.8** | **14.7** | **27.7** | **27.7** | **27.7** |
 
 ### Repair and skills (`03-repair`)
 
@@ -137,7 +139,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | CPSC portable generator safety alert + What to know about generators | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | energypedia (maxi) | ZIM | 762 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Engineering Q&A | ZIM | 246 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), CFR 2025 edition | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), newest CFR edition | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA "Are You Ready?" (P-2064) | PDF | ~20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-234 Repairing Your Flooded Home (with American Red Cross) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-320 Taking Shelter from the Storm: building a safe room for your home (5th ed., March 2021) | PDF | 15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -153,6 +155,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Ready.gov (full DHS preparedness site) | ZIM | 2.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sustainable Living Q&A | ZIM | 28 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | The Great Outdoors Q&A | ZIM | 142 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| UK government travel advice for Portugal, all pages printed to PDF (DEV A1 2026-12-16: Portugal region, English sources only) | PDF | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Air Force AFH 10-644 SERE Operations (27 Mar 2017): signaling, rescue, navigation, food and trapping, shelter, fire, water | PDF | 47 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Army ATP 3-50.21 Survival (2018) | PDF | ~20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Army FM 3-05.70 Survival (May 2002), with the illustrated edible, medicinal and poisonous plants appendices | PDF | 21 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -214,6 +217,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
+| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | ~85 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wiktionary | ZIM | 31 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Wikivoyage (maxi) | ZIM | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wikipedia, with pictures | ZIM | 3.1 GB | ✓ |  |  |  |  |
@@ -277,7 +281,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Project Gutenberg: West Germanic languages | ZIM | 21 MB |  |  |  |  | ✓ |
 | TED-Ed lessons (animated short lessons, video) | ZIM | 6.4 GB |  |  |  |  | ✓ |
 | Wikibooks (maxi, includes the Cookbook) | ZIM | 4.7 GB |  |  |  |  | ✓ |
-| **Total** |  |  | **8.2** | **33.0** | **137.1** | **216.0** | **555.2** |
+| **Total** |  |  | **8.2** | **33.1** | **137.2** | **216.0** | **555.3** |
 
 ### Search files for the PDFs
 
@@ -288,4 +292,4 @@ Made from the PDFs when the drive is built, so the PDFs can be searched by their
 | Food and water | ~125 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Maps | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical help | ~463 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Repair and skills | ~244 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Repair and skills | ~246 MB | ✓ | ✓ | ✓ | ✓ | ✓ |

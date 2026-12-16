@@ -13,7 +13,7 @@ mounted read-only, the pages built, nginx serving them, and Firefox opening the 
 `self_test.py` (PASS) on a real stick. One laptop booted it into the Emergency Info home page; another,
 set to boot from USB (an Acer Aspire 5349 from 2011), silently skipped the stick and started its own disk:
 its firmware is legacy BIOS only (no UEFI or Boot Mode setting), which the stick could not use then. Since
-2026-12-06 the stick also has legacy BIOS boot (see "Legacy BIOS boot" below); not yet tried on that laptop. Not reported yet: Kiwix books and search on a real laptop, and real timings.
+2026-12-06 the stick also has legacy BIOS boot (see "Legacy BIOS boot" below); a 64 GB stick boots the old BIOS laptop and a newer UEFI laptop (DEV, 2026-12-08). A 512 GB stick works completely, and Kiwix with real ZIM files works on a booted laptop (DEV, 2026-12-15). Not reported yet: real timings.
 Offline tests use a fake miniature ISO (`tests/test_build_mint.sh`).
 
 It never writes to a USB drive. It writes only into your build folder. `write-tail.sh` (below) puts the
@@ -84,8 +84,9 @@ Inside the Mint system image (`chroot-setup.sh` runs in it; never run it on your
 | File in the image | Job |
 |---|---|
 | `usr/local/lib/emergency-info/start.sh` | At boot: waits for `info_partition`, mounts it **read-only** at `/srv/info`, runs the page builder. |
-| `usr/local/lib/emergency-info/build_pages.py` | Writes the home page, topic pages, PDF shelf, search page and Kiwix library into memory (`/run/emergency-info/`). Also `help.html` (the emergency cards). Missing folders show as "Not on this drive." |
+| `usr/local/lib/emergency-info/build_pages.py` | Writes the home page, topic pages, PDF shelf, search page and Kiwix library into memory (`/run/emergency-info/`). Also `help.html` (the emergency cards) and `kids.html` (the children's books on usb512/usb1tb, from the home page's Kids card), and `wikisource.html` (Browse Wikisource, linked under Wikisource on the Wikipedia page). Missing folders show as "Not on this drive." |
 | `usr/local/lib/emergency-info/search.js` | The search results page's script (see "Search" below). |
+| `usr/local/lib/emergency-info/wikisource.js` | The Browse Wikisource page's script: authors and works by era, genre, nationality, subject and type from `05-wikipedia/wikisource-browse/` (content/wikisource_browse.py): `browse.json` names the categories, and each category's list comes from one of 64 `browse-NN.json` files, loaded when opened, each opening the Kiwix Wikisource book. |
 | `usr/local/lib/emergency-info/ask.js`, `ask-data.json` | The "Ask a question" page's script and its word lists and emergency cards (see "Ask a question" below). |
 | `usr/local/lib/emergency-info/embed-start.sh` | Starts the Ask page's small meaning model (llama.cpp `llama-server`, localhost port 8081), picking the program for the processor. |
 | `usr/local/lib/emergency-info/pdf-viewer.js` | The phone PDF reader's script (`/pdf.html`, see "PDFs on phones" below). |
@@ -95,7 +96,7 @@ Inside the Mint system image (`chroot-setup.sh` runs in it; never run it on your
 | `etc/nginx/sites-available/emergency-info`, `etc/nginx/snippets/emergency-info-site.conf` | Serves the pages at `http://localhost/`, the drive at `/files/`, Kiwix at `/kiwix/`; GET and HEAD only, except POST on the one meaning-model address `/embed/v1/embeddings`. Localhost only, plus the hotspot address while the hotspot runs. |
 | `etc/nginx/conf.d/emergency-info-pdf.conf` | PDFs on phones: which requests go to the reader page, and the Save links' download header. |
 | `etc/udev/rules.d/90-emergency-info-hide.rules` | Keeps the desktop from mounting the drive's partitions read-write. |
-| `etc/firefox/policies/policies.json` | Home page, no first-run pages, bookmarks for the home page and PDF shelf. |
+| `etc/firefox/policies/policies.json` | Home page, no first-run pages, no bookmarks bar (home page and PDF shelf bookmarks in the Bookmarks menu). |
 | `etc/xdg/autostart/`, `usr/local/lib/emergency-info/open-home.sh` | Opens Firefox maximized on the home page at login. |
 | `etc/skel/Desktop/` | Desktop icons: **Home page**, **Browse files** (read-only), **Shut down**. |
 | `usr/local/lib/emergency-info/session-setup.sh` | Trusts the desktop icons and turns off the screen lock. |
@@ -128,8 +129,8 @@ people to remove a disc.
 
 `build_pages.py` writes the "Use this on your phone" strip on the home page and `phone.html` only when it
 is given a WiFi name (`--hotspot-ssid`), so both stay hidden until the hotspot runs (DEV, 2026-12-04).
-`start.sh` passes the name from `/etc/emergency-info/settings` (`HOTSPOT_SSID`, today `Emergency-Info`
-**[GUESS]**) only when `/run/emergency-info/hotspot-running` exists, which `hotspot.sh` creates once the
+`start.sh` passes the name from `/etc/emergency-info/settings` (`HOTSPOT_SSID`, `Emergency-Info`,
+confirmed by DEV 2026-12-15) only when `/run/emergency-info/hotspot-running` exists, which `hotspot.sh` creates once the
 hotspot is up (it then runs `start.sh --pages-only`, which rebuilds the pages and keeps the Kiwix library).
 
 ## The WiFi hotspot (Phase 3 groundwork)
@@ -201,7 +202,7 @@ The test container has no model, so there the page shows stage A only.
 
 ## The home page
 
-"Emergency Info", with the line "No Internet needed. Everything here is stored on this laptop.", then one
+"Emergency Info" under the app icon, with the lines "No Internet needed. Everything here runs from the bootable USB flash drive.", then one
 big tile per topic in priority order: **Medical help** (full width), **Maps**, **Repair guides**, **Food and
 gardening**, **Wikipedia**, each with a one-line description and what it holds. A tile opens the content
 itself when the topic holds just one thing, otherwise a topic page listing its Kiwix books and PDFs; every

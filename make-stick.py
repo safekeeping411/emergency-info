@@ -14,15 +14,17 @@ Steps (it stops at the first one that fails, and prints the one command that car
      boot system build (phase2/out, work, layers) and the drive images go. Default: the build
      folder; give another disk to keep them apart from the downloads and staging folders.
   2. Workstation check: bash setup-dev.sh (changes nothing; prints the install command if a tool is missing).
-  3. Downloads: shows the size and a time estimate, asks "Continue? y/n", then downloads the profile's
-     content (content/stage.py download) as you, without sudo. It resumes where it stopped.
+  3. Downloads: shows the size and a time estimate, then downloads the profile's content (content/stage.py
+     download) as you, without sudo. It resumes where it stopped. Only when there is more than 20 GB to
+     download (--ask-above GB) does it ask "Continue? y/n" first (DEV 2026-12-16).
      Before the downloads start, a real run asks everything else it needs, so it can run overnight
      (DEV A1 2026-12-11): the drive to erase (step 6, asked early; with --practice there is no question)
      and the sudo password, once. sudo's ticket is then renewed every minute until the run ends, and
      forgotten (sudo -k) when it ends, fails or is stopped. No sudo setting is changed.
   4. Staging: content/stage.py link (writes CHECKSUMS.sha256), then index (searchable PDFs and street
      map search), which runs in the background (messages in <root>/work/make-stick/index-<profile>.log)
-     while steps 5 to 7 go on (DEV A1 2026-12-13). The downloads are not all read again here: step 9 checks
+     while steps 5 to 7 go on (DEV A1 2026-12-13). On a spinning hard disk it runs 2 at a time with idle disk
+     priority, so it does not slow step 7's copy (2026-12-15). The downloads are not all read again here: step 9 checks
      every copied file against CHECKSUMS.sha256 anyway (DEV A1 2026-12-11; `stage.py verify` still does
      the full re-read when you want it).
   5. Boot system: phase2/build-mint.sh (as root; it also downloads the Linux Mint ISO and Kiwix tools the
@@ -33,6 +35,9 @@ Steps (it stops at the first one that fails, and prints the one command that car
      work (phase2/layers/) and redoes only what changed, so on later drives it usually finishes at once.
   6. Drive: lists removable USB drives big enough for the profile (never internal disks); you pick one
      and type its name to confirm. A drive that is already an EMERGENCY drive gets a special warning.
+     Right after that, usb/probe_drive.py checks that the drive is not fake (smaller than it says): about
+     30 spots of 1 MiB from its start to its end are written, read back and put back as they were, in a few
+     seconds (DEV A33 2026-12-13). A fake or damaged drive stops the run here, before the long part.
      A real run asks this before the downloads (step 3); here the drive is checked again (same serial
      number and size, still allowed) before its image is made. Its exact size in bytes
      sets the size of its drive image: a sparse file <out>/images/<profile>-<bytes>.img (it only uses disk
@@ -59,6 +64,11 @@ Steps (it stops at the first one that fails, and prints the one command that car
      already proved every byte matches the checked image) and phase2/write-tail.sh --check. PASS or FAIL.
 With --practice, steps 6 to 9 use an image of the profile's nominal size (practice-<profile>.img, kept for the
 next practice run; --fresh-image starts over) and steps 10 and 11 are left out: no real drive is written.
+--practice --size /dev/sdX (or a number of bytes) makes the practice image exactly that stick's size instead
+(the stick is only measured). A real run on a stick of exactly that size then uses the practice image at step 6,
+so after a good practice run the real run copies only what changed and goes on to write it (DEV 2026-12-15).
+--practice --size standard makes it the profile's archive size instead, which fits any stick of its class; keep
+that image with usb/archive_image.py pack, and write it to a stick later with the archive's restore.py.
 
 Nothing is erased unless every earlier step passed. Steps that finished are skipped when you run the
 same command again after a failure (a drive that was already written only gets step 11). After a PASS the
@@ -70,9 +80,11 @@ showing what a laptop booted from the drive shows, with working mouse and keyboa
 on its desktop) to finish; the practice image is kept for the next practice run. Needs QEMU
 (and OVMF for UEFI).
 Run it as yourself, not with sudo: it asks for your password once, before the downloads, for the steps
-that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root.
+that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root;
+only step 6's fake-drive check runs as root before the downloads, right after the drive is picked.
 """
 import argparse
+import contextlib
 import fcntl
 import json
 import os
@@ -82,6 +94,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -108,12 +121,14 @@ def run_logged(cmd, shown, **kw):
     return res
 VENV = REPO / "venv"
 PROFILES = ("usb64", "usb128", "usb256", "usb512", "usb1tb")   # as in content/manifest.yaml (a test checks)
+NOMINAL_GB = {"usb64": 64, "usb128": 128, "usb256": 256, "usb512": 512, "usb1tb": 1000}   # --practice default size
 DEFAULT_ROOT = "~/emergency-info-data"
 GB = 1000 ** 3
 MIB = 1024 ** 2
 MIN_GB, MAX_GB = 58, 2200            # drives make-usb.sh accepts (MIN_GB, MAX_GB there)
 MINT_ISO_GB = 3.0                    # build-mint.sh: "about 3 GB"
 SPEEDS_MBIT = (50, 200)              # [GUESS] typical home connections, for the time estimate
+ASK_ABOVE_GB = 20.0                  # DEV 2026-12-16: step 3 asks "Continue? y/n" only above this (--ask-above)
 OVMF_CODE = "/usr/share/OVMF/OVMF_CODE_4M.fd"   # UEFI firmware for --boot (as phase2/vm-test.sh)
 KEEPALIVE_SECONDS = 60              # sudo's ticket lasts 15 minutes by default; renew well before that
 SYSTEM_PATHS = ("/", "/boot", "/boot/efi", "/home", "/usr", "/var")
@@ -124,6 +139,10 @@ INFO_NAME = "info_partition"         # GPT name of partition 1 (usb/make-usb.sh)
 INDEX_EXCLUDES = ["--exclude=/CHECKSUMS.sha256", "--exclude=/*/pdf-text-*.zim", "--exclude=/02-maps/search/",
                   "--exclude=/02-maps/search.new/"]
 RSYNC = ["rsync", "-rtL", "--delete", "--modify-window=1", "--info=progress2"]
+# Step 4's background index on a spinning build disk (2026-12-15, DEV's usb512 run: 25 index readers waiting on the
+# disk, 63% of CPU time waiting, step 7's copy at 10.7 MB/s): few readers, and only the disk time the copy leaves.
+SPINNING_INDEX_JOBS = 2
+GENTLE = ["ionice", "-c3", "-t", "nice", "-n", "10"]   # -t: go on where the disk scheduler has no idle class
 STEP_TITLES = {
     1: "Build folder", 2: "Workstation check", 3: "Downloads", 4: "Staging", 5: "Boot system",
     6: "Choose the USB drive", 7: "Make the drive image", 8: "Write the boot system into the image",
@@ -199,7 +218,9 @@ def human(n):
 
 def hours(nbytes, mbit):
     h = nbytes * 8 / (mbit * 1e6) / 3600
-    return f"{h * 60:.0f} min" if h < 1 else f"{h:.1f} h"
+    if h * 60 < 0.5:                 # "about 0 min" read as broken (DEV 2026-12-16)
+        return "under 1 min"
+    return f"about {h * 60:.0f} min" if h < 1 else f"about {h:.1f} h"
 
 
 def tree_bytes(top):
@@ -219,6 +240,47 @@ def reserve_gb(size_gb):
     if size_gb < 115:
         return 8
     return 32 if size_gb < 400 else 64
+
+
+def disk_queue(path):
+    """The /sys/.../queue folder of the disk holding path, or None if unknown."""
+    try:
+        st = os.stat(path)
+        dev = os.path.realpath(f"/sys/dev/block/{os.major(st.st_dev)}:{os.minor(st.st_dev)}")
+        for d in (dev, os.path.dirname(dev)):              # a partition's queue is its disk's
+            q = os.path.join(d, "queue")
+            if os.path.exists(os.path.join(q, "rotational")):
+                return q
+    except OSError:
+        pass
+    return None
+
+
+def spinning_disk(path):
+    """True when path is on a spinning hard disk (the kernel's queue/rotational is 1), else False (an SSD, or
+    unknown). 2026-12-15: DEV's build folder is on a laptop hard disk, where many readers at once make it seek."""
+    q = disk_queue(path)
+    try:
+        with open(os.path.join(q, "rotational")) as f:
+            return f.read().strip() == "1"
+    except (OSError, TypeError):
+        return False
+
+
+def bfq_hint(path):
+    """A command that switches the disk holding path to the bfq scheduler, or "" when it already uses bfq, has
+    none, or is unknown. Only bfq honours the index's idle disk priority (ionice -c3); 2026-12-15 on DEV's laptop
+    hard disk (mq-deadline before): step 7's copy went from 10.7 to 72 MB/s with bfq and the idle priority.
+    make-stick.py only prints it: it never changes a system setting."""
+    q = disk_queue(path)
+    try:
+        with open(os.path.join(q, "scheduler")) as f:
+            line = f.read()
+    except (OSError, TypeError):
+        return ""
+    if "[bfq]" in line or "bfq" not in line.replace("[", " ").replace("]", " ").split():
+        return ""
+    return f"echo bfq | sudo tee {os.path.join(q, 'scheduler')}"
 
 
 def fs_type(path):
@@ -324,6 +386,11 @@ class Runner:
         with f:
             return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
 
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Only --container needs this (ContainerRunner.host_podman); without it podman runs here directly."""
+        yield
+
     def query(self, cmd):
         """A read-only look-up (not printed). Returns stdout, or "" if it failed."""
         res = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -333,6 +400,7 @@ class Runner:
 LABEL_RUN = "emergency-info.run"          # podman label: which make-stick run started the container
 LABEL_ROOT = "emergency-info.root"        # podman label: its build folder
 BUILDER_IMAGE = "localhost/emergency-info-builder"
+INNER_PODMAN_SOCK = "/run/emergency-info-podman.sock"   # step 3: your podman, as the builder container sees it
 
 
 class ContainerRunner(Runner):
@@ -357,6 +425,43 @@ class ContainerRunner(Runner):
         self.run_id = f"{os.getpid()}-{int(time.time())}"
         self.root_label = ""             # the build folder (Build.step_root)
         self.count = 0
+        self.podman_sock = None          # step 3: socket of `podman system service` (host_podman)
+
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Step 3: the Khan Academy item (`kolibri` fetch kind) runs kolibri2zim in a podman container, and the
+        builder container has no podman of its own (DEV 2026-12-15: "podman is not installed" in --container,
+        although it was). For the length of step 3 your podman answers on a socket that the builder
+        container sees, so its podman-remote starts kolibri2zim beside it, as you (docs/rootless-build.md:
+        a sibling container, not podman inside podman). Its folders are the same paths in both."""
+        rt = os.environ.get("XDG_RUNTIME_DIR")
+        folder = Path(rt) if rt and os.path.isdir(rt) else Path(tempfile.mkdtemp(prefix="emergency-info-"))
+        sock = folder / f"emergency-info-podman-{self.run_id}.sock"
+        Path(log).parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "w") as f:
+            proc = subprocess.Popen([self.podman, "system", "service", "--time=0", f"unix://{sock}"],
+                                    stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(100):                      # it is ready within a second or so
+                if sock.exists() or proc.poll() is not None:
+                    break
+                time.sleep(0.1)
+            if sock.exists():
+                self.podman_sock = sock
+            else:
+                print(f"WARNING: podman's service did not start (messages: {log}); the Khan Academy item will "
+                      "fail and the other downloads go on.", file=sys.stderr, flush=True)
+            yield
+        finally:
+            self.podman_sock = None
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            with contextlib.suppress(OSError):
+                sock.unlink()
 
     def start_sudo(self, why=""):
         return None
@@ -373,7 +478,9 @@ class ContainerRunner(Runner):
             raise Failed("the builder image is not ready (step 2 builds it).")
         # No --cpus, --cpuset-cpus or --cpu-quota: the container uses every processor of this computer, so
         # stage.py's and build-mint.sh's "all cores" defaults count the same cores as on the host (DEV 2026-12-13).
-        pod = [self.podman, "run", "--rm", "--cap-add", "SYS_ADMIN", "--device", "/dev/fuse",
+        # --tz=local: the container's clock shows your time zone, as the host's lines in progress.log do
+        # (DEV 2026-12-15: stage.py's lines were 5 hours ahead of make-stick's, in UTC).
+        pod = [self.podman, "run", "--rm", "--tz=local", "--cap-add", "SYS_ADMIN", "--device", "/dev/fuse",
                "--security-opt", "label=disable", "-v", f"{REPO}:{REPO}:ro"]
         if interactive:
             pod.append("-i")
@@ -389,6 +496,8 @@ class ContainerRunner(Runner):
             pod += ["--device", f"{d}:{d}"]
         for k, v in self.env.items():
             pod += ["-e", f"{k}={v}"]
+        if self.podman_sock:                          # step 3 (host_podman)
+            pod += ["-v", f"{self.podman_sock}:{INNER_PODMAN_SOCK}", "-e", f"CONTAINER_HOST=unix://{INNER_PODMAN_SOCK}"]
         return pod + ["-w", str(REPO), self.image] + self.inner(cmd)
 
     @staticmethod
@@ -591,7 +700,7 @@ class Build:
     def skip(self, n, key):
         self.header(n, " (done on " + self.state["done"][key] + ", skipped)")
 
-    def resume_cmd(self):
+    def resume_cmd(self, size=None):
         cmd = ["./make-stick.py", "--profile", self.profile]
         if self.args.root:
             cmd += ["--root", str(self.root)]
@@ -599,6 +708,8 @@ class Build:
             cmd += ["--out", str(self.out)]
         if self.args.practice:
             cmd.append("--practice")
+            if size or self.args.size:
+                cmd += ["--size", size or self.args.size]
         if self.args.full_check:
             cmd.append("--full-check")
         if self.args.boot:
@@ -746,6 +857,7 @@ class Build:
         lines = [f"still running: {NOW['step']}, {progress_log.elapsed(now - NOW['step_start'])} so far"]
         if NOW["cmd"]:
             lines.append(f"  in front: {NOW['cmd'][:200]}  ({progress_log.elapsed(now - NOW['cmd_start'])} so far)")
+        lines += self.copy_speed(now)
         for name, job, log, started in (("PDF and map search (step 4)", self.index_job, self.index_log(),
                                          getattr(self, "index_started", now)),
                                         ("boot system build (step 5)", self.build_job, self.build_log(),
@@ -767,6 +879,39 @@ class Build:
             if tail:
                 lines.append(f"    newest line of {log.name}: {tail[-1][:200]}")
         return lines
+
+    def copy_speed(self, now):
+        """Step 7's copy speed for the progress log (2026-12-15: DEV saw 10.7 MB/s on a usb512 --container run):
+        how much the sparse image grew since the last report, the computer's load and its disk pressure (the
+        share of time some program waited for a disk, /proc/pressure/io), so a slow copy shows what it shares
+        the computer with."""
+        img = self.image
+        if not (NOW["step"].startswith("step 7 ") and img and isinstance(img, Path)):
+            self.speed_mark = None
+            return []
+        try:
+            used = img.stat().st_blocks * 512
+        except OSError:
+            return []
+        last, self.speed_mark = getattr(self, "speed_mark", None), (now, used)
+        line = f"  image: {human(used)} on disk"
+        if last and now > last[0]:
+            rate = max(used - last[1], 0) / (now - last[0])
+            line += f", {rate / 1e6:.1f} MB/s of new data in the last {progress_log.elapsed(now - last[0])}"
+        out = [line]
+        facts = []
+        try:
+            facts.append("load " + Path("/proc/loadavg").read_text().split()[0] + f" on {os.cpu_count()} cores")
+        except OSError:
+            pass
+        try:
+            some = Path("/proc/pressure/io").read_text().split()[1]          # "avg10=12.34"
+            facts.append(f"disk waits {some.split('=')[1]}% of the last 10 s")
+        except (OSError, IndexError):
+            pass
+        if facts:
+            out.append("    computer: " + ", ".join(facts))
+        return out
 
     def not_yours(self):
         """--container: files the build writes that an earlier run with sudo left owned by root (or another user).
@@ -861,8 +1006,9 @@ class Build:
         return rc, out
 
     def step_download_question(self):
-        """Step 3, first half: look up the downloads, show size and time, ask "Continue? y/n". Returns True
-        when there is something to download (the second half, step_download, then downloads it)."""
+        """Step 3, first half: look up the downloads, show size and time, and ask "Continue? y/n" only when the
+        download is bigger than --ask-above GB (DEV 2026-12-16: a small one just goes on). Returns True when
+        there is something to download (the second half, step_download, then downloads it)."""
         key = f"download:{self.profile}"
         if self.is_done(key):
             self.skip(3, key)
@@ -870,7 +1016,8 @@ class Build:
         self.header(3)
         plan = self.stage_cmd("download", "--profile", self.profile)
         if self.args.dry_run:
-            print("Would show the download size and time, ask \"Continue? y/n\", then run (as you, no sudo):")
+            print(f"Would show the download size and time, ask \"Continue? y/n\" only above {self.args.ask_above:g} GB, "
+                  "then run (as you, no sudo):")
             print("  $ " + shlex.join(plan))
             print("(The Linux Mint ISO is downloaded by the boot system build, step 5.)")
             return False
@@ -896,19 +1043,23 @@ class Build:
         iso_done = (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").exists()
         if not iso_done:
             todo += MINT_ISO_GB * GB
-        est = ", ".join(f"about {hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
+        est = ", ".join(f"{hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
         print(f"\nTo download: {human(todo)} (content{'' if iso_done else ' plus the 3 GB Linux Mint ISO'}). "
               f"Time: {est} [GUESS: depends on your connection].")
         print("Stopping is safe: run the same command again and downloads resume where they stopped.")
-        if ask("Continue? y/n: ").lower() not in ("y", "yes"):
-            raise Failed("stopped at your answer. Nothing was downloaded.")
+        if self.args.ask_above <= 0 or todo > self.args.ask_above * GB:
+            if ask("Continue? y/n: ").lower() not in ("y", "yes"):
+                raise Failed("stopped at your answer. Nothing was downloaded.")
+        else:
+            print(f"(Not asking: {self.args.ask_above:g} GB or less. --ask-above GB changes that; 0 always asks.)")
         return True
 
     def step_download(self):
         """Step 3, second half: the content downloads, as you (no sudo: DEV A1 2026-12-11 keeps every root
         command in steps 5 to 9). The Linux Mint ISO comes with the boot system build (step 5)."""
-        print(f"\n=== Step 3 of 9: {STEP_TITLES[3]} (downloading) ===", flush=True)
-        self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
+        print(f"\n=== Step 3 of {len(STEP_TITLES)}: {STEP_TITLES[3]} (downloading) ===", flush=True)
+        with self.run.host_podman(self.root / "work" / "make-stick" / "podman-service.log"):
+            self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
         self.mark(f"download:{self.profile}")
 
     def questions_first(self, downloading):
@@ -917,9 +1068,39 @@ class Build:
         if not self.args.practice:
             self.step_choose(early=True)
         when = "after the downloads, " if downloading else ""
-        if self.container:          # rootless: nothing asks for a password
+        if not self.container:      # rootless: nothing asks for a password
+            self.run.start_sudo(f"Steps 5 to 11 (the boot system build, the image and the drive) run {when}as root.")
+        if not self.args.practice:
+            self.probe_drive()
+
+    def probe_cmd(self, dev):
+        return [sys.executable, str(REPO / "usb" / "probe_drive.py"), "--yes",
+                *(["--allow-loop"] if self.test_loop_drive() else []), dev]
+
+    def probe_drive(self):
+        """Step 6, right after the drive is picked (DEV A33 2026-12-13): usb/probe_drive.py tests about 30 spots
+        of 1 MiB from the drive's start to its end and puts their old data back, so a fake drive (smaller than
+        it says) is refused now, not at step 10's read-back hours later. Not again on a drive already written."""
+        if self.stick_done("written"):
             return
-        self.run.start_sudo(f"Steps 5 to 11 (the boot system build, the image and the drive) run {when}as root.")
+        dev = self.drive["dev"]
+        print(f"Checking that {dev} really holds {self.drive['size'] / GB:.0f} GB (a few seconds; "
+              "what is on it now is put back):")
+        cmd = self.probe_cmd(dev)
+        if self.container:      # as you, on this computer, like step 10 (the udev rule gives you the drive)
+            rc, _ = self.run.call(cmd, input_text=dev + "\n", host=True)
+        else:
+            rc, _ = self.run.call(cmd, root=True, input_text=dev + "\n")
+        if rc == 0:
+            return
+        self.state.pop("stick", None)
+        self.save_state()
+        if rc == 1:
+            raise Failed(f"{dev} ({describe(self.drive).strip()}) did not keep what was written to it: it is "
+                         "fake (smaller than it says) or damaged; the lines above say where. Do not use it. "
+                         "Nothing else was done. Plug in another drive and run again; it asks for the drive again.")
+        raise Failed(f"the fake-drive check could not test {dev} (exit code {rc}); the lines above say why "
+                     "(for example: mounted or in use). Nothing was written. Fix that and run again.")
 
     # ---- step 4 ----
 
@@ -940,6 +1121,15 @@ class Build:
         # DEV A1 2026-12-13: index (OCR, ZIMs, map search) runs while the boot system build starts and the
         # content is copied into the image; step 7 waits for it before its last copy.
         print("Making the PDFs and the street map searchable runs in the background; step 7 waits for it.")
+        if spinning_disk(self.root):
+            index = GENTLE + index + ["--jobs", str(SPINNING_INDEX_JOBS)]
+            print(f"The build folder is on a spinning hard disk, so it runs {SPINNING_INDEX_JOBS} at a time and "
+                  "gives way to step 7's copy (many readers at once make a hard disk seek, which slowed the "
+                  "copy to about 10 MB/s).")
+            hint = bfq_hint(self.root)
+            if hint:
+                print("  Its disk scheduler ignores that low priority. For a faster copy, switch it (until the next "
+                      f"restart; nothing else changes):\n    {hint}")
         self.index_job = self.run.start(index, self.index_log())
         self.index_started = time.monotonic()
         self.index_key = key
@@ -1073,8 +1263,8 @@ class Build:
         self.header(6, " (asked now, so the rest needs nobody at the keyboard)" if early else "")
         need = self.need_bytes()
         if self.args.practice:
-            size_gb = {"usb64": 64, "usb128": 128, "usb256": 256, "usb512": 512, "usb1tb": 1000}[self.profile]
-            self.prepare_image(size_gb * GB, need, f"a pretend {size_gb} GB drive")
+            size, what = self.practice_size(need)
+            self.prepare_image(size, need, what)
             return self.drive
         self.chosen_early = early
         stick = self.state.get("stick")
@@ -1115,6 +1305,9 @@ class Build:
                          "sectors (as every USB stick so far). Use another drive.")
         if self.args.dry_run:
             print(f"\nA real run would ERASE {d['dev']}: {describe(d)}")
+            print("  It would first check the drive is not fake (a few spots written, read back and put back):")
+            print("  $ " + shlex.join(self.run.sudo() + self.probe_cmd(d["dev"]))
+                  + f"   (answers its question with {d['dev']})")
             self.drive = d
             self.prepare_image(d["size"], need, f"exactly the size of {d['name']} ({d['size']:,} bytes)")
             return d
@@ -1123,7 +1316,8 @@ class Build:
             print(f"!!! {d['name']} is ALREADY an emergency-info EMERGENCY drive. Making it again ERASES its content")
             print("!!! and boot system, and builds it fresh from this build folder (no in-place update).")
         print(f"!!! EVERYTHING ON {d['dev']} ({describe(d).strip()}) WILL BE ERASED. !!!")
-        print("(It is written only at step 10, after its image is made and checked; you can leave after this.)")
+        print("(It is written only at step 10, after its image is made and checked; you can leave after this.")
+        print(" Only a fake-drive check comes first: a few spots written, read back and put back as they were.)")
         self.drive_access(d)
         if ask(f"Type the drive's name ({d['name']}) to erase it, or anything else to cancel: ") != d["name"]:
             raise Failed("cancelled. Nothing was changed.")
@@ -1170,11 +1364,58 @@ class Build:
 
     # ---- the drive image (steps 6 to 9) ----
 
+    def practice_image(self):
+        return self.out / "work" / "make-stick" / f"practice-{self.profile}.img"
+
     def image_path(self, size):
-        """practice: work/make-stick/practice-<profile>.img; a real drive: images/<profile>-<bytes>.img."""
+        """practice: work/make-stick/practice-<profile>.img; a real drive: images/<profile>-<bytes>.img, or the
+        practice image when it is exactly this drive's size and images/ has no kept image for it (DEV
+        2026-12-15: practice first, then the real stick, without copying everything again)."""
         if self.args.practice:
-            return self.out / "work" / "make-stick" / f"practice-{self.profile}.img"
-        return self.out / "images" / f"{self.profile}-{size}.img"
+            return self.practice_image()
+        own = self.out / "images" / f"{self.profile}-{size}.img"
+        if isinstance(size, int) and not self.image_reusable(own, size) \
+                and self.image_reusable(self.practice_image(), size):
+            return self.practice_image()
+        return own
+
+    def practice_size(self, need):
+        """--practice: (bytes, description). --size BYTES or --size /dev/sdX (the stick's size is read with lsblk;
+        nothing is written to it), else the size of the kept practice image, else the profile's nominal size.
+        A practice image of the stick's exact size is the one the real run then writes to that stick."""
+        nominal = NOMINAL_GB[self.profile]
+        arg = self.args.size
+        if arg == "standard":                      # the archive size: fits any stick of the class (DEV 2026-12-15)
+            sys.path.insert(0, str(REPO / "usb"))
+            import archive_image  # pylint: disable=import-outside-toplevel
+            arg = str(archive_image.STANDARD_BYTES[self.profile])
+        if arg:
+            if arg.startswith("/dev/"):
+                found = [d for d in list_drives(self.run) if arg in (d["dev"], "/dev/" + d["name"])]
+                if not found:
+                    raise Failed(f"--size {arg}: no such drive on this computer (lsblk does not list it). Plug the "
+                                 "stick in and find its name with  lsblk -d -o NAME,SIZE,TRAN,MODEL  then run "
+                                 f"again:  {self.resume_cmd(size='/dev/sdX')}", step=6)
+                d = found[0]
+                what = f"exactly the size of {d['name']} ({d['size']:,} bytes; nothing is written to it)"
+            else:
+                d = {"dev": arg, "name": arg, "size": int(arg), "usb": True, "removable": True, "mounts": [],
+                     "model": ""}
+                what = f"a pretend drive of exactly {d['size']:,} bytes (--size)"
+                if self.args.size == "standard":
+                    what = (f"the {self.profile} standard size, {d['size']:,} bytes (--size standard: fits any "
+                            f"\"{nominal} GB\" stick; for usb/archive_image.py)")
+            _good, skipped = candidates([d], need, self.protected_mounts())
+            if skipped:
+                raise Failed(f"--size {arg}: the {self.profile} profile cannot use it: {skipped[0][1]}. Pick another "
+                             f"stick, or another profile, and run again:  {self.resume_cmd(size='/dev/sdX')}", step=6)
+            return d["size"], what
+        kept = self.practice_image()
+        if kept.exists() and self.image_reusable(kept, kept.stat().st_size) \
+                and kept.stat().st_size != nominal * GB:
+            size = kept.stat().st_size
+            return size, f"the kept practice image's size, {size:,} bytes (set by an earlier --size)"
+        return nominal * GB, f"a pretend {nominal} GB drive"
 
     def image_marker(self):
         """Written next to the image once make-usb.sh has made it; it says the image can be reused."""
@@ -1239,6 +1480,16 @@ class Build:
         if reuse:
             print("It is kept from an earlier run, so only files that changed are copied and files gone")
             print("from the staging folder are deleted. Add --fresh-image to start a new image instead.")
+            if not self.args.practice and img == self.practice_image():
+                print("It is your practice image (made at this drive's exact size), so this run copies only what "
+                      "changed since your last practice run.")
+        elif not self.args.practice and isinstance(size, int) and self.practice_image().exists():
+            psize = self.practice_image().stat().st_size
+            if psize != size:
+                print(f"Your practice image {self.practice_image().name} is {psize:,} bytes, not this drive's "
+                      f"{size:,}, so it cannot be written to this drive and a new image is made (everything is "
+                      "copied again). Next time, make the practice image at the drive's size with "
+                      "--practice --size /dev/sdX (the stick plugged in) or --practice --size BYTES.")
         elif img.exists():
             why = "--fresh-image" if self.args.fresh_image else "the last run did not finish making it"
             print(f"The image from an earlier run is replaced by a new one ({why}).")
@@ -1620,6 +1871,8 @@ class Build:
         img = self.image
         if img and img.exists():
             nxt = "practice run" if self.args.practice else f"{self.profile} drive of exactly this size"
+            if img == self.practice_image() and img.stat().st_size != NOMINAL_GB[self.profile] * GB:
+                nxt = f"practice run or {self.profile} drive of exactly {img.stat().st_size:,} bytes"
             print(f"Drive image kept for the next {nxt} (only changes are copied then): {img}")
             print(f"  It uses {human(img.stat().st_blocks * 512)} of disk space. Delete it (and "
                   f"{self.image_marker().name}, {self.copied_log().name}) to free that; --fresh-image makes "
@@ -1765,6 +2018,12 @@ def parse_args(argv):
                                                            "change nothing")
     ap.add_argument("--practice", action="store_true", help="steps 1 to 9 only, on an image of the profile's "
                                                             "nominal size; no real USB drive is written")
+    ap.add_argument("--size", metavar="BYTES|/dev/sdX|standard", help="with --practice: make the practice image exactly "
+                    "this size (a number of bytes, or a plugged-in stick whose size is read; nothing is written to it), so "
+                    "the real run for a stick of that size writes this image and copies only what changed; standard: "
+                    "the profile's archive size, a little under the smallest stick of its class, so the image fits "
+                    "any of them (usb/archive_image.py). Kept for the next practice runs (default: the kept image's "
+                    "size, else the profile's nominal size)")
     ap.add_argument("--fresh-image", action="store_true", help="make a new drive image from scratch (format, "
                     "copy everything) instead of keeping the one from the last run of the same size")
     ap.add_argument("--full-check", action="store_true", help="step 9 reads every file's checksum, also on a "
@@ -1777,12 +2036,22 @@ def parse_args(argv):
     ap.add_argument("--container", action="store_true", help="rootless: run every step in the builder container "
                     "(podman, phase2/builder/; docs/rootless-build.md), so no sudo password is asked; step 10 "
                     "writes the stick as you (setup-dev.sh --install --with rootless installs the USB rule once)")
+    ap.add_argument("--ask-above", type=float, default=ASK_ABOVE_GB, metavar="GB",
+                    help=f"step 3 asks \"Continue? y/n\" before downloading only when there is more than this "
+                    f"many GB to download (default {ASK_ABOVE_GB:g}; 0 always asks)")
     ap.add_argument("--manifest", default=ms_default_manifest(), help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.boot and not args.practice:
         ap.error("--boot goes with --practice (it starts the practice image in a virtual machine, which changes "
                  "its boot menu for the pretend WiFi chip, so a real drive's image is never booted; a real "
                  "drive is booted on a laptop)")
+    if args.ask_above < 0:
+        ap.error("--ask-above takes 0 or more GB (0 always asks)")
+    if args.size and not args.practice:
+        ap.error("--size goes with --practice (a real run makes the image at the size of the drive you pick)")
+    if args.size and not (args.size.isdigit() or args.size.startswith("/dev/") or args.size == "standard"):
+        ap.error(f"--size {args.size}: give a number of bytes (lsblk -bdno SIZE /dev/sdX), a drive like /dev/sdb, "
+                 "or standard")
     if args.firmware and not args.boot:
         ap.error("--firmware goes with --boot")
     args.firmware = args.firmware or "uefi"

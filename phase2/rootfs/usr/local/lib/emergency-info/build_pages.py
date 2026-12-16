@@ -29,6 +29,9 @@ Writes into --out:
                  file and is put into the page. The home page has the ask box above the search box.
   pages.css      the colours and top bar styles, and map-bar.js, the top bar for this boot: for the street map
   map-bar.js     page (02-maps/viewer/ on the drive), which links both, so it looks like the other pages.
+  wikisource.html  "Browse Wikisource": authors and works by era, genre, nationality, subject and type, from
+  wikisource.js    05-wikipedia/wikisource-browse/ (content/wikisource_browse.py), each opening the Kiwix
+                 Wikisource book; linked under Wikisource on the Wikipedia page.
   pdf.html       the phone PDF reader, and pdf-viewer.js, its script (copied from beside this file): on
                  the phones' WiFi, nginx sends a phone that opens a PDF here, because many phone
                  browsers download PDFs instead of showing them (etc/nginx/conf.d/emergency-info-pdf.conf).
@@ -62,6 +65,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qrmake  # noqa: E402  pylint: disable=wrong-import-position  (QR codes for the phone card, beside this file)
 from urllib.parse import quote
 
 # Folder layout on info_partition (PLAN.md, decided 2026-12-02). Same names as `folders` in
@@ -86,14 +92,43 @@ APPS_FOLDER = "00-apps"
 MAP_PAGE = "02-maps/viewer/index.html"   # the street map page (separate TODO); linked only when present
 FILES_URL = "/files/"
 PERMISSIONS = "PERMISSIONS.txt"       # at the top of the drive; written by content/stage.py link
+# The drive's own guide (usb/start-here/), linked at the bottom of the home page and the top of the PDF shelf
+# (DEV 2026-12-16: no page linked it, so a phone on the hotspot could not reach it).
+START_HERE = "START-HERE.pdf"
+START_LINE = "How to use this drive (START-HERE.pdf)"
+
+
+def start_here_link(content):
+    """The "How to use this drive" line, or "" when the drive has no START-HERE.pdf."""
+    pdf = Path(content) / START_HERE
+    if not pdf.is_file():
+        return ""
+    return (f'<p class="alllist starthere"><a href="{file_url(pdf, content)}">{icon("doc", 18)}'
+            f"{html.escape(START_LINE)}</a></p>")
 KIWIX_URL = "/kiwix/"
 START_HERE_LIST = "start-here.json"      # per topic folder, from `stage.py link` (manifest `start_here`)
 TITLES_LIST = "titles.json"              # per topic folder, from `stage.py link` (manifest `title`, `about`)
 PDF_TEXT_PREFIX = "pdf-text-"            # PDF text ZIMs from `stage.py index` (content/pdf_index.py ZIM_PREFIX)
+LIB_DIR = Path(__file__).resolve().parent
 SEARCH_JS = Path(__file__).resolve().parent / "search.js"
 ASK_JS = Path(__file__).resolve().parent / "ask.js"
 ASK_DATA = Path(__file__).resolve().parent / "ask-data.json"
 PDF_VIEWER_JS = Path(__file__).resolve().parent / "pdf-viewer.js"
+WIKISOURCE_JS = Path(__file__).resolve().parent / "wikisource.js"
+# "Browse Wikisource" (TODO later idea, DEV A1 2026-12-10): the category lists content/wikisource_browse.py
+# writes into the Wikipedia folder. `stage.py index` writes browse.json (the category index, only what is in
+# this drive's Wikisource book) and browse-NN.json (each category's pages), which wikisource.js reads.
+WIKISOURCE_DIR = "wikisource-browse"
+WIKISOURCE_FILES = ("browse.json",)
+WIKISOURCE_PREFIX = "wikisource_en_all_"
+WIKISOURCE_TITLE = "Browse Wikisource"
+WIKISOURCE_LEAD = "Authors and works by era, genre, nationality, subject and type"
+BROWSE_LINE = "Browse Wikisource by author or subject"
+# The app icon (DEV A3 2026-12-15; made by graphics/make_icons.py): the browser tab icon and the top bar's mark,
+# and the icon a phone keeps when the page is added to its home screen. Copied beside the pages at every build.
+ICON_FILES = ("icon-96.png", "icon-180.png")
+ICON_LINKS = ('<link rel="icon" type="image/png" href="/icon-96.png">\n'
+              '<link rel="apple-touch-icon" href="/icon-180.png">\n')
 
 
 # ---- scanning ------------------------------------------------------------------------------------
@@ -177,14 +212,74 @@ def read_library(library):
         if not path:
             continue
         full = Path(path) if os.path.isabs(path) else library.parent / path
-        books[os.path.realpath(full)] = {
+        info = {
             "title": book.get("title") or "",
             "description": book.get("description") or "",
             "name": book_name(full),
             "language": book.get("language") or "",
             "id": book.get("id") or "",
         }
+        info["kiwix_title"] = info["title"]       # what kiwix-serve's search results call it (search.js)
+        books[os.path.realpath(full)] = tidy_book(info)
     return books
+
+
+# Our own names where Kiwix's read badly (DEV 2026-12-16, usb512 VM check: b, f, j).
+GUTENBERG_PREFIX = "gutenberg_en_lcc-"
+GUTENBERG_SUFFIX = " books (Project Gutenberg)"
+
+
+def tidy_book(info):
+    """Fix a Kiwix book's title or description in place (and return it): wikiHow without its slogan, Wikisource
+    without the "an library" typo, and each Project Gutenberg class as "Medicine books (Project Gutenberg)"
+    instead of "Project Gutenberg Library" (its subject was only in the description)."""
+    name, title, desc = info["name"], info["title"], info["description"]
+    if name.startswith("wikihow_") and title.lower().startswith("wikihow:"):
+        info["title"] = "wikiHow"
+        if not desc or desc == title:
+            info["description"] = title.split(":", 1)[1].strip()
+    elif name.startswith("wikisource_"):
+        info["description"] = "A library of public domain texts: books, poems, speeches and documents."
+    elif name.startswith(GUTENBERG_PREFIX):
+        subject = re.sub(r"^Project Gutenberg books:\s*", "", " ".join(desc.split()))
+        if subject and title.strip().lower() == "project gutenberg library":
+            info["title"] = subject + GUTENBERG_SUFFIX
+            info["description"] = f"Free classic books from Project Gutenberg: {subject}."
+    return info
+
+
+# Books whose Kiwix picture reads badly get one of our icons instead (DEV 2026-12-16, usb512 VM check c:
+# Military Medicine's picture is cut-off text). Part of the book's name -> icon.
+OWN_ICONS = {"_military-medicine_": "medical"}
+
+
+def own_icon(info):
+    name = (info or {}).get("name") or ""
+    return next((ico for part, ico in OWN_ICONS.items() if part in name), "")
+
+
+# The order of the books on a topic page (DEV 2026-12-16, usb512 VM check d and i): the most useful first, by the
+# start of the book's name; books not listed follow by title. The Wikipedia page lists its wikis first, biggest
+# first (as on the home page's Wikis card), then the rest by title.
+BOOK_ORDER = {
+    "medical": ["zimgit-medicine_", "medlineplus.gov_", "wikipedia_en_medicine_", "fda-drug-labels_",
+                "emergency-info_fda-drug-labels", "nhs.uk_en_medicines_", "irp.fas.org_en_military-medicine_",
+                "zimgit-water_", "wwwnc.cdc.gov_", "ted_mul_pregnancy_", "ted_mul_womens-health_",
+                "libretexts.org_en_med_", "medicalsciences.stackexchange.com_", "parenting.stackexchange.com_",
+                "librepathology_", "wikivet.net_", "pets.stackexchange.com_", "fitness.stackexchange.com_",
+                "gutenberg_en_lcc-r_"],
+}
+
+
+def book_rank(key, info, size, label):
+    """Sort key for one book on topic page `key` (see BOOK_ORDER)."""
+    name = info["name"]
+    if key == "wikipedia":
+        wiki = collection_of(name) == "wikis"
+        return (0 if wiki else 1, -size if wiki else 0, label.lower())
+    order = BOOK_ORDER.get(key, [])
+    at = next((n for n, p in enumerate(order) if name.startswith(p)), len(order))
+    return (at, 0, label.lower())
 
 
 def book_name(zim_path):
@@ -280,8 +375,8 @@ html.js .js-only { display: inline-flex !important; }
 .topbar .in { max-width: 62em; margin: 0 auto; padding: 0.4em 1em; display: flex; flex-wrap: wrap;
               align-items: center; gap: 0.4em 0.8em; }
 .brand { display: flex; align-items: center; gap: 0.5em; color: var(--text); text-decoration: none; margin-right: auto; }
-.brand .mark { width: 2em; height: 2em; border-radius: 10px; background: var(--accent); color: var(--on-accent);
-               display: flex; align-items: center; justify-content: center; }
+.brand .mark { width: 2.4em; height: 2.4em; display: flex; align-items: center; justify-content: center; }
+.brand .mark img { width: 100%; height: 100%; display: block; }
 .brand .name { display: block; font-weight: bold; font-size: 1.05em; line-height: 1.1; margin: 0; }
 .brand .sub { display: block; font-size: 0.7em; color: var(--muted); }
 .status { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.2em 0.8em; border-radius: 999px;
@@ -319,6 +414,10 @@ section[id], h3[id], h2[id], a[id] { scroll-margin-top: 5.5em; }   /* a jump to 
 .search button.second { background: var(--subtle); color: var(--text); border-color: var(--line2); }
 .search button.second:hover { background: var(--hover); }
 .search input, .search button { min-height: 2.4em; }
+/* The home page's box keeps its whole example text: at Large / Extra large (and on phones) the buttons move under
+   it instead of cutting the text off (DEV VM check 2026-12-16). */
+.hero .search { flex-wrap: wrap; }
+.hero .search input { flex: 1 1 26em; }
 .hero { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0.8em;
         margin: 0.4em 0 1em; box-shadow: var(--shadow); }
 .hero .search { margin: 0; }
@@ -380,6 +479,7 @@ a.card:hover { border-color: var(--line2); box-shadow: var(--shadow2); }
 .card .need { display: block; color: var(--text2); font-size: 0.85em; font-weight: bold; }
 .card.compact { display: flex; align-items: center; gap: 0.6em; align-self: start; }
 .card.compact .go { flex-shrink: 0; color: var(--accent); }
+.kidsmed a { display: inline-flex; align-items: center; gap: 0.4em; color: var(--red); font-weight: 600; }
 p.alllist { margin: 0.8em 0 0; }
 p.alllist a { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.2em; font-weight: bold; }
 .card .size { flex-shrink: 0; font-size: 0.68em; font-weight: bold; padding: 0.15em 0.6em; border-radius: 999px;
@@ -404,6 +504,7 @@ ul.books a:hover { background: var(--subtle); }
         background: var(--subtle); border: 1px solid var(--line); }
 .logo::before { content: attr(data-l); position: absolute; inset: 0; display: flex; align-items: center;
                 justify-content: center; font-weight: bold; font-size: 0.85em; color: var(--text2); }
+.logo.own { display: flex; align-items: center; justify-content: center; color: var(--text2); }
 .logo img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .card details summary { cursor: pointer; font-size: 0.8em; font-weight: bold; color: var(--accent); padding: 0.3em; }
 
@@ -501,6 +602,8 @@ p.groupabout { margin: 0 0 0.3em; color: var(--text2); font-size: 0.9em; }
 .big a:hover, .helpnow p.meds a:hover { background: var(--accent-hover); }
 .big a.mapopen { font-size: 1.3em; min-height: 2.6em; }
 .notondrive { margin: 0.8em 0 0; color: var(--muted); }
+.hotspotwarn { padding: 0.6em 1em; border-radius: 14px; background: var(--amber-soft); color: var(--text);
+               border: 1px solid var(--amber-line); border-left: 6px solid var(--amber); margin: 0.8em 0; }
 .nodrive { padding: 0.6em 1em; border-radius: 14px; background: var(--card); border: 1px solid var(--red-line);
            border-left: 6px solid var(--red); font-size: 1.1em; }
 .emergency .read a { display: inline-block; padding: 0.3em 0; }
@@ -527,6 +630,10 @@ p.printit button { display: inline-flex; align-items: center; gap: 0.4em; font: 
 p.printit button:hover { background: var(--hover); }
 ol.steps.blue li::before { background: var(--accent); color: var(--on-accent); }
 ol.steps.blue { font-size: 1.1em; }
+.qrs h2 { font-size: 1.2em; margin: 1.2em 0 0.2em; }
+.qrrow { display: flex; flex-wrap: wrap; gap: 1.5em; }
+.qrrow figure { margin: 0; text-align: center; }
+.qrrow svg.qr { display: block; width: 180px; height: 180px; background: #fff; border-radius: 8px; }
 p.wifi { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1em; margin: 0 0 1em;
          padding: 0.7em 1em; border-radius: 14px; background: var(--amber-soft); border: 1px solid var(--amber-line);
          border-left: 6px solid var(--amber); color: var(--text2); font-size: 0.9em; }
@@ -566,7 +673,10 @@ footer a { display: inline-block; padding: 0.4em 0; }
   .tt { flex-basis: calc(100% - 3em); }
   .end { margin-left: 2.8em; }
   a.cta { width: 100%; justify-content: center; } }
-@media print { .helpnow .buttons, .search, .back, .big, .segmented { display: none; } body { background: #fff; } }
+p.fstip { color: var(--text2); font-size: 0.9em; margin: 1.2em 0 0.6em; }
+p.fstip kbd { font: inherit; font-weight: bold; padding: 0 0.35em; border: 1px solid var(--line2); border-radius: 5px;
+              background: var(--subtle); }
+@media print { .helpnow .buttons, .search, .back, .big, .segmented, p.fstip { display: none; } body { background: #fff; } }
 """
 
 # Printing (DEV A1 2026-12-13: a clean print layout): always the Day colours on white paper, one fixed text size
@@ -576,24 +686,24 @@ _DAY_COLOURS = CSS.split(":root {", 1)[1].split("}", 1)[0]
 PRINT_CSS = ("""
 @media print {
   :root[data-theme="dark"] {""" + _DAY_COLOURS + """}
-  @page { margin: 12mm; }
+  @page { margin: 10mm; }
   html body, :root[data-text] body { font-size: 12pt; background: #fff; }
   * { box-shadow: none !important; }
   .crumbs, .filter, .js-only, html.js .js-only, footer, .back { display: none !important; }
   .card, .helpnow, .emergency, ul.tiles > li, ul.list li { break-inside: avoid; }
-  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }
+  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }
   body.helpsheet main { max-width: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 3mm; align-items: start; }
+                    gap: 2.5mm; align-items: start; }
   body.helpsheet main > :not(.emergency) { grid-column: 1 / -1; }
   body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top, body.helpsheet .eico { display: none; }
   body.helpsheet .pagehead { margin: 0; }
   body.helpsheet .pagehead h1 { font-size: 1.7em; }
   body.helpsheet .badge.big { width: 2.2em; height: 2.2em; }
-  body.helpsheet p.call { margin: 0; padding: 0.3em 0.8em; font-size: 1.2em; }
+  body.helpsheet p.call { margin: 0; padding: 0.25em 0.8em; font-size: 1.1em; }
   body.helpsheet .emergency { margin: 0; padding: 0.3em 0.7em 0.4em; border: 1px solid #999; border-left: 4px solid var(--red); }
   body.helpsheet .emergency h2 { font-size: 1.2em; padding-right: 0; margin: 0.1em 0 0.2em; }
   body.helpsheet ol.steps { margin: 0; }
-  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.3em 0; }
+  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }
   body.helpsheet ol.steps li::before { width: 1.45em; height: 1.45em; }
   .helpnow, p.call, ol.steps li::before, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -623,7 +733,6 @@ ICONS = {
     "moon": '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
     "sun": '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2'
            'M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>',
-    "shield": '<path d="M12 2l8 4v6c0 5.5-3.8 9.7-8 10-4.2-.3-8-4.5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
     "chevron": '<polyline points="9 18 15 12 9 6"/>',
     "pill": '<rect x="6" y="7" width="12" height="14" rx="2"/><path d="M8 4h8v3H8z"/><path d="M12 11v6M9 14h6"/>',
     # Help now cards and the topic pages (second pass, DEV A1 2026-12-13)
@@ -656,6 +765,8 @@ ICONS = {
                 '<line x1="12" y1="15" x2="12" y2="3"/>',
     "filter": '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     "back": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    "kids": '<circle cx="12" cy="5" r="2.5"/><path d="M12 9v6"/><path d="M7 10.5l5-1.5 5 1.5"/>'
+            '<path d="M9.5 21l2.5-6 2.5 6"/>',
 }
 
 
@@ -707,7 +818,7 @@ def page(title, body, bar="", cls=""):
     the Help now page, for its one-sheet print layout)."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{html.escape(title)}</title>\n{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
+            f"<title>{html.escape(title)}</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{THEME_CSS}{PRINT_CSS}</style>\n</head>\n"
             + (f'<body class="{cls}">' if cls else "<body>") + f"\n{bar}\n<main>\n{body}\n</main>\n{THEME_SCRIPT + TEXT_SCRIPT if bar else ''}\n</body>\n</html>\n")
 
 
@@ -718,6 +829,45 @@ def file_url(path, content):
 
 def kiwix_url(name):
     return f"{KIWIX_URL}viewer#{quote(name)}"
+
+
+# Wikipedia books whose own start page is Kiwix's "User:The other Kiwix guy/Landing" open our start page instead:
+# a search box for that book, a random article and a link to Kiwix's page (DEV 2026-12-16, usb512 VM check h;
+# seen on the full English Wikipedia; the top 1M and Simple English books [GUESS] have the same page).
+WIKI_START = ("wikipedia_en_all_", "wikipedia_en_top1m_", "wikipedia_en-simple_all_")
+
+
+def wiki_start_file(name):
+    return f"start-{name}.html"
+
+
+def book_url(name):
+    """The link that opens a book from our pages: Kiwix's viewer, or our start page for a WIKI_START book."""
+    if name.startswith(WIKI_START):
+        return "/" + quote(wiki_start_file(name))
+    return kiwix_url(name)
+
+
+def wiki_start_page(zim, info):
+    """Our start page for a big Wikipedia book (WIKI_START)."""
+    esc, name = html.escape, info["name"]
+    title = info["title"] or pretty_name(zim)
+    lead = " · ".join(x for x in (info["description"].rstrip("."), size_text(file_size(zim))) if x)
+    body = [page_head(title, lead, "wikipedia", "c-blue"),
+            f'<form class="search" action="{KIWIX_URL}search" method="get" role="search">'
+            f'<input type="hidden" name="books.name" value="{esc(name)}">'
+            f'<input type="search" id="wq" name="pattern" placeholder="Search {esc(title)} (for example: water purification)" '
+            f'aria-label="Search {esc(title)}" autofocus>'
+            '<button type="submit">Search</button></form>',
+            '<ul class="list wikistart">'
+            f'<li class="row"><span class="badge c-blue">{icon("star")}</span><span class="tt">'
+            f'<a href="{KIWIX_URL}random?content={quote(name)}">Open a random article</a>'
+            '<span class="desc">Something to read, picked by chance.</span></span></li>'
+            f'<li class="row"><span class="badge c-blue">{icon("book")}</span><span class="tt">'
+            f'<a href="{kiwix_url(name)}">Open the book\'s own start page</a>'
+            '<span class="desc">The Kiwix start page, with links to the most read articles.</span></span></li></ul>',
+            BACK]
+    return page(title, "\n".join(body), topbar(here="wikipedia"))
 
 
 def section_id(key):
@@ -739,9 +889,9 @@ def topbar(search=True, here=None, home=False, status=""):
     at the top of the screen while the page scrolls."""
     esc = html.escape
     name_tag = "h1" if home else "span"
-    brand = (f'<a class="brand" href="{HOME}"><span class="mark">{icon("shield", 22)}</span><span>'
+    brand = (f'<a class="brand" href="{HOME}"><span class="mark"><img src="/icon-96.png" alt=""></span><span>'
              f'<{name_tag} class="name">Emergency Info</{name_tag}>'
-             '<span class="sub">No Internet needed. Everything here is stored on this laptop.</span></span></a>')
+             '<span class="sub">No Internet needed. Everything here runs from the bootable USB flash drive.</span></span></a>')
     pill = (f'<span class="status" id="drive-status"><span class="dot"></span>{esc(status)}</span>'
             if status else "")
     links = [("home", HOME, "Home", ""), ("medical", topic_url("medical"), "Medical", "med"),
@@ -775,13 +925,15 @@ def topic_items(key, entry, content, books):
                       "Find a town, street or hospital, and zoom in on the streets."))
     zims = [z for z in entry["zims"] if not Path(z).name.startswith(PDF_TEXT_PREFIX)]
     # (PDF text ZIMs are only for the search; the PDFs themselves are listed below.)
+    zims.sort(key=lambda z: (float("inf"), 0, "") if not books.get(os.path.realpath(z)) else book_rank(
+        key, books[os.path.realpath(z)], file_size(z), books[os.path.realpath(z)]["title"] or pretty_name(z)))
     known = [(books[os.path.realpath(z)]["title"] or pretty_name(z), books[os.path.realpath(z)]["description"],
               books[os.path.realpath(z)]["name"]) for z in zims if books.get(os.path.realpath(z))]
     labels = iter(distinct_labels(known, short=False))
     for zim in zims:
         info = books.get(os.path.realpath(zim))
         if info:
-            items.append(("kiwix", kiwix_url(info["name"]), next(labels), info["description"]))
+            items.append(("kiwix", book_url(info["name"]), next(labels), info["description"]))
         else:
             items.append(("broken", None, pretty_name(zim), "Could not be opened (the file may be damaged)."))
     for pdf in entry["pdfs"]:
@@ -921,7 +1073,7 @@ CARD_ICONS = {"not-breathing": "lungs", "bleeding": "droplet", "choking": "choki
 
 
 def help_now(cards, medicines=(), title="Help now",
-             note="First steps for emergencies. Call 911 if any phone works."):
+             note="First steps for emergencies. Call 911 (112 in Portugal) if any phone works."):
     """The red "Help now" box at the top of the Medical page (DEV A1 2026-12-13, after his UI concept; on the home
     page until then): one red button per emergency card (all of them, in ask-data.json's order; DEV A1
     2026-12-10), opening its card on help.html, and the medicine buttons when given. Each button has the card's
@@ -957,12 +1109,20 @@ def medical_banner(summary):
             "</div></section>")
 
 
+# One line on the Help now page (DEV A1 2026-12-16): the browser stays a normal window, full screen is one key away.
+FULL_SCREEN_TIP = ('<p class="fstip">On the laptop: press <kbd>F11</kbd> for full screen, and <kbd>F11</kbd> again '
+                   "to go back.</p>")
+
+
 def help_page(cards, books, medical_start):
     """help.html: every emergency card, plain HTML (works with scripts off, prints well). Second pass (DEV A1
     2026-12-13): the Help now buttons on top jump to each card; each card has its icon and numbered steps."""
     esc = html.escape
     parts = [page_head("Help now", "First steps only. Then read more in the books on this drive.", "alert", "c-red"),
-             f'<p class="call">{icon("phone", 22)}<b>Call 911 if any phone works.</b></p>']
+             f'<p class="call">{icon("phone", 22)}<b>Call 911 (112 in Portugal) if any phone works.</b></p>',
+             # The second region (DEV A1 2026-12-16): Portugal's numbers, checked 2026-12-16.
+             f'<p class="call portugal">{icon("phone", 22)}<span><b>In Portugal:</b> emergency 112 &middot; '
+             'health advice line SNS 24: 808 24 24 24 &middot; poison line (CIAV): 800 250 250</span></p>']
     if cards:   # all the cards on one sheet, to keep by the phone (DEV A1 2026-12-13, PRINT_CSS)
         parts.append('<p class="printit js-only"><button type="button" onclick="window.print()">'
                      f'{icon("doc", 18)}Print these cards (one sheet)</button></p>')
@@ -983,6 +1143,7 @@ def help_page(cards, books, medical_start):
                      f'<span class="eico" aria-hidden="true">{ico}</span>'
                      f'<ol class="steps">{steps}</ol>{more}<p class="top"><a href="/help.html#help-now">Back to the list</a></p>'
                      "</section>")
+    parts.append(FULL_SCREEN_TIP)
     parts.append(BACK)
     return page("Help now", "\n".join(parts), topbar(here="medical"), cls="helpsheet")
 
@@ -1003,6 +1164,7 @@ def search_topics(found, books):
             if not info:
                 continue
             listed.append({"name": info["name"], "title": info["title"] or pretty_name(zim),
+                           "kiwixTitle": info.get("kiwix_title", ""),
                            "lang": info.get("language", ""),
                            "pdfText": Path(zim).name.startswith(PDF_TEXT_PREFIX)})
         listed.sort(key=lambda b: not b["pdfText"])
@@ -1057,6 +1219,21 @@ COLLECTIONS = [
 ]
 SHOW_BOOKS = 8         # books listed on a collection card before "Show all"
 
+# The Kids tile and page (TODO later idea, 2026-12-15): the children's books (usb512 and usb1tb) live in
+# 05-wikipedia/ with everything else (DEV 2026-12-08: no new top-level folder), so the home page gathers them by
+# the name kiwix-serve gives each book, like COLLECTIONS. They stay in the Wikipedia list and the collections too.
+# Gutenberg "Fiction and children's books" is left out on purpose (mostly fiction for adults) **[GUESS]**.
+# (key, heading on the Kids page, name prefixes)
+KIDS_GROUPS = [
+    ("read", "Read and look things up", ("vikidia_", "booksdash_", "prunelle_")),
+    ("lessons", "Lessons and videos", ("khanacademy_", "ted_mul_kids_", "ted_mul_ted-ed_")),
+    ("science", "Science and school books", ("phet_", "libretexts.org_en_k12_")),
+]
+KIDS_TITLE = "Kids"
+KIDS_NEED = "Learn, read and play (for children)"
+KIDS_BLURB = "Encyclopedia, picture books, lessons, videos and science activities for children."
+KIDS_LOOK = ("kids", "c-purple")
+
 
 def size_text(size):
     """Decimal sizes, like the USB label and the manifest: 2.1 GB, 140 GB, 45 MB."""
@@ -1082,9 +1259,11 @@ def collection_of(name):
     return "other"
 
 
-def collections(found, books):
+def collections(found, books, browse=False):
     """[(key, title, what, icon, colour, [(url, title, logo url, letter, size)], total size)], only groups with
-    books. Wikis are listed biggest first (Wikipedia on top); the others by title."""
+    books. Wikis are listed biggest first (Wikipedia on top); the others by title. browse: the drive has Browse
+    Wikisource, which gets its own line right under the Wikisource book (DEV VM check 2026-12-16: it was only
+    on the Wikipedia page, hard to find again)."""
     groups = {key: [] for key, *_ in COLLECTIONS}
     for key, *_ in SECTIONS:
         for zim in found[key]["zims"]:
@@ -1101,11 +1280,18 @@ def collections(found, books):
                                   for zim, info in groups[key]])
         listed = []
         for (zim, info), label in zip(groups[key], labels):
+            if key == "gutenberg":         # the card's heading already says Project Gutenberg: "Medicine"
+                label = label.removesuffix(GUTENBERG_SUFFIX)
             logo = f"{KIWIX_URL}catalog/v2/illustration/{quote(info['id'])}?size=48" if info.get("id") else ""
+            if own_icon(info):
+                logo = "icon:" + own_icon(info)
             letter = next((ch for ch in label if ch.isalnum()), "?").upper()
-            listed.append((kiwix_url(info["name"]), label, logo, letter, file_size(zim)))
+            listed.append((book_url(info["name"]), label, logo, letter, file_size(zim)))
         if key == "wikis":
             listed.sort(key=lambda b: (-b[4], b[1].lower()))
+            ws = next((i for i, b in enumerate(listed) if b[0].startswith(kiwix_url(WIKISOURCE_PREFIX))), None)
+            if browse and ws is not None:
+                listed.insert(ws + 1, ("/wikisource.html", BROWSE_LINE, "", "", 0, "extra"))
         else:
             listed.sort(key=lambda b: b[1].lower())
         out.append((key, title, what, ico, colour, listed, sum(b[4] for b in listed)))
@@ -1117,13 +1303,19 @@ def book_row(url, title, logo, letter):
     letter, which shows when the book has no picture."""
     esc = html.escape
     img = f'<img src="{logo}" alt="" loading="lazy" onerror="this.remove()">' if logo else ""
-    return (f'<li><a href="{url}"><span class="logo" data-l="{esc(letter)}">{img}</span>'
+    cls = "logo"
+    if not logo and not letter:      # a page of ours, not a book (Browse Wikisource): a book icon
+        img = icon("book", 18)
+    elif logo.startswith("icon:"):   # our own icon instead of Kiwix's picture (OWN_ICONS)
+        img, letter, cls = icon(logo[5:], 18), "", "logo own"
+    return (f'<li><a href="{url}"><span class="{cls}" data-l="{esc(letter)}">{img}</span>'
             f"<span>{esc(title)}</span></a></li>")
 
 
 def collection_card(key, title, what, ico, colour, listed, total):
     esc = html.escape
-    count = f"{len(listed)} book" + ("" if len(listed) == 1 else "s")
+    books_n = sum(1 for b in listed if len(b) == 5)      # not the Browse Wikisource line
+    count = f"{books_n} book" + ("" if books_n == 1 else "s")
     rows = [book_row(*b[:4]) for b in listed]
     more = ""
     if len(rows) > SHOW_BOOKS:
@@ -1176,6 +1368,124 @@ HOME_VIEW_SCRIPT = ("<script>(function(){var t=document.querySelectorAll('.segme
 WIKI_CARD = "Encyclopedia and wikis"   # the compact card's name on the home page (DEV A1 2026-12-13)
 
 
+def kids_books(found, books):
+    """The children's books on this drive, grouped for the Kids page: [(heading, [(zim, info, label)])], only
+    groups with books, books by title within a group. Damaged ones (no library entry) are left out."""
+    groups = {key: [] for key, _h, _p in KIDS_GROUPS}
+    for key, *_ in SECTIONS:
+        for zim in found[key]["zims"]:
+            info = books.get(os.path.realpath(zim))
+            if not info or Path(zim).name.startswith(PDF_TEXT_PREFIX):
+                continue
+            low = info["name"].lower()
+            group = next((g for g, _h, prefixes in KIDS_GROUPS if any(low.startswith(p) for p in prefixes)), None)
+            if group:
+                groups[group].append((zim, info))
+    out = []
+    for key, heading, _p in KIDS_GROUPS:
+        if not groups[key]:
+            continue
+        labels = distinct_labels([(info["title"] or pretty_name(zim), info["description"], info["name"])
+                                  for zim, info in groups[key]], short=False)
+        listed = sorted(((zim, info, label) for (zim, info), label in zip(groups[key], labels)),
+                        key=lambda b: b[2].lower())
+        out.append((heading, listed))
+    return out
+
+
+def kids_card(kids):
+    """The Kids card on the home page (a compact card like "Encyclopedia and wikis"): it opens the Kids page, or
+    the book itself when there is only one."""
+    esc = html.escape
+    listed = [b for _h, group in kids for b in group]
+    target = kiwix_url(listed[0][1]["name"]) if len(listed) == 1 else "/kids.html"
+    count = f"{len(listed)} book" + ("" if len(listed) == 1 else "s")
+    ico, colour = KIDS_LOOK
+    return (f'<a class="card compact" id="s-kids" href="{target}">'
+            f'<span class="badge {colour}">{icon(ico)}</span><span class="titles"><span class="name">'
+            f'{esc(KIDS_TITLE)}</span><span class="need">{esc(KIDS_NEED)}</span>'
+            f'<span class="count">{esc(count)}</span></span><span class="go">{icon("chevron", 22)}</span></a>')
+
+
+def kids_page(found, books):
+    """The Kids page: every children's book on the drive, grouped (KIDS_GROUPS), each row with its logo, the
+    book's own description and size, and the filter box like a topic page. A line on top sends a sick or hurt
+    child's family to the Medical page."""
+    esc = html.escape
+    kids = kids_books(found, books)
+    nbooks = sum(len(g) for _h, g in kids)
+    total = sum(file_size(zim) for _h, g in kids for zim, _i, _l in g)
+    lead = [KIDS_BLURB.rstrip(".")]
+    if nbooks:
+        lead += [size_text(total), f"{nbooks} book" + ("" if nbooks == 1 else "s")]
+    ico, colour = KIDS_LOOK
+    parts = [page_head(KIDS_TITLE, " · ".join(lead), ico, colour, filter_box=nbooks > 1)]
+    if found["medical"]["present"]:
+        parts.append(f'<p class="kidsmed"><a href="{topic_url("medical")}">{icon("medical", 18)}'
+                     "A child is hurt or sick? Open Medical help</a></p>")
+    for heading, group in kids:
+        lis = []
+        for zim, info, label in group:
+            desc = info["description"]
+            d = f'<span class="desc">{esc(desc)}</span>' if desc and desc.lower() != label.lower() else ""
+            lis.append(f'<li class="row" data-kind="book">{book_logo(info, label)}<span class="tt">'
+                       f'<a href="{book_url(info["name"])}">{esc(label)}</a>{d}</span><span class="end">'
+                       f'{kind_tag("book", file_size(zim))}</span></li>')
+        parts.append(f'<section class="fgroup"><h2 class="part">{esc(heading)}</h2><ul class="list">'
+                     + "\n".join(lis) + "</ul></section>")
+    if not nbooks:
+        parts.append('<p class="missing">Not on this drive. The children\'s books come on the 512 GB and 1 TB '
+                     "drives.</p>")
+    elif nbooks > 1:
+        parts.append(NOMATCH)
+        parts.append(FILTER_SCRIPT)
+    parts.append(BACK)
+    return page(KIDS_TITLE, "\n".join(parts), topbar())
+
+
+def wikisource_browse(content, found, books):
+    """(data URL, Wikisource book info) when the drive has the Browse Wikisource lists and the Wikisource book
+    opens in Kiwix, else None."""
+    folder = next(f for k, f, *_ in SECTIONS if k == "wikipedia")
+    data = next((Path(content) / folder / WIKISOURCE_DIR / n for n in WIKISOURCE_FILES
+                 if (Path(content) / folder / WIKISOURCE_DIR / n).is_file()), None)
+    if data is None:
+        return None
+    for zim in sorted(found["wikipedia"]["zims"], reverse=True):
+        info = books.get(os.path.realpath(zim))
+        if info and info["name"].startswith(WIKISOURCE_PREFIX):
+            return file_url(data, content), info
+    return None
+
+
+def wikisource_row(browse):
+    """The row under Wikisource on the Wikipedia page that opens Browse Wikisource."""
+    return (f'<li class="row" data-kind="book" data-find="wikisource authors works poems"><span class="badge c-blue">'
+            f'{icon("book")}</span><span class="tt"><a href="/wikisource.html">{html.escape(WIKISOURCE_TITLE)}</a>'
+            f'<span class="desc">{html.escape(WIKISOURCE_LEAD)}, in the Wikisource book.</span></span></li>')
+
+
+def wikisource_page(content, found, books):
+    """Browse Wikisource: the page shell; wikisource.js draws the lists from the JSON file on the drive."""
+    browse = wikisource_browse(content, found, books)
+    head = page_head(WIKISOURCE_TITLE, WIKISOURCE_LEAD + ".", "book", "c-blue", filter_box=bool(browse))
+    if not browse:
+        body = (f'{head}\n<p class="missing">Not on this drive. Open Wikisource itself from the '
+                f'<a href="{topic_url("wikipedia")}">Wikipedia page</a>.</p>\n{BACK}')
+        return page(WIKISOURCE_TITLE, body, topbar(here="wikipedia"))
+    url, info = browse
+    data = json.dumps({"data": url, "book": info["name"]}).replace("</", "<\\/")
+    body = f"""{head}
+<p class="crumbs" id="ws-here" hidden><a href="/wikisource.html">{icon("back", 16)}{html.escape(WIKISOURCE_TITLE)}</a> / <span></span></p>
+<div id="ws" aria-live="polite"><p>Loading the lists...</p></div>
+{NOMATCH}
+<noscript><p class="missing">This page needs JavaScript, which is switched off in this browser.</p></noscript>
+<script id="ws-config" type="application/json">{data}</script>
+<script src="/wikisource.js"></script>
+{BACK}"""
+    return page(WIKISOURCE_TITLE, body, topbar(here="wikipedia"))
+
+
 def drive_status(found, books):
     """The status line in the home page's top bar (laptops): "98 books · 412 PDF guides · 184 GB"."""
     nbooks = sum(1 for key, *_ in SECTIONS for z in found[key]["zims"]
@@ -1193,7 +1503,29 @@ def drive_status(found, books):
     return " · ".join(parts)
 
 
-def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=()):
+# Phase 3: why phones cannot connect, by hotspot.sh's /run/emergency-info/hotspot-status (DEV A5 2026-12-15). Shown
+# on the home page only then; the laptop is the only screen that sees it, since no phone can connect.
+ADAPTER_HINT = ("A USB WiFi adapter that can make a hotspot (\"AP mode\") may fix this: plug one in and restart "
+                "the laptop.")
+HOTSPOT_PROBLEMS = {
+    "no-wifi": "this laptop has no WiFi that works here. " + ADAPTER_HINT,
+    "no-ap": "this laptop's WiFi cannot make a hotspot. " + ADAPTER_HINT,
+    "failed": ("the WiFi hotspot did not start. Restart the laptop to try again. If it fails again, a USB WiFi "
+               "adapter that can make a hotspot (\"AP mode\") may help."),
+}
+
+
+def hotspot_notice(problem):
+    """The yellow box on the home page when the hotspot could not start (no-wifi, no-ap or failed)."""
+    why = HOTSPOT_PROBLEMS.get(problem)
+    if not why:
+        return ""
+    return (f'<p class="hotspotwarn" id="hotspot-problem" data-status="{html.escape(problem)}"><b>Phones cannot '
+            f"connect to this laptop:</b> {html.escape(why)} Everything else here works as usual.</p>")
+
+
+def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=(),
+              hotspot_problem=None):
     """The home page (DEV 2026-12-13 redesign, after DEV's UI concept): top bar; the red Medical help banner
     (its Help now buttons are on the Medical page, DEV A1 2026-12-13); one search box with "Search everything" and "Ask a question"; then the topic
     cards, or (second button) the books grouped as Wikis, Stack Exchange, Gutenberg, lessons and websites."""
@@ -1203,6 +1535,8 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if not any(found[key]["present"] for key, *_ in SECTIONS):
         parts.append('<p class="nodrive" id="no-drive"><b>The information drive was not found.</b> Shut down '
                      "this laptop, check that the USB drive is pushed in all the way, and start it again.</p>")
+    if hotspot_problem and not hotspot_ssid:
+        parts.append(hotspot_notice(hotspot_problem))
     med = found["medical"]
     items = topic_items("medical", med, content, books) if med["present"] else []
     if cards or items:
@@ -1217,13 +1551,13 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if books:
         parts.append('<section class="hero" aria-label="Search and ask">'
                      '<form class="search" action="/search.html" method="get" role="search">'
-                     '<input type="search" id="q" name="q" placeholder="Search or ask (for example: how do I clean a cut?)" aria-label="Search everything, or ask a question">'
+                     '<input type="search" id="q" name="q" placeholder="Search or ask: how do I clean a cut?" aria-label="Search everything, or ask a question">'
                      '<button type="submit">Search everything</button>'
                      '<button type="submit" class="second" formaction="/ask.html">Ask a question</button>'
                      f"</form>{mapline}</section>")
     # Topics with nothing on this drive share one short line under the cards instead of empty cards
     # (DEV A1 2026-12-10, home page item 7).
-    groups = collections(found, books)
+    groups = collections(found, books, browse=bool(wikisource_browse(content, found, books)))
     cards_html, missing = [], []
     for key, folder, title, blurb in SECTIONS:
         entry = found[key]
@@ -1259,6 +1593,9 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
             f'<span class="badge {colour}">{icon(ico)}</span><span class="titles"><span class="name">{esc(title)}'
             f'</span>{need}<span class="count">{esc(count_text(items))}</span></span>{size}</span>'
             f'<span class="what">{esc(blurb)}</span>{hl_html}</a>')
+    kids = kids_books(found, books)
+    if kids:
+        cards_html.append(kids_card(kids))    # last: kids' books come after the five topics (content priority)
     if cards_html:
         if groups:
             parts.append('<div class="switch"><div class="segmented js-only" role="tablist" '
@@ -1282,6 +1619,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     # PERMISSIONS.txt (stage.py link) lists what may not be shared outside the household (DEV 2026-12-06).
     permissions = (f' &middot; <a href="{FILES_URL}{PERMISSIONS}">About permissions</a>'
                    if (content / PERMISSIONS).is_file() else "")
+    parts.append(start_here_link(content))
     parts.append(f'<footer><p><a href="{FILES_URL}">Every file on the drive</a> &middot; '
                  f'<a href="/pdfs.html">All PDF guides</a>{permissions}</p>'
                  f"<p>Page made {esc(time.strftime('%Y-%m-%d %H:%M'))} from what is on this drive.</p>"
@@ -1318,6 +1656,8 @@ def kind_tag(kind, size=0, count=0):
 
 
 def book_logo(info, title):
+    if own_icon(info):
+        return f'<span class="logo own" data-l="">{icon(own_icon(info), 22)}</span>'
     letter = next((ch for ch in title if ch.isalnum()), "?").upper()
     img = ""
     if info and info.get("id"):
@@ -1375,7 +1715,7 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
         for url, label, desc, d in start:
             kind = d["kind"]
             if kind == "book":
-                info = {"id": d.get("id")}
+                info = {"id": d.get("id"), "name": d.get("name", "")}
                 lead_ico = book_logo(info, label)
             else:
                 lead_ico = f'<span class="badge {colour}">{icon("folder" if kind == "folder" else "doc")}</span>'
@@ -1410,7 +1750,7 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
             # A Kiwix description that only repeats the title says nothing more.
             d = f'<span class="desc">{esc(desc)}</span>' if desc and desc.lower() != label.lower() else ""
             zim = next((z for z in entry["zims"] if url and books.get(os.path.realpath(z))
-                        and kiwix_url(books[os.path.realpath(z)]["name"]) == url), None)
+                        and book_url(books[os.path.realpath(z)]["name"]) == url), None)
             info = books.get(os.path.realpath(zim)) if zim else None
             if url:
                 lis.append(f'<li class="row" data-kind="book">{book_logo(info, label)}<span class="tt">'
@@ -1419,6 +1759,10 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
             else:
                 lis.append(f'<li class="row missing" data-kind="book">{book_logo(None, label)}<span class="tt">'
                            f"{esc(label)}{d}</span></li>")
+        browse = wikisource_browse(content, {"wikipedia": entry}, books) if key == "wikipedia" else None
+        if browse:
+            at = next((n for n, (_k, url, *_r) in enumerate(readers) if url == kiwix_url(browse[1]["name"])), None)
+            lis.insert(len(lis) if at is None else at + 1, wikisource_row(browse))
         parts.append('<section class="fgroup"><h2 class="part">Books</h2><ul class="list">'
                      + "\n".join(lis) + "</ul></section>")
     if entry["pdfs"]:
@@ -1463,7 +1807,7 @@ def start_here_items(key, folder, entry, content, books, detail=False):
         if path.suffix.lower() == ".zim" and path.is_file():
             info = books.get(os.path.realpath(path))
             if info:
-                out.append((kiwix_url(info["name"]), info["title"] or name, info["description"],
+                out.append((book_url(info["name"]), info["title"] or name, info["description"],
                             {"kind": "book", "size": file_size(path), "name": info["name"], "id": info.get("id")}))
         elif path.suffix.lower() == ".pdf" and path.is_file():
             about = pdf_label(path, content, titles)[1] if detail else ""
@@ -1551,7 +1895,7 @@ def pdf_shelf(content, found):
     size = sum(file_size(p) for key, *_ in SECTIONS for p in found[key]["pdfs"])
     lead = f"{count} PDF guide" + ("" if count == 1 else "s") + (f" · {size_text(size)}" if size else "")
     lead += ". Open one to read it here; Save keeps a copy on this device."
-    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1)]
+    parts = [page_head("All PDF guides", lead, "doc", "c-red", filter_box=count > 1), start_here_link(content)]
     jumps = [f'<a href="/pdfs.html#{section_id(key)}">{icon(TOPIC_LOOK[key][0], 16)}{esc(title)}</a>'
              for key, _f, title, _b in SECTIONS if found[key]["pdfs"]]
     if len(jumps) > 1:
@@ -1626,7 +1970,7 @@ def pdf_viewer_page():
     the pages. The PDF comes from ?file=/files/....pdf, and #page=N opens that page."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>PDF guide</title>\n{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
+            f"<title>PDF guide</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"
             '<div class="bar"><span class="name" id="title">PDF guide</span>'
             f'<a id="back" href="{HOME}">{icon("back", 16)} Back</a>'
             '<span class="where" id="page-now"></span>'
@@ -1652,9 +1996,25 @@ def phone_card(ssid, address, ip=None):
 <li>If the phone says &ldquo;no Internet&rdquo;, choose <b>stay connected</b> or <b>use anyway</b>.</li>
 <li>Open the web browser and go to any web page, or to <b>{esc(address)}</b>{alt}</li>
 </ol>
+{phone_qr_codes(ssid, address)}
 <p class="notice">Keep this laptop switched on and plugged in.</p>
 {BACK}"""
     return page("Use this on your phone", body, topbar(here="phone"))
+
+
+def phone_qr_codes(ssid, address):
+    """Two QR codes for the phone's camera (DEV A6 2026-12-15, phone card only): join the WiFi, then open the home
+    page. Black on white in Day and Night, so they scan and print the same; drawn at boot by qrmake.py."""
+    esc = html.escape
+    try:
+        join = qrmake.svg(qrmake.wifi_text(ssid), label=f"Join the WiFi {ssid}")
+        open_page = qrmake.svg(address, label=f"Open {address}")
+    except ValueError:
+        return ""
+    return (f'<section class="qrs" aria-label="Scan with the phone\'s camera"><h2>Or scan with the phone&rsquo;s '
+            "camera</h2><p>Point the phone&rsquo;s camera at each square in turn and tap the note that appears.</p>"
+            f'<div class="qrrow"><figure>{join}<figcaption>1. Join the WiFi <b>{esc(ssid)}</b></figcaption></figure>'
+            f'<figure>{open_page}<figcaption>2. Open the home page</figcaption></figure></div></section>')
 
 
 # ---- main ----------------------------------------------------------------------------------------
@@ -1667,7 +2027,7 @@ def write_atomic(path, text):
 
 
 def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
-          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None):
+          hotspot_address="http://info.lan/", log=None, reuse_library=False, hotspot_ip=None, hotspot_problem=None):
     log = log or (lambda msg: print(msg, file=sys.stderr))
     content = Path(content)
     out = Path(out)
@@ -1696,11 +2056,24 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     _BAR["map"] = FILES_URL + MAP_PAGE if found["maps"]["map_page"] else None
     _BAR["phone"] = bool(hotspot_ssid)
     _BAR["ask"] = bool(books)
-    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards))
+    write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards,
+                                                  hotspot_problem))
     write_atomic(out / "help.html", help_page(cards, books, medical_start))
     for key, folder, title, blurb in SECTIONS:
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
     write_atomic(out / "pdfs.html", pdf_shelf(content, found))
+    write_atomic(out / "kids.html", kids_page(found, books))
+    write_atomic(out / "wikisource.html", wikisource_page(content, found, books))
+    for old in out.glob(wiki_start_file("*")):      # pages for books no longer on the drive
+        old.unlink()
+    for zim in found["wikipedia"]["zims"]:
+        info = books.get(os.path.realpath(zim))
+        if info and info["name"].startswith(WIKI_START):
+            write_atomic(out / wiki_start_file(info["name"]), wiki_start_page(zim, info))
+    if WIKISOURCE_JS.is_file():
+        shutil.copyfile(WIKISOURCE_JS, out / "wikisource.js")
+    else:
+        log(f"Wikisource script not found: {WIKISOURCE_JS}")
     write_atomic(out / "search.html", search_page(found, books))
     if SEARCH_JS.is_file():
         shutil.copyfile(SEARCH_JS, out / "search.js")
@@ -1712,6 +2085,11 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     else:
         log(f"ask script not found: {ASK_JS}")
     write_atomic(out / PAGES_CSS, CSS + THEME_CSS)
+    for name in ICON_FILES:
+        if (LIB_DIR / name).is_file():
+            shutil.copyfile(LIB_DIR / name, out / name)
+        else:
+            log(f"app icon not found: {LIB_DIR / name}")
     write_atomic(out / MAP_BAR_JS, map_bar_script())
     write_atomic(out / "pdf.html", pdf_viewer_page())
     if PDF_VIEWER_JS.is_file():
@@ -1742,10 +2120,13 @@ def main(argv=None):
     ap.add_argument("--hotspot-address", default="http://info.lan/",
                     help="Phase 3: address phones open (default %(default)s) [GUESS]")
     ap.add_argument("--hotspot-ip", help="Phase 3: the laptop's address on the hotspot, shown as a fallback")
+    ap.add_argument("--hotspot-problem", choices=sorted(HOTSPOT_PROBLEMS),
+                    help="Phase 3: why the hotspot could not start (hotspot.sh's status); the home page says so")
     args = ap.parse_args(argv)
     try:
         build(args.content, args.out, args.kiwix_manage, args.library,
-              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip)
+              args.hotspot_ssid, args.hotspot_address, reuse_library=args.reuse_library, hotspot_ip=args.hotspot_ip,
+              hotspot_problem=args.hotspot_problem)
     except ValueError as err:
         print(f"ERROR: {err}", file=sys.stderr)
         return 2

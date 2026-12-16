@@ -235,7 +235,7 @@ class StageTest(unittest.TestCase):
 
         rc, out = self.run_stage("verify")                   # follows the links
         self.assertEqual(rc, 0, out)
-        self.assertIn("OK: all 5 files match", out)          # 2 links + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf
+        self.assertIn("OK: all 8 files match", out)   # 2 links + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf + 3 icon files
         stored.write_bytes(ZIM_NEW[:-1] + b"X")               # corrupt the store copy
         rc, out = self.run_stage("verify")
         self.assertEqual(rc, 1)
@@ -322,7 +322,7 @@ class StageTest(unittest.TestCase):
         self.assertRegex(out, r"\[\d/3 done\] t-big: page.pdf")               # files download side by side
         self.assertIn("Profile usb128 total:", out)
         self.assertIn("Profile usb256 total:", out)
-        self.assertIn("`guide --profile usb128`", out)                       # t-manual is only on usb128
+        self.assertIn(" guide --profile usb128`", out)                       # t-manual is only on usb128
         self.assertNotIn("`guide --profile usb256`", out)
         stored = self.store / "t-zim" / "fake_en_all_2026-10.zim"
         for prof in ("usb128", "usb256"):
@@ -784,6 +784,39 @@ class StageTest(unittest.TestCase):
         rc, out = self.run_stage("download", "--quiet", "--jobs", "4")        # no variable: nothing written
         self.assertEqual(text, log.read_text())
 
+    def test_progress_log_counts_a_built_file_by_its_work_folder(self):
+        """DEV 2026-12-15: Khan Academy showed "0 B of 19.60 GB ... NO NEW BYTES" for 3 hours: kolibri2zim fills
+        work/kolibri/ and the .part file comes only at the end. A job with `watch` is reported by that folder."""
+        base = self.items[1]["url"].rsplit("/", 1)[0]
+        self.items.append({"id": "t-built", "category": "wikipedia", "name": "Built", "tier": "nice",
+                           "profiles": ["usb128"], "format": "ZIM", "url": f"{base}/x",
+                           "latest_rule": {"type": "fetch", "files": [{"get": f"{base}/built.zim"}]},
+                           "size_mb": 0.3, "dest": "05-wikipedia/", "viewer": "kiwix", "sha256": ""})
+        self.add_pdf_items(1)                             # two files: the parallel path, with its heartbeat
+        watch = self.root / "work" / "kolibri"
+
+        def make(part, quiet):
+            (watch / "build").mkdir(parents=True, exist_ok=True)
+            for n in range(4):                            # files land in the work folder while it runs
+                (watch / "build" / f"v{n}.mp4").write_bytes(b"v" * 100_000)
+                time.sleep(0.3)
+            Path(part).write_bytes(b"ZIM\x04built")
+
+        def jobs(entry, net, store):
+            job = stage.fetch.Job("built.zim", make, url=entry["get"], size=300_000)
+            job.watch = watch
+            return [job]
+        log = self.root / "progress.log"
+        with mock.patch.dict(os.environ, {"INFO_PREPPER_PROGRESS_LOG": str(log)}), \
+                mock.patch.object(stage.progress_log, "HEARTBEAT", 0.25), \
+                mock.patch.object(stage.fetch, "entry_jobs", jobs):
+            rc, out = self.run_stage("download", "--quiet", "--jobs", "4", "--only", "t-built,t-many-0")
+        self.assertEqual(rc, 0, out)
+        text = log.read_text()
+        self.assertIn(f"t-built/built.zim: building in {watch}", text)
+        self.assertRegex(text, r"t-built/built\.zim: building in .*so far, (?!0 B)[\d.]+ [kM]B of ")
+        self.assertNotIn("downloading into work/partial/built.zim", text)
+
     def test_jobs_1_downloads_one_at_a_time(self):
         self.add_pdf_items(3)
         RangeHandler.delay = 0.05
@@ -797,6 +830,13 @@ class StageTest(unittest.TestCase):
         rc, out = self.run_stage("download", "--quiet", "--jobs", "4")
         self.assertEqual(rc, 1, out)
         self.assertIn("1 item(s) failed. Run the same command again to retry:\n  t-many-1:", out)
+        # DEV 2026-12-15: the hints are whole commands to copy and paste, not "`download` again"
+        root = re.escape(str(stage.Layout(self.root).root))
+        self.assertRegex(out, r"t-many-1 +download failed; run `python3 \S+/content/stage\.py --root " + root
+                         + r" download --profile \w+` again .*`python3 \S+/content/stage\.py --root " + root
+                         + r" guide --profile \w+`")
+        self.assertRegex(out, r"If a site keeps refusing, `python3 \S+/content/stage\.py --root " + root
+                         + r" guide --profile \w+` shows how")
         for n in (0, 2, 3):
             self.assertTrue((self.store / f"t-many-{n}" / f"many-{n}.pdf").is_file(), out)
         state = json.loads((self.root / "work" / "store.json").read_text())
@@ -1258,6 +1298,64 @@ class Peak:
         finally:
             with self.lock:
                 self.now -= 1
+
+
+class VerifyProgressLines(unittest.TestCase):
+    """verify_folder shows progress against the whole job (DEV 2026-12-15): files and GB done of total with a
+    percent, the speed now, time so far and time left; before, only a "hashing X" line per big file."""
+
+    def test_line_counts_finished_and_partly_read_files(self):
+        meter = stage.VerifyProgress(10, 10 * 10**9, out=False, every=30)
+        meter.start = meter.last_time = 1000.0
+        meter.file_done(2 * 10**9)
+        meter.file_done(2 * 10**9)
+        with mock.patch.dict(stage.HASHED, {1: (10**9, 3 * 10**9)}, clear=True):
+            line = meter.line(now=1100.0)            # 5 GB in 100 s: 50 MB/s, 5 GB left: about 100 s
+        self.assertEqual(line, "progress: 2 of 10 files, 5.00 GB of 10.00 GB (50%), 50.0 MB/s now, "
+                               "1:40 so far, about 1:40 left")
+        with mock.patch.dict(stage.HASHED, {1: (2 * 10**9, 3 * 10**9)}, clear=True):
+            line = meter.line(now=1110.0)            # 1 GB more in the last 10 s
+        self.assertIn("6.00 GB of 10.00 GB (60%), 100.0 MB/s now, 1:50 so far", line)
+        self.assertEqual(meter.line(now=1200.0, final=True),
+                         "progress: 2 of 10 files, 10.00 GB of 10.00 GB (100%), 50.0 MB/s on average, took 3:20")
+
+    def test_verify_prints_whole_job_lines_and_logs_them(self):
+        tmp = Path(tempfile.mkdtemp(prefix="stage-vprog-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        root = tmp / "info_partition"
+        root.mkdir()
+        lines = []
+        for n in range(3):
+            data = bytes(1000 * (n + 1))
+            (root / f"f{n}.bin").write_bytes(data)
+            lines.append(f"{hashlib.sha256(data).hexdigest()}  f{n}.bin\n")
+        (root / stage.CHECKSUMS).write_text("".join(lines))
+        slow = stage.sha256_file
+
+        def sha(path):
+            time.sleep(0.15)
+            return slow(path)
+        log = tmp / "progress.log"
+        out = io.StringIO()
+        with mock.patch.object(stage, "VERIFY_EVERY", 0.05), mock.patch.object(stage, "sha256_file", sha), \
+                mock.patch.dict(os.environ, {stage.progress_log.ENV: str(log)}), contextlib.redirect_stdout(out):
+            self.assertEqual(stage.verify_folder(root, jobs=1), (3, [], []))
+        text = out.getvalue()
+        self.assertIn("3 files, 6.0 kB to read", text)
+        self.assertRegex(text, r"progress: \d of 3 files, [\d.]+ kB of 6.0 kB \(\d+%\), [\d.]+ k?B/s now, "
+                               r"0:00 so far")
+        self.assertIn("progress: 3 of 3 files, 6.0 kB of 6.0 kB (100%)", text)
+        self.assertIn("checksums progress: 3 of 3 files", log.read_text())
+
+    def test_quiet_verify_prints_nothing(self):
+        tmp = Path(tempfile.mkdtemp(prefix="stage-vprog-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        (tmp / "a.txt").write_text("a")
+        (tmp / stage.CHECKSUMS).write_text(f"{hashlib.sha256(b'a').hexdigest()}  a.txt\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {stage.progress_log.ENV: ""}):
+            self.assertEqual(stage.verify_folder(tmp, progress=False), (1, [], []))
+        self.assertEqual(out.getvalue(), "")
 
 
 class ParallelHashing(unittest.TestCase):

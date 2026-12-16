@@ -1,0 +1,7 @@
+# Emergency Info desktop defaults (compiled by chroot-setup.sh configure).
+# The network icon's pop-ups (DEV VM check 2026-12-16): when the hotspot starts, nm-applet said "Connection
+# Established: You are now connected to the wifi network Emergency-Info", which reads as if the laptop joined
+# someone's WiFi. The home page and the Phone card already say whether phones can connect.
+[org.gnome.nm-applet]
+disable-connected-notifications=true
+disable-disconnected-notifications=true

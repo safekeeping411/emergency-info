@@ -112,7 +112,13 @@ class PageBuilderTest(unittest.TestCase):
         self.build()
         page = self.read("index.html")
         self.assertIn('<h1 class="name">Emergency Info</h1>', page)              # in the top bar
-        self.assertIn("No Internet needed. Everything here is stored on this laptop.", page)
+        self.assertIn("No Internet needed. Everything here runs from the bootable USB flash drive.", page)  # DEV A1 2026-12-15
+        self.assertIn('<link rel="icon" type="image/png" href="/icon-96.png">', page)               # DEV A3 2026-12-15
+        self.assertIn('<link rel="apple-touch-icon" href="/icon-180.png">', page)
+        self.assertIn('<span class="mark"><img src="/icon-96.png" alt=""></span>', page)
+        self.assertNotIn("stored on this laptop", page)
+        for name in build_pages.ICON_FILES:                                      # the icon files are served too
+            self.assertEqual((self.out / name).read_bytes()[:4], b"\x89PNG", name)
         self.assertIn('<a class="card" id="s-medical" href="/medical.html">', page)    # Help now is there
         self.assertIn('<a class="card" id="s-maps" href="/files/02-maps/a.pdf">', page)       # one thing: direct
         self.assertEqual(page.count('<a class="card"'), 4)
@@ -210,7 +216,7 @@ class PageBuilderTest(unittest.TestCase):
             self.assertRegex(page, r'<a (class="here" )?href="/"( aria-current="page")?><svg', name)
             if name != "phone.html":
                 self.assertIn('href="/">&larr; Back to home', page, name)
-        for name in os.listdir(self.out):
+        for name in (n for n in os.listdir(self.out) if not n.endswith(".png")):
             for href in re.findall(r'href="([^"]*)"', self.read(name)):
                 self.assertTrue(href.startswith("/"), f"{name}: relative link {href}")
 
@@ -289,6 +295,10 @@ class PageBuilderTest(unittest.TestCase):
             for step in card["steps"]:
                 self.assertIn(f"<li>{html.escape(step)}</li>", helppage)
         self.assertIn('<a href="/ask.html?q=bleeding">Read about bleeding in the books</a>', helppage)
+        # Portugal, the second region (DEV A1 2026-12-16): its numbers on the sheet by the phone.
+        self.assertIn("Call 911 (112 in Portugal) if any phone works.", helppage)
+        self.assertIn("<b>In Portugal:</b> emergency 112", helppage)
+        self.assertIn("poison line (CIAV): 800 250 250", helppage)
         # Works with scripts off, and prints: the only scripts are the Day / Night and Text size ones (DEV 2026-12-13).
         self.assertEqual(helppage.count("<script"), 3)
         self.assertIn(build_pages.TEXT_SCRIPT, helppage)
@@ -624,6 +634,12 @@ console.log(JSON.stringify(out));
         # Nothing on the pages is sized in px but the body text, the icons and borders: em everywhere else.
         sizes = re.findall(r"font-size: ([0-9.]+)px", css)
         self.assertEqual(sorted(set(sizes)), ["17", "19", "20", "23", "24", "28"])
+        # DEV VM check 2026-12-16: at Extra large the home search box cut its example text off ("how do I clean");
+        # now the buttons wrap under the box, which keeps room for the whole text.
+        self.assertIn(".hero .search { flex-wrap: wrap; }", css)
+        self.assertIn(".hero .search input { flex: 1 1 26em; }", css)
+        # ... and a shorter example that fits a phone's box too.
+        self.assertIn('placeholder="Search or ask: how do I clean a cut?"', self.read("index.html"))
 
     def test_print_layout(self):
         # DEV A1 2026-12-13: a clean print layout: Day colours on white, one text size, no bar or buttons; the Help
@@ -643,7 +659,11 @@ console.log(JSON.stringify(out));
                       "grid-template-columns: repeat(3, minmax(0, 1fr));", pcss)
         self.assertIn("body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top", pcss)
         self.assertIn(".js-only, html.js .js-only,", pcss)                    # no Text size / Print buttons
-        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }", pcss)
+        # 9pt, 10 mm margins and tighter steps (DEV VM check 2026-12-16): with the Portugal numbers line the nine cards
+        # went onto a second sheet at 9.5pt and 12 mm (Firefox and Chromium, Letter); now one sheet with about 4% spare.
+        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }", pcss)
+        self.assertIn("@page { margin: 10mm; }", pcss)
+        self.assertIn("body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }", pcss)
 
     def test_home_page_one_box_searches_or_asks(self):
         # DEV 2026-12-13: one box with "Search everything" and "Ask a question" (the concept's search hero).
@@ -737,6 +757,135 @@ console.log(JSON.stringify(out));
         panel = home[home.index('id="by-collection"'):]
         self.assertIn('<p class="alllist"><a href="/wikipedia.html">', panel)
 
+    def test_kids_card_and_page(self):
+        # TODO later idea (2026-12-15): the children's books sit in 05-wikipedia/ with everything else; a Kids card
+        # on the home page gathers them on one page, grouped, wherever their folder is.
+        kids = ("05-wikipedia/vikidia_en_all_maxi_2026-01.zim", "05-wikipedia/khanacademy_en_household_2026-12-01.zim",
+                "05-wikipedia/ted_mul_kids_2026-02.zim", "05-wikipedia/phet_en_all_2026-03.zim",
+                "05-wikipedia/libretexts.org_en_k12_2026-01.zim", "05-wikipedia/booksdash_en_all_2026-01.zim",
+                "05-wikipedia/prunelle_en_interactive-books_2026-01.zim", "03-repair/ted_mul_ted-ed_2026-02.zim")
+        for rel in kids:
+            self.make(rel, b"x" * 2_000_000)
+        for rel in ("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim", "05-wikipedia/gutenberg_en_lcc-pz_2026-01.zim",
+                    "05-wikipedia/broken_khanacademy_en_all_2026-01.zim", "05-wikipedia/pdf-text-wikipedia.zim",
+                    "01-medical/a.pdf"):
+            self.make(rel)
+        self.build()
+        home = self.read("index.html")
+        card = home[home.index('<a class="card compact" id="s-kids"'):]
+        card = card[:card.index("</a>")]
+        self.assertIn('href="/kids.html"', card)
+        self.assertIn('<span class="name">Kids</span>', card)
+        self.assertIn('<span class="need">Learn, read and play (for children)</span>', card)
+        self.assertIn('<span class="count">8 books</span>', card)
+        self.assertIn('<span class="badge c-purple">', card)
+        # The card comes after the five topic cards, in the By topic view.
+        topics = home[home.index('id="by-topic"'):home.index('id="by-collection"')]
+        self.assertLess(topics.index('id="s-wikipedia"'), topics.index('id="s-kids"'))
+        page = self.read("kids.html")
+        self.assertIn('<h1>Kids</h1>', page)
+        self.assertIn("16 MB · 8 books</p>", page)       # the lead: size and count of the eight books
+        headings = re.findall(r'<h2 class="part">([^<]+)</h2>', page)
+        self.assertEqual(headings, ["Read and look things up", "Lessons and videos", "Science and school books"])
+        names = re.findall(r'href="/kiwix/viewer#([^"]+)"', page)
+        self.assertEqual(sorted(names), sorted(Path(k).stem for k in kids))
+        for gone in ("wikipedia_en_all", "gutenberg_en_lcc-pz", "broken_", "pdf-text-"):
+            self.assertNotIn(gone, page)
+        self.assertIn('id="filter"', page)
+        self.assertIn(build_pages.FILTER_SCRIPT, page)
+        self.assertIn('<p class="kidsmed"><a href="/medical.html">', page)
+        self.assertIn('href="/">&larr; Back to home', page)
+        bar = page.split("</header>")[0]
+        self.assertIn('id="theme"', bar)          # Day / Night and text size like every page
+        self.assertIn('id="textsize"', bar)
+        # The books stay where they were too: the Wikipedia list and the collections view.
+        self.assertIn("vikidia_en_all_maxi_2026-01", self.read("wikipedia.html"))
+        self.assertIn("vikidia_en_all_maxi_2026-01", home[home.index('id="by-collection"'):])
+
+    def test_browse_wikisource_page_and_row(self):
+        # TODO later idea (DEV A1 2026-12-10): Browse Wikisource from the category lists on the drive.
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim")
+        self.make("05-wikipedia/wikisource_en_all_maxi_2026-09.zim")
+        self.make("05-wikipedia/wiktionary_en_all_nopic_2026-11.zim")
+        self.make("05-wikipedia/wikisource-browse/browse.json", b"{}")
+        self.build()
+        page = self.read("wikisource.html")
+        self.assertIn("<h1>Browse Wikisource</h1>", page)
+        config = json.loads(re.search(r'<script id="ws-config" type="application/json">(.*?)</script>', page).group(1))
+        self.assertEqual(config, {"data": "/files/05-wikipedia/wikisource-browse/browse.json",
+                                  "book": "wikisource_en_all_maxi_2026-09"})
+        self.assertIn('<script src="/wikisource.js"></script>', page)
+        self.assertIn('id="filter"', page)
+        self.assertEqual((self.out / "wikisource.js").read_bytes(), build_pages.WIKISOURCE_JS.read_bytes())
+        # The Wikipedia page: the Browse row comes right after the Wikisource book.
+        wiki = self.read("wikipedia.html")
+        rows = re.findall(r'<li class="row"[^>]*>.*?<a href="([^"]+)"', wiki)
+        at = rows.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09")
+        self.assertEqual(rows[at + 1], "/wikisource.html")
+        # DEV VM check 2026-12-16 (hard to find again): the home page's Wikis card has it right under Wikisource,
+        # with a book icon, and it is not counted as a book.
+        home = self.read("index.html")
+        card = home[home.index('id="k-wikis"'):]
+        card = card[:card.index("</section>")]
+        links = re.findall(r'<li><a href="([^"]+)"', card)
+        self.assertEqual(links[links.index("/kiwix/viewer#wikisource_en_all_maxi_2026-09") + 1], "/wikisource.html")
+        self.assertIn(build_pages.BROWSE_LINE, card)
+        self.assertIn('<span class="count">3 books</span>', card)
+        # Only browse.json (from `stage.py index`, only what is in the book) counts: the raw download shows no row.
+        (self.content / "05-wikipedia/wikisource-browse/browse.json").unlink()
+        self.make("05-wikipedia/wikisource-browse/categories.json.gz", b"{}")
+        self.build()
+        self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
+        self.assertNotIn("/wikisource.html", self.read("index.html"))
+
+    def test_start_here_linked_from_home_and_pdf_shelf(self):
+        # DEV 2026-12-16 (VM check: no page linked the drive's guide): bottom of the home page, top of the PDF shelf.
+        self.make("01-medical/a.zim")
+        self.make("03-repair/b.pdf")
+        self.build()
+        self.assertNotIn(build_pages.START_LINE, self.read("index.html"))     # no guide on the drive: no link
+        self.make("START-HERE.pdf")
+        self.build()
+        link = f'<a href="/files/START-HERE.pdf">'
+        home = self.read("index.html")
+        self.assertIn(link, home)
+        self.assertLess(home.index(build_pages.START_LINE), home.index("<footer>"))
+        shelf = self.read("pdfs.html")
+        self.assertIn(link, shelf)
+        self.assertLess(shelf.index(build_pages.START_LINE), shelf.index('<h2 class="part"'))
+
+    def test_browse_wikisource_needs_lists_and_book(self):
+        self.make("05-wikipedia/wikisource_en_all_nopic_2026-09.zim")
+        self.build()                               # no lists: no row, the page says so
+        self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
+        page = self.read("wikisource.html")
+        self.assertIn("Not on this drive.", page)
+        self.assertNotIn("ws-config", page)
+        shutil.rmtree(self.content / "05-wikipedia")
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim")
+        self.make("05-wikipedia/wikisource-browse/browse.json", b"{}")
+        self.build()                               # lists but no Wikisource book
+        self.assertNotIn("/wikisource.html", self.read("wikipedia.html"))
+        self.assertIn("Not on this drive.", self.read("wikisource.html"))
+
+    def test_kids_card_opens_a_single_book_and_hides_without_books(self):
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-10.zim")
+        self.build()
+        self.assertNotIn('id="s-kids"', self.read("index.html"))
+        page = self.read("kids.html")             # still written, so an old link never breaks
+        self.assertIn("Not on this drive.", page)
+        self.assertNotIn('id="filter"', page)
+        self.assertNotIn('class="kidsmed"', page)  # no Medical folder on this drive
+        self.make("05-wikipedia/vikidia_en_all_maxi_2026-01.zim")
+        shutil.rmtree(self.out)
+        self.library.unlink()
+        self.build()
+        home = self.read("index.html")
+        card = home[home.index('id="s-kids"'):]
+        card = card[:card.index("</a>")]
+        self.assertIn('href="/kiwix/viewer#vikidia_en_all_maxi_2026-01"', card)
+        self.assertIn('<span class="count">1 book</span>', card)
+
     def test_wikis_and_collections(self):
         # DEV TODO.md: the landing page groups all the wikis together, each with its logo, and Stack Exchange
         # with all its sites, wherever their topic folder is.
@@ -791,13 +940,105 @@ console.log(JSON.stringify(out));
         self.assertNotIn("Project Gutenberg Library", card)
         # A title only one book has is kept.
         self.assertIn("<span>Title of ifixit_en_all_2025-12</span>", home)
-        # On a topic page the whole description names the row (the heading there is the topic, not Gutenberg),
-        # and is not repeated under it.
+        # On a topic page the row says "Technology books (Project Gutenberg)" (DEV b, 2026-12-16 VM check: the
+        # Medical page showed "Project Gutenberg Library" over "Project Gutenberg books: Medicine").
         repair = self.read("repair.html")
-        self.assertIn('<a href="/kiwix/viewer#gutenberg_en_lcc-t_2026-01">Project Gutenberg books: Technology</a>'
-                      '</span>', repair)
-        self.assertIn('>Project Gutenberg books: Naval science</a></span>', repair)
+        self.assertIn('<a href="/kiwix/viewer#gutenberg_en_lcc-t_2026-01">Technology books (Project Gutenberg)</a>',
+                      repair)
+        self.assertIn('>Naval science books (Project Gutenberg)</a>', repair)
         self.assertNotIn("Project Gutenberg Library", repair)
+        medical = self.read("medical.html")      # one Gutenberg book alone on a page: the same name
+        self.assertIn(">Medicine books (Project Gutenberg)</a>", medical)
+        self.assertNotIn("Project Gutenberg Library", medical)
+
+    def test_help_page_full_screen_tip(self):
+        # DEV A1 2026-12-16: one line on the Help page says how to go full screen and back (F11); not printed.
+        self.build()
+        page = self.read("help.html")
+        self.assertIn(build_pages.FULL_SCREEN_TIP, page)
+        self.assertIn("F11</kbd> again", page)
+        self.assertRegex(page, r"@media print \{[^}]*p\.fstip \{ display: none; \}")
+        self.assertNotIn("F11", self.read("index.html"))
+
+    def test_topic_books_most_useful_first(self):
+        # DEV 2026-12-16 (VM check d, i): the Medical page's Books list was by file name (Physical Fitness Q&A
+        # second); the Wikipedia page's put Biology Q&A and Gutenberg above Wikipedia.
+        for rel, size in (("01-medical/fitness.stackexchange.com_en_all_2026-01.zim", 1),
+                          ("01-medical/gutenberg_en_lcc-r_2026-01.zim", 1),
+                          ("01-medical/medlineplus.gov_en_all_2025-01.zim", 1),
+                          ("01-medical/aaa-unknown_en_2026-01.zim", 1),
+                          ("01-medical/zimgit-medicine_en_2024-08.zim", 1),
+                          ("05-wikipedia/biology.stackexchange.com_en_all_2026-01.zim", 5),
+                          ("05-wikipedia/gutenberg_en_lcc-f_2026-01.zim", 5),
+                          ("05-wikipedia/wiktionary_en_all_nopic_2026-01.zim", 20),
+                          ("05-wikipedia/wikipedia_en_all_maxi_2026-01.zim", 90)):
+            self.make(rel, b"x" * size)
+        self.build()
+
+        def books(page):
+            part = page[page.index('<h2 class="part">Books</h2>'):]
+            return re.findall(r'<li class="row" data-kind="book">.*?<a href="[^"]*(?:#|start-)([^"#]+?)(?:\.html)?">',
+                              part[:part.index("</section>")])
+        self.assertEqual(books(self.read("medical.html")),
+                         ["zimgit-medicine_en_2024-08", "medlineplus.gov_en_all_2025-01",
+                          "fitness.stackexchange.com_en_all_2026-01", "gutenberg_en_lcc-r_2026-01",
+                          "aaa-unknown_en_2026-01"])      # a book not in BOOK_ORDER comes last
+        self.assertEqual(books(self.read("wikipedia.html")),
+                         ["wikipedia_en_all_maxi_2026-01", "wiktionary_en_all_nopic_2026-01",
+                          "gutenberg_en_lcc-f_2026-01", "biology.stackexchange.com_en_all_2026-01"])
+
+    def test_military_medicine_gets_our_icon(self):
+        # DEV 2026-12-16 (VM check c): Kiwix's picture for Military Medicine is cut-off text.
+        self.make("01-medical/irp.fas.org_en_military-medicine_2026-10.zim")
+        self.make("01-medical/medlineplus.gov_en_all_2025-01.zim")
+        self.build()
+        for page in ("medical.html", "index.html"):
+            html = self.read(page)
+            row = re.search(r'<span class="logo own" data-l="">(<svg.*?</svg>)</span>', html)
+            self.assertTrue(row, page)
+            self.assertEqual(row.group(1), build_pages.icon("medical", 22 if page == "medical.html" else 18))
+            self.assertNotIn("illustration/irp.fas.org", html)
+            self.assertIn("illustration/medlineplus.gov_en_all_2025-01", html)     # other books keep theirs
+
+    def test_wikipedia_opens_our_start_page(self):
+        # DEV 2026-12-16 (VM check h): Kiwix's start page of the big Wikipedia says "User:The other Kiwix
+        # guy/Landing". Our links open a start page of ours with a search box for that book.
+        self.make("05-wikipedia/wikipedia_en_all_maxi_2026-01.zim")
+        self.make("01-medical/wikipedia_en_medicine_maxi_2026-01.zim")
+        stale = self.out / "start-wikipedia_en_top1m_nopic_2025-01.html"
+        stale.parent.mkdir(parents=True, exist_ok=True)
+        stale.write_text("old")
+        self.build()
+        home, wiki = self.read("index.html"), self.read("wikipedia.html")
+        for page in (home, wiki):
+            self.assertIn('href="/start-wikipedia_en_all_maxi_2026-01.html"', page)
+            self.assertNotIn('href="/kiwix/viewer#wikipedia_en_all_maxi_2026-01"', page)
+        self.assertIn('href="/kiwix/viewer#wikipedia_en_medicine_maxi_2026-01"', self.read("medical.html"))
+        start = self.read("start-wikipedia_en_all_maxi_2026-01.html")
+        self.assertIn('<form class="search" action="/kiwix/search" method="get" role="search">', start)
+        self.assertIn('<input type="hidden" name="books.name" value="wikipedia_en_all_maxi_2026-01">', start)
+        self.assertIn('name="pattern"', start)
+        self.assertIn('href="/kiwix/random?content=wikipedia_en_all_maxi_2026-01"', start)
+        self.assertIn('href="/kiwix/viewer#wikipedia_en_all_maxi_2026-01"', start)
+        self.assertFalse(stale.exists())
+        self.assertFalse((self.out / "start-wikipedia_en_medicine_maxi_2026-01.html").exists())
+
+    def test_tidy_book_names(self):
+        # DEV 2026-12-16 (VM check f, j): wikiHow without Kiwix's slogan, Wikisource without the typo; search.js
+        # gets Kiwix's own title too, to rename the book on its results.
+        tidy = build_pages.tidy_book
+        how = tidy({"name": "wikihow_en_maxi_2023-03", "title": "wikiHow: How-to instructions you can trust.",
+                    "description": ""})
+        self.assertEqual((how["title"], how["description"]), ("wikiHow", "How-to instructions you can trust."))
+        ws = tidy({"name": "wikisource_en_all_maxi_2026-09", "title": "Wikisource",
+                   "description": "Wikisource is an library of public domain texts"})
+        self.assertNotIn("an library", ws["description"])
+        self.make("03-repair/wikihow_en_maxi_2023-03.zim")
+        self.build()
+        data = json.loads(re.search(r'<script id="books" type="application/json">(.*?)</script>',
+                                    self.read("search.html"), re.S).group(1))
+        book = [b for t in data["topics"] for b in t["books"] if b["name"] == "wikihow_en_maxi_2023-03"][0]
+        self.assertEqual(book["kiwixTitle"], "Title of wikihow_en_maxi_2023-03")
 
     def test_distinct_labels(self):
         label = build_pages.distinct_labels
@@ -950,6 +1191,30 @@ console.log(JSON.stringify(out));
         self.assertFalse((self.out / "phone.html").exists())
         self.assertNotIn("Use this on your phone", self.read("index.html"))
 
+    def test_hotspot_problem_notice(self):
+        """DEV A5 2026-12-15: when the hotspot could not start, the home page says why, with the adapter hint."""
+        self.make("01-medical/a.pdf")
+        for status, words in (("no-wifi", "no WiFi that works here"), ("no-ap", "cannot make a hotspot"),
+                              ("failed", "did not start")):
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                home = self.read("index.html")
+                self.assertIn(f'id="hotspot-problem" data-status="{status}"', home)
+                self.assertIn("Phones cannot connect to this laptop:", home)
+                self.assertIn(words, home)
+                self.assertIn("USB WiFi adapter", home)
+        for status in (None, "off", "running"):       # off is the family's choice; running needs no warning
+            with self.subTest(status=status):
+                self.build(hotspot_problem=status)
+                self.assertNotIn("hotspot-problem", self.read("index.html"))
+        self.build(hotspot_ssid="X", hotspot_problem="failed")    # the hotspot runs after all: no warning
+        self.assertNotIn("hotspot-problem", self.read("index.html"))
+        rc = build_pages.main(["--content", str(self.content), "--out", str(self.out), "--hotspot-problem", "no-ap"])
+        self.assertEqual(rc, 0)
+        self.assertIn('data-status="no-ap"', self.read("index.html"))
+        start = (LIB / "start.sh").read_text()
+        self.assertIn('no-wifi|no-ap|failed) args+=(--hotspot-problem "$status")', start)
+
     def test_wifi_name_is_one_setting(self):
         settings = (LIB.parent.parent.parent.parent / "etc" / "emergency-info" / "settings").read_text()
         self.assertRegex(settings, r'(?m)^HOTSPOT_SSID="Emergency-Info"')
@@ -1046,6 +1311,26 @@ console.log(JSON.stringify(out));
         node = shutil.which("node")
         if node:                                       # syntax check where Node.js is installed
             subprocess.run([node, "--check", str(LIB / "search.js")], check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_search_results_tidied(self):
+        # DEV 2026-12-16 (VM check g, "tourniquet"): no disambiguation or category pages; a band, film, song...
+        # after the rest; the book named as on our pages. Asks for 3x the shown results, so 5 are left.
+        code = ("const t=require(process.argv[1]).tidy; const items=JSON.parse(process.argv[2]);"
+                "console.log(JSON.stringify(t(items,{'wikiHow: How-to instructions you can trust.':'wikiHow'})))")
+        items = [{"title": "Tourniquet (band)", "book": "Wikipedia"},
+                 {"title": "Tourniquet (disambiguation)", "book": "Wikipedia"},
+                 {"title": "Category:American law by year", "book": "Wikipedia"},
+                 {"title": "_categories_partials_Category:American_novels_by_year_subcats_1", "book": "Wikipedia"},
+                 {"title": "Tourniquet", "book": "wikiHow: How-to instructions you can trust."},
+                 {"title": "Hair tourniquet", "book": "Wikipedia"}]
+        out = json.loads(subprocess.run(["node", "-e", code, str(LIB / "search.js"), json.dumps(items)],
+                                        check=True, capture_output=True, text=True).stdout)
+        self.assertEqual([(i["title"], i["book"]) for i in out],
+                         [("Tourniquet", "wikiHow"), ("Hair tourniquet", "Wikipedia"),
+                          ("Tourniquet (band)", "Wikipedia")])
+        self.assertIn("pageLength=", (LIB / "search.js").read_text())
+        self.assertIn("var ASK_FOR = PER_TOPIC * 3;", (LIB / "search.js").read_text())
 
     def test_pdf_reader_page_and_script(self):
         # Phones are sent to /pdf.html for PDFs (nginx, phones' server), because many phone browsers

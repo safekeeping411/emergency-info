@@ -146,7 +146,7 @@ for want in splash.png:1920x1080 shutdown.png:1920x1080 grub-background.png:1024
     if [ "$got" = "$size" ]; then ok "branding $f is a ${size} PNG"; else bad "branding $f is '${got:-not a PNG}', wanted $size"; fi
     if grep -q "render $f " "$BR/render.sh"; then ok "render.sh makes $f"; else bad "render.sh does not make $f"; fi
 done
-if grep -q 'Emergency Info' "$BR/emergency-info.svg" && grep -q 'No Internet needed. Everything here is stored on this laptop.' "$BR/emergency-info.svg"; then
+if grep -q 'Emergency Info' "$BR/emergency-info.svg" && grep -q 'Everything here runs from the bootable USB flash drive.' "$BR/emergency-info.svg" && grep -q 'href="app-icon.png"' "$BR/emergency-info.svg"; then
     ok "branding SVG has the home page title and line"
 else
     bad "branding SVG lacks the home page title or line"
@@ -165,6 +165,52 @@ for font in "DejaVu Sans Regular 18:-s 18 -o /tmp/emergency-info-grub-fonts/deja
         bad "GRUB theme font '${font%%:*}' is not made by chroot-setup.sh"
     fi
 done
+# Clock (DEV A1 2026-12-16): the laptop's own time, not New York's (Portugal is a second region), and no time
+# sync that would change the laptop's clock.
+cs="$REPO/phase2/chroot-setup.sh"
+if grep -qxF "printf '0.0 0 0.0\\n0\\nLOCAL\\n' > /etc/adjtime" "$cs" && grep -q '^echo Etc/UTC > /etc/timezone$' "$cs" \
+   && grep -q '^systemctl mask systemd-timesyncd.service$' "$cs" && ! grep -q 'America/New_York' "$cs"; then
+    ok "the clock shows the laptop's own time (hardware clock as local time, no time sync)"
+else
+    bad "chroot-setup.sh does not leave the laptop's clock as it is"
+fi
+# No "Connection Established ... connected to the wifi network Emergency-Info" pop-up when the hotspot starts
+# (DEV VM check 2026-12-16): nm-applet's notifications are off by a schema override that configure compiles.
+ov="$REPO/phase2/rootfs/usr/share/glib-2.0/schemas/90_emergency-info.gschema.override"
+if [ -f "$ov" ] && grep -qx '\[org.gnome.nm-applet\]' "$ov" && grep -qx 'disable-connected-notifications=true' "$ov" \
+   && grep -qx 'disable-disconnected-notifications=true' "$ov" \
+   && grep -q '^glib-compile-schemas /usr/share/glib-2.0/schemas$' "$cs"; then
+    ok "no network pop-ups when the hotspot starts (nm-applet notifications off)"
+else
+    bad "the network icon still pops up 'Connection Established' when the hotspot starts"
+fi
+# Firefox toolbar (DEV VM check 2026-12-16): the extensions (puzzle piece) button hides, as no extension is installed.
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Preferences"]; sys.exit(p["extensions.unifiedExtensions.button.always_visible"]["Value"] is not False)' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox hides the extensions (puzzle piece) button"
+else
+    bad "Firefox still shows the extensions (puzzle piece) button"
+fi
+# ... and draws its tabs in the window's title bar, one row less above the page (DEV VM check 2026-12-16).
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Preferences"]; sys.exit(p["browser.tabs.inTitlebar"]["Value"] != 1)' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox puts its tabs in the title bar"
+else
+    bad "Firefox keeps a separate title bar above its tabs"
+fi
+# ... which under xfwm4 takes Firefox's own (client-side) window decoration (DEV VM check 2026-12-16).
+if grep -q '^MOZ_GTK_TITLEBAR_DECORATION=client firefox ' "$REPO/phase2/rootfs/usr/local/lib/emergency-info/open-home.sh"; then
+    ok "open-home.sh starts Firefox with its own title bar"
+else
+    bad "open-home.sh starts Firefox under xfwm4's title bar"
+fi
+# ... and shows no bookmarks bar: its two links are on the pages themselves (DEV VM check n, 2026-12-16).
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]; sys.exit(p["DisplayBookmarksToolbar"] != "never" or p["Preferences"]["browser.toolbars.bookmarks.visibility"]["Value"] != "never" or any(b["Placement"] == "toolbar" for b in p["Bookmarks"]))' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox shows no bookmarks bar"
+else
+    bad "Firefox still shows the bookmarks bar"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi

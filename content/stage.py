@@ -46,6 +46,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -63,6 +64,7 @@ import fetch  # noqa: E402  pylint: disable=wrong-import-position
 import pdf_index  # noqa: E402  pylint: disable=wrong-import-position
 import progress_log  # noqa: E402  pylint: disable=wrong-import-position
 import map_search  # noqa: E402  pylint: disable=wrong-import-position
+import wikisource_browse  # noqa: E402  pylint: disable=wrong-import-position
 
 GB = 1000 ** 3
 CHECKSUMS = "CHECKSUMS.sha256"
@@ -78,6 +80,13 @@ START_HERE_SRC = Path(__file__).resolve().parent.parent / "usb" / "start-here" /
 # built 2026-12-09); `link` copies it into every staging folder beside START-HERE.pdf.
 PROFILES_PDF = "PROFILES.pdf"
 PROFILES_SRC = Path(__file__).resolve().parent.parent / "usb" / "profiles" / PROFILES_PDF
+# The drive's own icon on Windows and Mac (DEV A3 2026-12-15): `link` copies these from the repo (made by
+# graphics/make_icons.py) to the top of every staging folder and writes autorun.inf beside them. Windows only
+# reads the icon and name lines of autorun.inf on a USB drive (it never starts a program from it).
+DRIVE_ICON_SRC = Path(__file__).resolve().parent.parent / "usb" / "drive-icon"
+DRIVE_ICON_FILES = {"autorun.ico": "autorun.ico", ".VolumeIcon.icns": "VolumeIcon.icns"}   # on the drive: in repo
+AUTORUN_INF = "autorun.inf"
+AUTORUN_TEXT = "[autorun]\r\nicon=autorun.ico\r\nlabel=Emergency Info\r\n"
 # The street map page (Phase 2/3): copied from the repo into 02-maps/viewer/ as real files, beside the
 # MapLibre / pmtiles.js / style files the map-viewer-files item links there, plus maps.json.
 MAP_VIEWER_SRC = Path(__file__).resolve().parent / "map-viewer"
@@ -938,11 +947,13 @@ def link_profile(layout, data, profile, state):
         for it in missing:
             if not is_auto(it):
                 (layout.store / it["id"]).mkdir(parents=True, exist_ok=True)
-                how = f"by hand: run `guide --profile {profile}`"
+                how = f"by hand: run `{full_cmd(layout.root, 'guide', '--profile', profile)}`"
             elif it["id"] in state.data.get("failed", {}):
-                how = f"download failed; run `download` again, or `guide --profile {profile}`"
+                how = (f"download failed; run `{full_cmd(layout.root, 'download', '--profile', profile)}` again "
+                       f"(or make-stick.py, which does it), or fetch it by hand with "
+                       f"`{full_cmd(layout.root, 'guide', '--profile', profile)}`")
             else:
-                how = "run `download`"
+                how = f"run `{full_cmd(layout.root, 'download', '--profile', profile)}`"
             print(f"  {it['id']:<34} {how}")
     write_permissions(content, select_items(data, profile, None))
     write_start_here_lists(content, data, select_items(data, profile, None), layout.store, state)
@@ -954,6 +965,9 @@ def link_profile(layout, data, profile, state):
     if not write_start_here(content, PROFILES_SRC):
         problems.append(f"{PROFILES_SRC} is missing, so {PROFILES_PDF} is not in the staging folder; "
                         "build it with `python3 usb/build_profiles.py` and run `link` again")
+    if not write_drive_icon(content):
+        problems.append(f"{DRIVE_ICON_SRC} is missing its icon files, so the drive gets no icon of its own; "
+                        "make them with `python3 graphics/make_icons.py` and run `link` again")
     rc = write_checksums(state, content)
     for p in problems:
         print(f"WARNING: {p}")
@@ -1022,11 +1036,31 @@ def write_start_here(content, src=None):
     return True
 
 
+def write_drive_icon(content, src=None):
+    """The drive's icon on Windows (autorun.ico named in autorun.inf) and Mac (.VolumeIcon.icns) at the top of
+    the staging folder, as real files (like START-HERE.pdf). Returns False if the repo lacks an icon file."""
+    src = Path(src or DRIVE_ICON_SRC)
+    if not all((src / name).is_file() for name in DRIVE_ICON_FILES.values()):
+        return False
+    for dest_name, name in DRIVE_ICON_FILES.items():
+        dest = content / dest_name
+        if dest.is_symlink():
+            dest.unlink()
+        if not (dest.is_file() and dest.read_bytes() == (src / name).read_bytes()):
+            shutil.copy2(src / name, dest)
+    inf = content / AUTORUN_INF
+    if inf.is_symlink():
+        inf.unlink()
+    if not (inf.is_file() and inf.read_bytes() == AUTORUN_TEXT.encode()):
+        inf.write_bytes(AUTORUN_TEXT.encode())
+    return True
+
+
 def write_map_viewer(content, settings, src=None):
     """Put the street map page into 02-maps/viewer/ (real files copied from content/map-viewer/, so the
     staging folder does not depend on the repo) and write maps.json: the drive's .pmtiles files, the
-    house-number folder's index.json when the profile has one, and the start view (manifest
-    `map_page: start:`). With no map file the page is removed, so the home page does
+    house-number folder's index.json when the profile has one, the start view (manifest
+    `map_page: start:`) and the region buttons (`map_page: jump:`). With no map file the page is removed, so the home page does
     not link a map that cannot show anything. Returns a list of problems."""
     src = Path(src or MAP_VIEWER_SRC)
     dest = content / MAP_VIEWER_DEST
@@ -1058,6 +1092,11 @@ def write_map_viewer(content, settings, src=None):
         config["addresses"] = os.path.relpath(numbers, dest).replace(os.sep, "/")
     if start:
         config["start"] = {"lat": float(start["lat"]), "lon": float(start["lon"]), "zoom": float(start.get("zoom", 9))}
+    # Region buttons beside the search box (map_page `jump`, DEV A1 2026-12-16: US and Portugal).
+    jump = [{"label": str(j["label"]), "lat": float(j["lat"]), "lon": float(j["lon"]), "zoom": float(j.get("zoom", 9))}
+            for j in settings.get("jump") or [] if isinstance(j, dict) and j.get("label")]
+    if jump:
+        config["jump"] = jump
     text = json.dumps(config, indent=1) + "\n"
     cfg = dest / "maps.json"
     if cfg.is_symlink():
@@ -1268,13 +1307,14 @@ def cmd_download(args, dry_run):
             rel = f"{it['id']}/{job.name}" + ("/" if job.folder else "")
             size = job.size or guess
             done = target.is_dir() if job.folder else (target.is_file() and state.cached_hash(target) is not None)
+            rebuild = folder_stale(job, target)
             part = lay.partial / it["id"] / (job.name + ".part")
             have = partial_bytes(part)
-            remaining = 0 if target.exists() else max(size - have, 0)
+            remaining = 0 if target.exists() and not rebuild else max(size - have, 0)
             item_size[it["id"]] = item_size.get(it["id"], 0) + size
             to_fetch += remaining
-            status = "in store" if done else ("in store, will verify" if target.exists()
-                                              else (f"resume at {gb(have)}" if have else "download"))
+            status = (f"in store, build again ({rebuild})" if rebuild else "in store" if done else
+                      ("in store, will verify" if target.exists() else (f"resume at {gb(have)}" if have else "download")))
             print(f"  {it['id']:<34} {gb(size):>9}  {status:<22} {dest_of(it)}/{job.name}")
             jobs.append((it, job, target, rel, size, part))
         if rule_type(it) == "kiwix":
@@ -1311,7 +1351,7 @@ def cmd_download(args, dry_run):
         else:
             die(msg, 2)
     if manual:
-        print(f"{len(manual)} items must be fetched by hand; {guide_hint(data, profiles, manual)} "
+        print(f"{len(manual)} items must be fetched by hand; {guide_hint(data, profiles, manual, lay.root)} "
               "walks you through them.")
     if dry_run:
         if hand:
@@ -1364,7 +1404,7 @@ def cmd_download(args, dry_run):
         for item_id, err in failures:
             print(f"  {item_id}: {err}")
         failed = [it for it in auto if it["id"] in failed_ids]
-        print(f"If a site keeps refusing, {guide_hint(data, profiles, failed)} shows how to fetch it by hand.")
+        print(f"If a site keeps refusing, {guide_hint(data, profiles, failed, lay.root)} shows how to fetch it by hand.")
         return 1
     return rc
 
@@ -1402,9 +1442,22 @@ PHASES = {}
 HASHED = {}                                  # thread id -> (bytes hashed so far, file size), set by sha256_file
 
 
+def folder_bytes(folder):
+    """Real bytes of every file under folder (0 if it is missing); files that vanish meanwhile count 0."""
+    total = 0
+    for top, _dirs, files in os.walk(folder):
+        for name in files:
+            with contextlib.suppress(OSError):
+                total += os.lstat(os.path.join(top, name)).st_blocks * 512
+    return total
+
+
 def set_phase(text):
     PHASES[threading.get_ident()] = (text, time.monotonic())
     progress_log.log("stage.py", f"  {threading.current_thread().name}: {text}")
+
+
+fetch.PHASE_HOOK = lambda text: set_phase(f"fetch: {text}")
 
 
 def fetch_one(state, it, job, target, rel, part, quiet, planned, failures, hand, dead):
@@ -1467,11 +1520,16 @@ def fetch_parallel(state, jobs, workers, planned, failures, hand, dead):
         for n, (tid, start, rel, size, part) in sorted(running.items()):
             phase, since = PHASES.get(tid, ("starting", start))
             line = f"  {n + 1}/{len(jobs)} {rel}: {phase.split(': ', 1)[-1]}; {progress_log.elapsed(now - start)} so far"
-            if "downloading" in phase:
-                try:
-                    have = part.stat().st_blocks * 512           # real bytes (aria2c may reserve the full size)
-                except OSError:
-                    have = 0
+            watch = jobs[n][1].watch if " building in " in phase else None
+            if "downloading" in phase or watch:
+                if watch:                    # kolibri2zim: the bytes in its work folder (DEV 2026-12-15: "0 B")
+                    have = folder_bytes(watch)
+                    part = watch
+                else:
+                    try:
+                        have = part.stat().st_blocks * 512       # real bytes (aria2c may reserve the full size)
+                    except OSError:
+                        have = 0
                 last = seen.get(part)
                 rate = (have - last[0]) / (now - last[1]) if last and now > last[1] else 0
                 seen[part] = (have, now)
@@ -1527,11 +1585,16 @@ def union_items(data, profiles, only):
     return [it for it in data["items"] if it["id"] in wanted]
 
 
-def guide_hint(data, profiles, items):
-    """`guide --profile P` for each profile that holds one of `items` (guide takes one profile)."""
+def full_cmd(root, *rest):
+    """A stage.py command line to copy and paste as it is (DEV 2026-12-15: "`download` again" was not enough)."""
+    return shlex.join(["python3", str(Path(__file__).resolve()), "--root", str(root), *rest])
+
+
+def guide_hint(data, profiles, items, root):
+    """The `guide --profile P` command for each profile that holds one of `items` (guide takes one profile)."""
     ids = {it["id"] for it in items}
     hit = [p for p in profiles if ids & {it["id"] for it in select_items(data, p, None)}] or profiles[:1]
-    return " then ".join(f"`guide --profile {p}`" for p in hit)
+    return " then ".join(f"`{full_cmd(root, 'guide', '--profile', p)}`" for p in hit)
 
 
 def job_hand_step(job, error):
@@ -1552,20 +1615,36 @@ def job_hand_step(job, error):
     return step
 
 
+def folder_stale(job, target):
+    """Why a folder already in the store must be built again (its job's `stale` check), or ""."""
+    if not (job.folder and job.stale and target.is_dir()):
+        return ""
+    return job.stale(target) or ""
+
+
 def stage_one(state, it, job, target, rel, part, quiet):
     """Make one Job's file (or folder) in the store: download/print/extract into work/partial/, check it,
     then move it into downloads/<id>/."""
     if job.folder:
-        if target.is_dir():
+        rebuild = folder_stale(job, target)
+        if target.is_dir() and not rebuild:
             print("  already in the store")
         else:
+            if rebuild:
+                print(f"  in the store, building it again: {rebuild}")
+            set_phase(f"{rel}: building" + (f" ({job.note})" if job.note else ""))
             job.make(part, quiet)
             target.parent.mkdir(parents=True, exist_ok=True)
+            if rebuild:                       # the new folder is complete; only now drop the old one
+                shutil.rmtree(target)
             os.replace(part, target)
             print(f"  unpacked into downloads/{rel}" + (f" ({job.note})" if job.note else ""))
         with state.lock:
-            state.data["files"].setdefault(rel, {"url": job.url, "sha256": None,
-                                                 "checked_against": job.note or "none"})
+            entry = {"url": job.url, "sha256": None, "checked_against": job.note or "none"}
+            if rebuild:
+                state.data["files"][rel] = entry
+            else:
+                state.data["files"].setdefault(rel, entry)
         return
     expected = job.expected
     if target.exists():
@@ -1583,8 +1662,12 @@ def stage_one(state, it, job, target, rel, part, quiet):
         else:
             if job.note:
                 print(f"  {job.note}")
-            set_phase(f"{rel}: downloading into work/partial/{part.name}"
-                      + (f" ({progress_log.size(job.size)})" if job.size else ""))
+            if job.watch:                    # built in its own work folder; the .part file comes at the end
+                set_phase(f"{rel}: building in {job.watch} (the files it fetches land there; the finished file "
+                          "comes at the end)")
+            else:
+                set_phase(f"{rel}: downloading into work/partial/{part.name}"
+                          + (f" ({progress_log.size(job.size)})" if job.size else ""))
             job.make(part, quiet)
         if (job.pdf if rule_type(it) == "fetch" else it.get("format") == "PDF"):
             with open(part, "rb") as f:
@@ -1662,7 +1745,7 @@ def cmd_index(args):
             rc = 1
             continue
         print(f"\nIndexing the PDFs of {profile} ({content})")
-        progress_log.log("stage.py", f"index {profile}: PDF text ZIMs (step 1 of 3)")
+        progress_log.log("stage.py", f"index {profile}: PDF text ZIMs (step 1 of 4)")
         try:
             summary = pdf_index.index_profile(content, data.get("folders") or {}, select_items(data, profile, None),
                                               lay.root / "work", lambda p: hash_with_cache(state, p), found,
@@ -1682,10 +1765,13 @@ def cmd_index(args):
         total = sum(i["size"] for i in summary.values())
         print(f"  Total PDF text ZIMs for {profile}: {total / 1e6:.1f} MB")
         if not args.no_maps:
-            progress_log.log("stage.py", f"index {profile}: street map search (step 2 of 3)")
+            progress_log.log("stage.py", f"index {profile}: street map search (step 2 of 4)")
             rc |= index_maps(content, args, profile, data["profiles"][profile].get("street_search") or [],
                              lay.root / "work" / "map-search" / profile)
-        progress_log.log("stage.py", f"index {profile}: CHECKSUMS.sha256 (step 3 of 3)")
+        progress_log.log("stage.py", f"index {profile}: Browse Wikisource list (step 3 of 4)")
+        rc |= index_wikisource(content, args, profile,
+                               str((data.get("folders") or {}).get("wikipedia") or "05-wikipedia/").strip("/"))
+        progress_log.log("stage.py", f"index {profile}: CHECKSUMS.sha256 (step 4 of 4)")
         rc |= write_checksums(state, content, args.jobs)
         state.save()
         progress_log.log("stage.py", f"index {profile}: done")
@@ -1718,6 +1804,96 @@ def index_maps(content, args, profile, street_search, cache):
     return 0
 
 
+def index_wikisource(content, args, profile, folder):
+    """The Browse Wikisource list for one profile (content/wikisource_browse.py): only the authors and works in
+    this profile's Wikisource ZIM. Nothing to do without the item or the ZIM."""
+    try:
+        info = wikisource_browse.index_profile(content, folder, log=say, force=args.force)
+    except (OSError, ValueError, RuntimeError) as e:
+        print(f"WARNING: Browse Wikisource list not built for {profile}: {e}")
+        return 1
+    if info is None:
+        return 0
+    print(f"  {folder}/{wikisource_browse.FOLDER}/{wikisource_browse.FILTERED}: {info['cats']} of {info['all_cats']} "
+          f"categories, {info['pages']} of {info['all_pages']} authors and works are in {info['zim']}"
+          f"{'' if info['built'] else ' (unchanged)'}")
+    return 0
+
+
+VERIFY_EVERY = 30          # seconds between whole-job progress lines while verify_folder hashes (DEV 2026-12-15)
+
+
+class VerifyProgress:
+    """Whole-job progress while verify_folder hashes (DEV 2026-12-15): every VERIFY_EVERY seconds one line on
+    the terminal and in the progress log with files done of total, GB done of total with a percent, the speed
+    over the last interval, the time so far and an estimate of the time left (from the average speed so far).
+    Bytes count finished files plus how far each file being read has got (HASHED)."""
+
+    def __init__(self, files, total, out=True, every=None):
+        self.files, self.total, self.out = files, total, out
+        self.every = VERIFY_EVERY if every is None else every
+        self.done_files = self.done_bytes = 0
+        self.lock = threading.Lock()
+        self.start = self.last_time = time.monotonic()
+        self.last_bytes = 0
+        self.stop_event = threading.Event()
+        self.thread = None
+
+    def file_done(self, size):
+        with self.lock:
+            self.done_files += 1
+            self.done_bytes += size
+
+    def bytes_read(self):
+        with self.lock:
+            done = self.done_bytes
+        return min(self.total, done + sum(got for got, _ in list(HASHED.values())))
+
+    def line(self, now=None, final=False):
+        now = time.monotonic() if now is None else now
+        got = self.total if final else self.bytes_read()
+        took = now - self.start
+        share = 100 * got / self.total if self.total else 100
+        text = (f"progress: {self.done_files} of {self.files} files, {progress_log.size(got)} of "
+                f"{progress_log.size(self.total)} ({share:.0f}%)")
+        if final:
+            rate = got / took if took > 0 else 0
+            return text + f", {progress_log.size(rate)}/s on average, took {progress_log.elapsed(took)}"
+        span = now - self.last_time
+        rate_now = (got - self.last_bytes) / span if span > 0 else 0
+        self.last_time, self.last_bytes = now, got
+        text += f", {progress_log.size(rate_now)}/s now, {progress_log.elapsed(took)} so far"
+        average = got / took if took > 0 else 0
+        if average > 0 and got < self.total:
+            text += f", about {progress_log.elapsed((self.total - got) / average)} left"
+        return text
+
+    def say(self, text):
+        if self.out:
+            print(f"  {text}", flush=True)
+        progress_log.log("stage.py", f"  checksums {text}")
+
+    def _run(self):
+        while not self.stop_event.wait(self.every):
+            try:
+                self.say(self.line())
+            except Exception as e:             # pylint: disable=broad-except  # progress must never stop a check
+                progress_log.log("stage.py", f"  (checksum progress failed: {e})")
+
+    def __enter__(self):
+        self.say(f"{self.files} files, {progress_log.size(self.total)} to read; a progress line every "
+                 f"{self.every:g} seconds (files, GB, speed, time so far and left)")
+        self.thread = threading.Thread(target=self._run, name="verify-progress", daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop_event.set()
+        self.thread.join(timeout=5)
+        if exc[0] is None:
+            self.say(self.line(final=True))
+
+
 def verify_folder(root, progress=True, only=None, jobs=None):
     """Re-hash every file listed in root/CHECKSUMS.sha256 (no cache; follows symlinks). Read-only.
 
@@ -1726,6 +1902,8 @@ def verify_folder(root, progress=True, only=None, jobs=None):
     With only (a set of relative paths), every listed file must still be there, but only those in
     the set are re-hashed (make-stick --practice on a kept image: the files rsync copied).
     jobs: files hashed at once (default every processor core, DEV A1 2026-12-13; 1 = one by one).
+    progress: print a whole-job progress line every VERIFY_EVERY seconds (VerifyProgress); the progress log
+    gets the lines either way when it is on.
     Used by `verify` here and by usb/self_test.py.
     """
     listing = root / CHECKSUMS
@@ -1734,21 +1912,28 @@ def verify_folder(root, progress=True, only=None, jobs=None):
     jobs = DEFAULT_JOBS if jobs is None else max(1, jobs)
     to_hash = [(n, entry[1]) for n, entry in enumerate(entries, 1) if len(entry) == 2
                and (only is None or entry[1] in only) and (root / entry[1]).is_file()]
+    sizes = {}
+    for n, rel in to_hash:
+        try:
+            sizes[n] = (root / rel).stat().st_size
+        except OSError:
+            sizes[n] = 0
     digests = {}
-    done = 0
 
     def one(task):
         try:
             return task[0], sha256_file(root / task[1])
         except OSError as err:
             return task[0], err
+    meter = VerifyProgress(len(to_hash), sum(sizes.values()), out=progress)
     pool = ThreadPoolExecutor(max_workers=min(jobs, len(to_hash))) if jobs > 1 and len(to_hash) > 1 else None
     try:
-        for n, digest in (pool.map(one, to_hash) if pool else map(one, to_hash)):
-            digests[n] = digest
-            done += 1
-            if progress and done % 25 == 0:
-                print(f"  {done}/{len(to_hash)} checked", flush=True)
+        with meter:
+            # as_completed, not map: a finished file counts at once, even behind a big one still being read
+            for n, digest in (f.result() for f in as_completed([pool.submit(one, t) for t in to_hash])) \
+                    if pool else map(one, to_hash):
+                digests[n] = digest
+                meter.file_done(sizes[n])
     finally:
         if pool:
             pool.shutdown(wait=True, cancel_futures=True)
@@ -2808,7 +2993,7 @@ def main(argv=None):
     p = sub.add_parser("index", help="make the PDFs searchable (a PDF text ZIM per category) and the street map (place names); after download")
     p.add_argument("--profile", required=True, help="usb64, usb128, usb256, usb512, usb1tb or all")
     p.add_argument("--no-ocr", action="store_true", help="do not OCR scanned pages (faster; they stay unsearchable)")
-    p.add_argument("--force", action="store_true", help="rebuild every ZIM (and the map search) even if nothing changed")
+    p.add_argument("--force", action="store_true", help="rebuild every ZIM, the map search and the Wikisource list even if nothing changed")
     p.add_argument("--no-maps", action="store_true", help="skip the street map place-name search")
     jobs_opt(p, "PDFs read, OCR pages and map files")
     p = sub.add_parser("link", help="rebuild a profile's links and CHECKSUMS.sha256 from the store (offline)")

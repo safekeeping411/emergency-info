@@ -97,6 +97,42 @@ class Cleaning(unittest.TestCase):
         self.assertEqual(A.street_key("Route 9"), "9")
 
 
+class PortugalCleaning(unittest.TestCase):
+    """Portugal's list (INE through OpenAddresses, DEV A1 2026-12-16): all capitals, short forms, no linking words."""
+
+    def test_street_names_written_out(self):
+        self.assertEqual(A.clean_street_pt("R DR MANUEL LOUZADA"), "Rua Doutor Manuel Louzada")
+        self.assertEqual(A.clean_street_pt("URB S JOAO"), "Urbanização São Joao")
+        self.assertEqual(A.clean_street_pt("AV 25 DE ABRIL"), "Avenida 25 de Abril")
+        self.assertEqual(A.clean_street_pt("R N SRA DA PIEDADE"), "Rua Nossa Senhora da Piedade")
+        self.assertEqual(A.clean_street_pt("LG D PEDRO V"), "Largo Dom Pedro V")
+        self.assertEqual(A.clean_street_pt("R"), "R", "a one-word name is kept")
+        # The US rules leave "R" and "S" as they are, which the page's typed "Rua" / "Sao" would not find.
+        self.assertEqual(A.clean_street("URB S JOAO"), "Urb S Joao")
+
+    def test_city_state_and_key(self):
+        self.assertEqual(A.clean_city_pt("VENTOSA DO BAIRRO"), "Ventosa do Bairro")
+        self.assertEqual(A.state_of_source("pt/countrywide"), "PT")
+        # Filed under the same word whether typed in full or as on the signs (search.js streetKey).
+        for typed in ("Rua das Flores", "R Flores", "R. das Flores"):
+            self.assertEqual(A.street_key(typed), "flores", typed)
+        self.assertEqual(A.street_key(A.clean_street_pt("R DR NOBREGA ARAUJO")), A.street_key("Rua Dr Nobrega Araujo"))
+        self.assertEqual(A.street_key(A.clean_street_pt("URB S JOAO")), A.street_key("Urbanizacao Sao Joao"))
+
+    def test_lookup_without_the_linking_words(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        pt = oa_file(tmp / "pt.geojson.gz", [
+            feature("12", "R FLORES", "LISBOA", -9.1393, 38.7105),
+            feature("", "R FLORES", "LISBOA", -9.1394, 38.7106),                # no number: left out (1 in 3 rows)
+            feature("7", "R DR MANUEL LOUZADA", "MEALHADA", -8.4500, 40.3800),
+        ])
+        A.build([(pt, "PT", "pt/countrywide")], tmp / "hn", tmp / "work", log=lambda *_: None)
+        hit = A.lookup(tmp / "hn", "12", "Rua das Flores", "Lisboa", "PT")
+        self.assertEqual(hit[0][:4], ("12", "Rua Flores", "Lisboa", "PT"))
+        self.assertEqual(A.lookup(tmp / "hn", "7", "R Dr Manuel Louzada", "Mealhada")[0][1], "Rua Doutor Manuel Louzada")
+
+
 class Writer(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -211,6 +247,34 @@ class Build(unittest.TestCase):
             A.build([(empty, "NJ", "x")], self.tmp / "none", self.tmp / "w2", log=lambda *_: None)
         self.assertFalse((self.tmp / "none").exists())
 
+    def test_source_without_numbers_leaves_its_state_out(self):
+        # us/de/statewide's 2026-12-11 run has no house numbers at all: index.json must not list DE, so the
+        # page says "House numbers for Delaware are not on this drive" instead of "number not in the list".
+        de = oa_file(self.tmp / "de.geojson.gz", [feature("", "MAIN ST", "Dover", -75.52, 39.158)])
+        nj = oa_file(self.tmp / "nj2.geojson.gz", [feature("12", "MAIN ST", "Sampleton", -75.12, 39.926)])
+        logged = []
+        info = A.build([(nj, "NJ", "us/nj/statewide"), (de, "DE", "us/de/statewide")], self.tmp / "nd",
+                       self.tmp / "w3", log=logged.append)
+        self.assertEqual(info["states"], ["NJ"])
+        self.assertEqual(json.loads((self.tmp / "nd" / "index.json").read_text())["states"], ["NJ"])
+        self.assertTrue(any("WARNING: us/de/statewide has no usable address" in m for m in logged), logged)
+
+
+class ManifestSources(unittest.TestCase):
+    def test_ten_states_portugal_and_no_numberless_delaware_file(self):
+        import yaml
+        data = yaml.safe_load((REPO / "content" / "manifest.yaml").read_text())
+        item = next(it for it in data["items"] if it["id"] == "map-house-numbers")
+        names = [str(n) for f in item["latest_rule"]["files"] for n in f["openaddresses"]]
+        states = {A.state_of_source(n) for n in names}
+        self.assertEqual(states, {"NJ", "PA", "NY", "ME", "CT", "DE", "MD", "MA", "NH", "VT", "PT"})
+        self.assertIn("pt/countrywide", names)          # Portugal, DEV A1 2026-12-16
+        self.assertNotIn("usb64", item["profiles"])     # usb128 and up, like the US (DEV A1 2026-12-16)
+        # us/de/statewide's 2026-12-11 run has no house numbers (checked 2026-12-15): the counties instead.
+        self.assertNotIn("us/de/statewide", names)
+        self.assertEqual(sorted(n for n in names if n.startswith("us/de/")),
+                         ["us/de/kent", "us/de/new_castle", "us/de/sussex"])
+
 
 class MapPageFiles(unittest.TestCase):
     """The house-number folder is drawn over the street map, not taken for one of its map files."""
@@ -238,7 +302,7 @@ class MapPageFiles(unittest.TestCase):
         self.assertIn('minzoom: 17', js)
         self.assertIn('"source-layer": "addresses"', js)
         self.assertIn("layers: [...shapes, ...numbers, ...labels]", js)
-        self.assertIn("buildStyle(base, details, terrain, modeById(id), houses)", js, "kept when the background changes")
+        self.assertIn("buildStyle(base, details, terrains, modeById(id), houses)", js, "kept when the background changes")
         # loadRows(file, dir, parse) has more arguments since the house files: Array.map would pass the index
         # as the folder ("search file missing: s-ma.tsv.gz", seen in the first screenshot run).
         self.assertNotIn(".map(loadRows)", js)
@@ -290,6 +354,25 @@ class OpenAddressesFetch(unittest.TestCase):
         self.assertNotIn("geojson", (self.content() / stage.CHECKSUMS).read_text(), "sources stay off the drive")
         self.assertIn("house-numbers/index.json", (self.content() / stage.CHECKSUMS).read_text())
 
+    def test_added_state_builds_the_folder_again(self):
+        # 2026-12-15: CT, DE, MD, MA, NH and VT joined the item. Before, a house-numbers folder already in
+        # the store was kept ("already in the store"), so the new states never reached DEV's drive.
+        self.oa_item(["us/nj/statewide"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        folder = self.store("map-house-numbers", "house-numbers")
+        self.assertEqual(json.loads((folder / "index.json").read_text())["states"], ["NJ"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("already in the store", out, "same sources: not built again")
+        self.oa_item(["us/nj/statewide", "us/ny/statewide"])
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("build again (new sources: us/ny/statewide)", out)
+        idx = json.loads((folder / "index.json").read_text())
+        self.assertEqual(idx["states"], ["NJ", "NY"])
+        self.assertFalse(folder.with_name("house-numbers.part").exists())
+
     def test_unknown_source_is_a_guide_step(self):
         self.oa_item(["us/nj/statewide", "us/zz/statewide"])
         rc, out = self.run_stage("download", "--quiet")
@@ -332,6 +415,65 @@ out.notes = {
 out.label = [S.kindLabel("address"), S.zoomFor("address"), S.houseNumber("12 b")];
 console.log(JSON.stringify(out));
 """
+
+
+PT_NODE_TEST = r"""
+import * as S from %(search)s;
+import fs from "fs";
+import zlib from "zlib";
+const dir = %(dir)s;
+const index = JSON.parse(fs.readFileSync(dir + "/index.json", "utf8"));
+const read = (files) => files.flatMap((f) => S.parseHouseRows(zlib.gunzipSync(fs.readFileSync(dir + "/" + f)).toString()));
+const lisboa = [{ name: "Lisboa", kind: "city", lat: 38.7105, lon: -9.1393, state: "PT" }];
+const out = {};
+for (const q of ["Rua das Flores 12, Lisboa", "R. Flores, 12, Lisboa", "Rua das Flores 12, Lisboa, Portugal",
+                 "Rua Doutor Manuel Louzada 7, Mealhada", "R Dr Manuel Louzada 7, Mealhada", "Rua das Flores 14, Lisboa"]) {
+  const a = S.parseAddress(q);
+  const h = S.houseSearch(read(S.houseShardFiles(a, index)), a, /lisboa/i.test(q) ? lisboa : [], null);
+  out[q] = { found: h ? h.found : null, name: h ? h.hit.name : null, where: h ? S.whereText(h.hit) : null };
+}
+out.states = index.states;
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class PortugalHouseSearchInNode(unittest.TestCase):
+    """Portuguese addresses on the page (DEV A1 2026-12-16): "Rua das Flores 12, Lisboa" finds INE's "R FLORES" 12."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        pt = oa_file(cls.tmp / "pt.geojson.gz", [
+            feature("12", "R FLORES", "LISBOA", -9.1393, 38.7105),
+            feature("16", "R FLORES", "LISBOA", -9.1391, 38.7106),
+            feature("7", "R DR MANUEL LOUZADA", "MEALHADA", -8.4500, 40.3800),
+        ])
+        nj = oa_file(cls.tmp / "nj.geojson.gz", [feature("12", "FLORES AVE", "SAMPLETON", -75.12, 39.926)])
+        folder = cls.tmp / "hn"
+        A.build([(nj, "NJ", "us/nj/statewide"), (pt, "PT", "pt/countrywide")], folder, cls.tmp / "work",
+                log=lambda *_: None)
+        script = cls.tmp / "t.mjs"
+        script.write_text(PT_NODE_TEST % {"search": json.dumps((VIEWER / "search.js").as_uri()),
+                                          "dir": json.dumps(str(folder))})
+        r = subprocess.run([NODE, str(script)], capture_output=True, text=True, check=False)
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        cls.out = json.loads(r.stdout)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_portuguese_addresses(self):
+        o = self.out
+        self.assertEqual(o["states"], ["NJ", "PT"])
+        for q in ("Rua das Flores 12, Lisboa", "R. Flores, 12, Lisboa", "Rua das Flores 12, Lisboa, Portugal"):
+            self.assertEqual((o[q]["found"], o[q]["name"], o[q]["where"]), (True, "12 Rua Flores", "Lisboa, PT"), q)
+        for q in ("Rua Doutor Manuel Louzada 7, Mealhada", "R Dr Manuel Louzada 7, Mealhada"):
+            self.assertEqual(o[q]["name"], "7 Rua Doutor Manuel Louzada", q)
+        self.assertFalse(o["Rua das Flores 14, Lisboa"]["found"])
+        self.assertIn(o["Rua das Flores 14, Lisboa"]["name"], ("12 Rua Flores", "16 Rua Flores"), "the nearest number")
 
 
 @unittest.skipUnless(NODE, "node is not installed")

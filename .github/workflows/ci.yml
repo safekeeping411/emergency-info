@@ -84,6 +84,9 @@ jobs:
       - name: PROFILES.pdf up to date with the manifest (rebuild with python3 usb/build_profiles.py)
         run: python3 usb/build_profiles.py --check
 
+      - name: START-HERE.pdf up to date with its Markdown and CSS (rebuild with bash usb/build-start-here.sh)
+        run: bash usb/build-start-here.sh --check
+
   usb:
     name: USB and Phase 2 build scripts
     runs-on: ubuntu-latest
@@ -131,12 +134,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with:
-          apt: gdisk exfatprogs exfat-fuse fdisk dosfstools mtools e2fsprogs rsync poppler-utils
+          apt: gdisk exfatprogs exfat-fuse fdisk dosfstools mtools e2fsprogs rsync poppler-utils zstd
 
       - name: make-stick.py practice and real-drive flows (sparse images on loop devices, never a real disk)
         run: |
           sudo venv/bin/python -m unittest discover -s tests -p 'test_make_stick.py' -v
           sudo venv/bin/python -m unittest discover -s tests -p 'test_write_image.py' -v
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_probe_drive.py' -v
+          sudo venv/bin/python -m unittest discover -s tests -p 'test_archive_image.py' -v
 
   rootless:
     name: rootless make-stick (podman, no sudo)
@@ -172,7 +177,7 @@ jobs:
           # The same tools the one-job CI had installed by the time this step ran.
           apt: >-
             gdisk exfatprogs exfat-fuse fdisk poppler-utils rsync zim-tools tesseract-ocr aria2
-            xorriso squashfs-tools dosfstools mtools e2fsprogs nginx-core nftables
+            xorriso squashfs-tools dosfstools mtools e2fsprogs nginx-core nftables zstd
 
       - name: Staging script tests (offline, local web server)
         run: python3 -m unittest discover -s tests -v

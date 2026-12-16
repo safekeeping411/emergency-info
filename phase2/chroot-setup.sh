@@ -157,9 +157,18 @@ systemctl enable emergency-info-embed.service
 # casper-md5check checks an ISO's md5sum.txt, which the drive does not have; it only reports a failure.
 systemctl mask casper-md5check.service
 
-# Clock: the household is in New Jersey.
-ln -sf /usr/share/zoneinfo/America/New_York /etc/localtime
-echo America/New_York > /etc/timezone
+# Clock: show the laptop's own time (DEV A1 2026-12-16, with Portugal as a second region; it was New York
+# time). The hardware clock is read as local time under the UTC zone, so the screen shows whatever the
+# laptop's clock says: local time on most Windows laptops, wherever they are; UTC on Macs and Linux
+# laptops [GUESS: check in the VM and on a real laptop]. No time sync, so the laptop's clock is never changed.
+ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+echo Etc/UTC > /etc/timezone
+printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+systemctl mask systemd-timesyncd.service
+
+# Desktop defaults from phase2/rootfs/usr/share/glib-2.0/schemas/90_emergency-info.gschema.override (no network
+# pop-ups when the hotspot starts).
+glib-compile-schemas /usr/share/glib-2.0/schemas
 
 # ---- boot splash, boot menu fonts, initrd (pictures from phase2/branding/) ---------------------
 # Our Plymouth theme (phase2/rootfs/usr/share/plymouth/themes/emergency-info/) replaces mint-logo, for

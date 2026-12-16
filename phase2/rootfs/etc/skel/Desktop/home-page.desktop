@@ -3,5 +3,5 @@ Type=Application
 Name=Home page
 Comment=Open the emergency information home page
 Exec=/usr/local/lib/emergency-info/open-home.sh
-Icon=go-home
+Icon=/usr/share/pixmaps/emergency-info.png
 Terminal=false

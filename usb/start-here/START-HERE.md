@@ -16,14 +16,13 @@ This drive holds offline guides for when there is **no Internet**: medical help,
 food and water, and Wikipedia. It is for our household only.
 
 <div class="box warn">
-**In a medical emergency, call 911 first if any phone works.** These guides help when help is far away.
+**In a medical emergency, call 911 first if any phone works (112 in Portugal).** These guides help when help is far away.
 They do not replace a doctor.
 </div>
 
 <div class="box">
-**What works today:** plug the drive into a laptop and open the files (steps below).
-**Coming later:** starting a laptop *from* this drive straight into a home page, and a WiFi hotspot so
-phones can read it too. Until then, use the steps on this page.
+**Two ways to use this drive:** plug it into any laptop and open the files (step 1), or start a laptop
+*from* this drive (step 4) for a home page that phones and tablets can use too, over the laptop's own WiFi.
 </div>
 
 ## 1. Open the drive
@@ -98,7 +97,7 @@ Organic Maps on a phone for streets and directions.
 
 <div class="box">
 **This drive can start most laptops straight into the "Emergency Info" home page.** Nothing on the
-laptop's own disk is changed. (Sharing it to phones over WiFi comes later.)
+laptop's own disk is changed. Phones can use it too (end of this step).
 </div>
 
 **Which laptops:** most Windows and Linux laptops with Intel or AMD chips made since about 2013 (the
@@ -121,30 +120,27 @@ over and over** right away. Pick the entry with "USB" or the drive's brand name.
 |------|----------|--------|
 | Dell | F12 | F2 |
 | HP | Esc, then F9 | Esc, then F10 |
-| Lenovo | F12 (ThinkPad: Enter, then F12), or the tiny Novo button | F1 or F2 |
+| Lenovo | F12, Novo button, or (ThinkPad) Enter then F12 | F1 or F2 |
 | Acer | F12 (may need turning on in setup first) | F2 |
 | ASUS | Esc | F2 |
 | Toshiba / Dynabook | F12 | F2 |
 | MSI | F11 | Delete |
 | Samsung | F2 or Esc | F2 |
-| Microsoft Surface | Hold **Volume Down**, press and release power | Hold **Volume Up** + power |
+| Microsoft Surface | Hold **Volume Down** + power | Hold **Volume Up** + power |
 | Mac with Intel chip | Hold **Option** while it starts, pick **EFI Boot** | (see note) |
 
-If the laptop starts Windows instead, try again and tap the key sooner, or try Esc, F12, F10, F9, F2.
-Pick the entry that starts with **UEFI:**, if there is one.
+Windows starts instead? Tap the key sooner, or try Esc, F12, F10, F9, F2. Pick a **UEFI:** entry if there is one.
 
 **Secure Boot:** this drive does **not** work with Secure Boot on. If you see a "Secure Boot" or
 "security violation" message: go to the **setup screen** (key in the table), find **Secure Boot**
 (usually under *Boot* or *Security*), set it to **Disabled**, then press **F10** to save and restart.
 Some laptops (often Acer) only allow this after you set a setup password; write it down below.
 
-**It skips the drive and starts Windows, with no message?** On an older laptop (Windows 7 or earlier)
-whose setup screen's *Boot* page is only a list of devices: move the USB drive (often called **USB HDD**)
-to the top of that list, then press **F10** to save and restart. On other laptops check in the **setup
-screen**, in this order: **Secure Boot** is *Disabled*; **Fast Boot** is *Disabled*; **USB boot** is
-*Enabled*. If the boot menu lists the drive twice (**UEFI:** and **USB HDD**), try the other one. Then try
-a USB port on the laptop itself, not a hub. Still no luck: use another laptop, or open the files as in
-step 1.
+**It skips the drive and starts Windows, with no message?** In the **setup screen**, set **Secure Boot**
+and **Fast Boot** to *Disabled* and **USB boot** to *Enabled*. On an older laptop (Windows 7 or earlier) whose
+*Boot* page is only a list of devices, move the USB drive (**USB HDD**) to the top of that list. Press **F10**
+to save. If the boot menu lists the drive twice (**UEFI:** and **USB HDD**), try the other one; try a USB port
+on the laptop itself, not a hub. Still no luck: use another laptop, or open the files as in step 1.
 <!-- 2026-12-06: the drive also has legacy BIOS boot code (phase2/write-tail.sh); boot mode UEFI, "Legacy
 only" and "CSM only" all start it. GUESS until DEV's Acer Aspire 5349 (2011) test. -->
 
@@ -154,13 +150,17 @@ only" and "CSM only" all start it. GUESS until DEV's Acer Aspire 5349 (2011) tes
 look it up without Internet.
 </div>
 
-**Intel Macs from 2018 to 2020** block USB drives by default. To allow them: start while holding
-**Command + R**, then *Utilities > Startup Security Utility* > allow booting from external media,
-and set *Secure Boot* to *No Security*. This needs a Mac administrator password.
+**Intel Macs from 2018 to 2020:** start holding **Command + R**, open *Utilities > Startup Security
+Utility*, allow booting from external media and set *Secure Boot* to *No Security* (Mac admin password).
 
 <!-- GUESS: T2-chip Macs need "Allow booting from external media" plus "No Security" (or Medium) to boot
-an unsigned Linux; may also lack WiFi drivers in Phase 3. Phase 3 note from PLAN.md: some laptop WiFi
-chips cannot run a hotspot; a USB WiFi adapter is the fallback. -->
+an unsigned Linux; may also lack WiFi drivers for the hotspot. -->
+
+**Phones and tablets:** join the laptop's open WiFi **Emergency-Info** (choose **stay connected** if it
+says "no Internet"), then open **info.lan**; or scan the two codes under **Phone** on the home page. **No
+Phone button, or a yellow "Phones cannot connect" box?** Plug in a USB WiFi adapter that can make a hotspot
+("AP mode") and restart, or use another laptop.
+<!-- WiFi name, address and 10.42.0.1 are the defaults in phase2/rootfs/etc/emergency-info/settings. -->
 
 <div class="page-break"></div>
 

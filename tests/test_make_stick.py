@@ -36,6 +36,7 @@ import stage  # noqa: E402  pylint: disable=wrong-import-position
 import progress_log  # noqa: E402  pylint: disable=wrong-import-position
 
 GB = 1000 ** 3
+MIB = 1024 ** 2
 FOLDERS = ["00-apps", "01-medical", "02-maps", "03-repair", "04-food", "05-wikipedia"]
 
 
@@ -68,6 +69,15 @@ class FakeRunner:
     def sudo(self):
         return ["sudo"]
 
+    @contextlib.contextmanager
+    def host_podman(self, log):
+        """Step 3's podman service (ContainerRunner.host_podman): recorded as "PODMAN-SERVICE" / "-END"."""
+        self.cmds.append("PODMAN-SERVICE")
+        try:
+            yield
+        finally:
+            self.cmds.append("PODMAN-SERVICE-END")
+
     def start_sudo(self, why=""):
         """The password question: recorded in cmds as "ASK-SUDO" (once per run, like Runner)."""
         if not self.ticket:
@@ -87,7 +97,7 @@ class FakeRunner:
             if re.search(pattern, line):
                 return rc, ""
         if " plan " in line:
-            return 0, "Profile total: 70.0 GB of about 93.0 GB usable on the USB.\nStill to download: 12.5 GB (...)\n"
+            return 0, "Profile total: 70.0 GB of about 93.0 GB usable on the USB.\nStill to download: 25.0 GB (...)\n"
         if "losetup -fP" in line:
             return 0, "/dev/loop7\n"
         if "blkid -p -o export" in line:
@@ -283,6 +293,7 @@ class DryRun(Base):
         self.assertIn("make-usb.sh --yes --allow-loop --staging", out)
         self.assertIn("write-tail.sh", out)
         self.assertIn(f"write_image.py --yes {img} /dev/sdb", out)
+        self.assertIn(f"probe_drive.py --yes /dev/sdb   (answers its question with /dev/sdb)", out)
         self.assertIn("--device /dev/sdb --quick", out)
         self.assertNotIn("make-usb.sh --yes --staging", out)         # the drive itself is never formatted
         self.assertFalse(img.exists())
@@ -313,10 +324,41 @@ class Flow(Base):
         r = FakeRunner()
         rc, out = self.build(["--profile", "usb128"], r, answers="n\n")
         self.assertEqual(rc, 1)
-        self.assertIn("To download: 15.5 GB (content plus the 3 GB Linux Mint ISO)", out)
+        self.assertIn("To download: 28.0 GB (content plus the 3 GB Linux Mint ISO)", out)
         self.assertIn("at 50 Mbit/s", out)
         self.assertIn("stopped at your answer", out)
         self.assertFalse(any(" download --profile" in c or "--download-only" in c for c in r.cmds), r.cmds)
+
+    def test_small_download_does_not_ask(self):
+        """DEV 2026-12-16: "To download: 87 MB ... Continue? y/n" was one question too many. At or under
+        --ask-above (default 20 GB) step 3 shows the size and goes on; 0 always asks."""
+        def plan(gb):
+            return lambda self: (0, f"Still to download: {gb}")
+        (self.root / "phase2" / "cache").mkdir(parents=True)
+        (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").touch()
+        r = FakeRunner(drives=[disk("sdb", 128)], fail={"stage.py .* download": 1})
+        with mock.patch.object(ms.Build, "download_plan", plan("87 MB")):
+            rc, out = self.build(["--profile", "usb128"], r, answers="sdb\n")
+        self.assertIn("To download: 87 MB (content). Time: under 1 min at 50 Mbit/s, under 1 min at 200 Mbit/s", out)
+        self.assertIn("Stopping is safe", out)
+        self.assertNotIn("Continue? y/n", out)
+        self.assertIn("Not asking: 20 GB or less", out)
+        self.assertEqual(sum(" download --profile" in c for c in r.cmds), 1, r.cmds)   # went on to download
+        for argv, size, asked in ((["--ask-above", "0"], "87 MB", True), ([], "20.0 GB", False),
+                                  ([], "20.1 GB", True), (["--ask-above", "50"], "30.0 GB", False)):
+            with mock.patch.object(ms.Build, "download_plan", plan(size)):
+                rc, out = self.build(["--profile", "usb128", *argv], FakeRunner(), answers="n\n")
+            self.assertEqual("Continue? y/n" in out, asked, (argv, size, out))
+            if asked:
+                self.assertIn("stopped at your answer", out)
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
+            ms.parse_args(["--profile", "usb128", "--ask-above", "-1"])
+
+    def test_time_estimate_never_says_0_min(self):
+        self.assertEqual(ms.hours(87e6, 200), "under 1 min")
+        self.assertEqual(ms.hours(87e6, 50), "under 1 min")
+        self.assertEqual(ms.hours(1e9, 50), "about 3 min")
+        self.assertEqual(ms.hours(28 * ms.GB, 50), "about 1.2 h")
 
     def test_refused_lookup_offers_guide_then_plans_again(self):
         # ncvec.org refused stage.py at DEV's home (2026-12-07): make-stick stopped and he had to know to run
@@ -334,7 +376,7 @@ class Flow(Base):
         self.assertIn("Fetch them in your browser now? y/n", out)
         self.assertTrue(any(" guide --profile usb128" in c for c in r.cmds), r.cmds)
         self.assertEqual(sum(" plan " in c for c in r.cmds), 2)
-        self.assertIn("To download: 15.5 GB", out)          # planned again and reached the y/n question
+        self.assertIn("To download: 28.0 GB", out)          # planned again and reached the y/n question
         self.assertIn("stopped at your answer", out)
         r2 = Refused()                                       # "n": stops as before, with the guide command
         rc, out = self.build(["--profile", "usb128"], r2, answers="n\n")
@@ -432,8 +474,11 @@ class Flow(Base):
                  "write-tail.sh --root " + str(self.root) + " --check /dev/sdb"]
         pos = [joined.find(o) for o in order]
         self.assertTrue(all(p >= 0 for p in pos) and pos == sorted(pos), (pos, joined))
+        probe = [c for c in r.cmds if "probe_drive.py" in c]
+        self.assertEqual(probe, [f"sudo {sys.executable} {ms.REPO / 'usb' / 'probe_drive.py'} --yes /dev/sdb"])
+        self.assertLess(r.cmds.index(probe[0]), next(i for i, c in enumerate(r.cmds) if "losetup" in c))
         writes_to_sdb = [c for c in r.cmds if "/dev/sdb" in c and "--check" not in c and "--device" not in c
-                         and "partx" not in c]
+                         and "partx" not in c and c not in probe]   # the probe puts back what it wrote
         self.assertEqual(len(writes_to_sdb), 1, writes_to_sdb)          # only write_image.py writes the drive
         self.assertTrue(writes_to_sdb[0].startswith("sudo "))
         self.assertIn("/dev/sdb\n", r.inputs)          # the typed name is passed on to write_image.py's question
@@ -448,7 +493,8 @@ class Flow(Base):
         rc, out, r = self.run_to_end(fail={"--device /dev/loop7": 1})
         self.assertEqual(rc, 1)
         self.assertIn("FAIL: the drive image did NOT pass the checks above. /dev/sdb was not written.", out)
-        self.assertFalse(any("write_image.py" in c or "/dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any("write_image.py" in c or ("/dev/sdb" in c and "probe_drive.py" not in c)
+                             for c in r.cmds), r.cmds)
         self.assertFalse((self.root / "images" / f"usb128-{128 * GB}.json").exists())   # next run: new image
         self.assertNotIn("stick", self.state())
 
@@ -457,12 +503,33 @@ class Flow(Base):
         self.assertEqual(rc, 1)
         self.assertIn("FAILED at step 8", out)
         self.assertIn("The USB drive was not changed", out)
-        self.assertFalse(any("/dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any("/dev/sdb" in c and "probe_drive.py" not in c for c in r.cmds), r.cmds)
         rc, out, r = self.run_to_end()
         self.assertEqual(rc, 0, out)
         joined = "\n".join(r.cmds)
         self.assertNotIn("make-usb.sh", joined)         # the image is kept, not formatted again
         self.assertIn("--replace", joined)
+
+    def test_fake_drive_stops_before_the_long_part(self):
+        """DEV A33 2026-12-13: usb/probe_drive.py runs right after the drive is picked; a fake drive (exit 1)
+        stops the run at step 6, before the image is made, and the next run asks for a drive again."""
+        self.staging()
+        self.mark_done("tools", "stage:{p}")
+        r = FakeRunner(drives=[disk("sdb", 128)], fail={"probe_drive.py": 1})
+        rc, out = self.build(["--profile", "usb128"], r, answers="y\nsdb\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAILED at step 6 (Choose the USB drive)", out)
+        self.assertIn("did not keep what was written to it: it is fake (smaller than it says) or damaged", out)
+        self.assertIn("To carry on (finished steps are skipped):  ./make-stick.py --profile usb128", out)
+        self.assertIn("/dev/sdb\n", r.inputs)                  # the typed name answers the probe's question
+        for never in (" download --profile", "build-mint.sh", "losetup", "make-usb", "write_image"):
+            self.assertFalse(any(never in c for c in r.cmds), (never, r.cmds))
+        self.assertNotIn("stick", self.state())
+        self.assertEqual(r.cmds[-1], "FORGET-SUDO")
+        rc, out = self.build(["--profile", "usb128"], FakeRunner(drives=[disk("sdb", 128)], fail={"probe_drive.py": 2}),
+                             answers="y\nsdb\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("the fake-drive check could not test /dev/sdb (exit code 2)", out)
 
     def test_failed_write_is_not_finished_and_is_written_again(self):
         rc, out, _r = self.run_to_end(fail={"write_image.py": 1})
@@ -487,6 +554,7 @@ class Flow(Base):
             rc, out = self.build(["--profile", "usb128"], r, answers="y\n")
         self.assertEqual(rc, 0, out)
         self.assertIn("only step 11 is left", out)
+        self.assertFalse(any("probe_drive.py" in c for c in r.cmds), r.cmds)   # not probed again once written
         joined = "\n".join(r.cmds)
         for step_cmd in ("make-usb.sh", "rsync", "--yes", "write_image.py", "losetup"):
             self.assertNotIn(step_cmd, joined)
@@ -578,9 +646,11 @@ class Overnight(Base):
         self.assertEqual(cmds.count("ASK-SUDO"), 1, cmds)
         ask, dl = cmds.index("ASK-SUDO"), next(i for i, c in enumerate(cmds) if " download --profile" in c)
         self.assertLess(ask, dl)                                   # password before the long part
-        self.assertLess(out.index("Type the drive's name"), out.index("=== Step 3 of 9: Downloads (downloading)"))
-        first_root = next(i for i, c in enumerate(cmds) if c.startswith("sudo "))
+        self.assertLess(out.index("Type the drive's name"), out.index("=== Step 3 of 11: Downloads (downloading)"))
+        first_root = next(i for i, c in enumerate(cmds) if c.startswith("sudo ") and "probe_drive.py" not in c)
         self.assertIn("build-mint.sh", cmds[first_root])           # steps 1 to 4: nothing as root
+        probe = next(i for i, c in enumerate(cmds) if c.startswith("sudo ") and "probe_drive.py" in c)
+        self.assertTrue(ask < probe < dl)                          # but step 6's fake-drive check, asked early
         self.assertGreater(first_root, max(i for i, c in enumerate(cmds) if "stage.py" in c and not c.startswith("wait: ")))
         self.assertFalse(any("--download-only" in c for c in cmds), cmds)
         self.assertEqual(cmds[-1], "FORGET-SUDO")
@@ -622,7 +692,7 @@ class Overnight(Base):
         wr = [c for c in r.cmds if "write_image.py" in c]
         self.assertTrue(wr and wr[0].endswith(" /dev/sdc"), wr)
         self.assertIn("/dev/sdc\n", r.inputs)
-        self.assertFalse(any(" /dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertFalse(any(" /dev/sdb" in c and "probe_drive.py" not in c for c in r.cmds), r.cmds)
 
     def test_drive_now_holding_a_system_folder_is_refused(self):
         r = self.unplug_during_download([disk("sdb", 128, children=[part("sdb1", mountpoint="/home")])])
@@ -768,6 +838,44 @@ class OutFolder(Base):
         self.assertIn("Step 5 of 11: Boot system (in the background)", out)
         self.assertIn("Boot system build (step 5) finished", out)
 
+    def test_index_on_a_spinning_disk_runs_few_at_a_time_and_gives_way_to_the_copy(self):
+        """2026-12-15, DEV's usb512 run: 25 index readers on the build folder's laptop hard disk, 63% waiting on
+        the disk, the step 7 copy at 10.7 MB/s. On a spinning disk the index runs 2 at a time, idle disk class."""
+        for spinning in (True, False):
+            with mock.patch.object(ms, "spinning_disk", lambda path, s=spinning: s):
+                rc, out, r, _seen = self.practice(done=("tools", "download:{p}"))
+            self.assertEqual(rc, 0, out)
+            line = [ln for ln, _log in r.background if " index --profile usb128" in ln][0]
+            if spinning:
+                self.assertTrue(line.startswith("ionice -c3 -t nice -n 10 "), line)
+                self.assertTrue(line.endswith(" index --profile usb128 --jobs 2"), line)
+                self.assertIn("spinning hard disk", out)
+            else:
+                self.assertNotIn("ionice", line)
+                self.assertNotIn("--jobs", line)
+                self.assertNotIn("spinning hard disk", out)
+
+    def test_bfq_hint_only_when_the_disk_could_use_bfq_but_does_not(self):
+        """2026-12-15: DEV's hard disk used mq-deadline, which ignores ionice -c3; with bfq the copy went from
+        10.7 to 72 MB/s. make-stick prints the switch command; it never runs it."""
+        q = self.tmp / "sys" / "queue"
+        q.mkdir(parents=True)
+        (q / "rotational").write_text("1\n")
+        with mock.patch.object(ms, "disk_queue", lambda path: str(q)):
+            for line, want in (("none [mq-deadline] bfq\n", f"echo bfq | sudo tee {q / 'scheduler'}"),
+                               ("mq-deadline kyber [bfq] none\n", ""), ("[mq-deadline] none\n", "")):
+                (q / "scheduler").write_text(line)
+                self.assertEqual(ms.bfq_hint("/x"), want, line)
+            (q / "scheduler").write_text("none [mq-deadline] bfq\n")
+            rc, out, r, _seen = self.practice(done=("tools", "download:{p}"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn(f"echo bfq | sudo tee {q / 'scheduler'}", out)
+        self.assertFalse(any("tee" in c for c in r.cmds), r.cmds)              # printed, never run
+
+    def test_spinning_disk_reads_the_kernels_flag(self):
+        self.assertIsInstance(ms.spinning_disk(self.tmp), bool)
+        self.assertFalse(ms.spinning_disk(self.tmp / "no-such-folder"))
+
     def test_index_runs_in_the_background_while_the_image_is_filled(self):
         """DEV A1 2026-12-13: step 4's index runs while steps 5 to 7 go on; the first copy leaves out what index
         writes, then step 7 waits for it and makes the same full copy as before."""
@@ -839,7 +947,7 @@ class OutFolder(Base):
         self.mark_done("tools")
         r = FakeRunner(drives=[disk("sdb", 128)], fail={"stage.py .* download": 1})
         with mock.patch.object(ms.Build, "download_plan", lambda self: (0, "Still to download: 1.0 GB")):
-            rc, out = self.build(["--profile", "usb128", "--out", str(self.out)], r, answers="y\nsdb\n")
+            rc, out = self.build(["--profile", "usb128", "--out", str(self.out)], r, answers="sdb\n")
         self.assertEqual(rc, 1)
         dl = [c for c in r.cmds if " download --profile" in c]
         self.assertEqual(len(dl), 1, r.cmds)
@@ -1141,6 +1249,83 @@ class KeptPracticeImage(Base):
         self.assertNotIn("truncate -s", out)
 
 
+class PracticeAtStickSize(Base):
+    """--practice --size: the practice image at the stick's exact size, which the real run then writes without
+    copying everything again (DEV 2026-12-15: practice image, iterate, then one real stick)."""
+
+    SIZE = 123600000000                          # a "128 GB" stick that is not 128,000,000,000 bytes
+
+    def setUp(self):
+        super().setUp()
+        ms.write_config(self.root)
+        self.img = self.root / "work" / "make-stick" / "practice-usb128.img"
+
+    def go(self, argv, drives=(), answers="", fail=None):
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=list(drives), fail=fail)
+        with mock.patch.object(ms.Build, "mount_p1", lambda self, dev, readonly=False: "/mnt/x"):
+            rc, out = self.build(["--profile", "usb128", *argv], r, answers=answers)
+        return rc, out, r
+
+    def test_practice_at_the_sticks_size_then_the_real_run_writes_that_image(self):
+        stick = disk("sdb", self.SIZE / GB)
+        rc, out, r = self.go(["--practice", "--size", "/dev/sdb"], drives=[stick])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.img.stat().st_size, self.SIZE)                   # to the byte
+        self.assertIn(f"exactly the size of sdb ({self.SIZE:,} bytes; nothing is written to it)", out)
+        self.assertFalse(any("/dev/sdb" in c for c in r.cmds if not c.startswith("lsblk")), r.cmds)
+        rc, out, r = self.go(["--practice"])                                   # size kept without --size
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c for c in r.cmds if "make-usb.sh" in c], [], r.cmds)
+        self.assertIn("the kept practice image's size", out)
+        self.assertIn(f"practice run or usb128 drive of exactly {self.SIZE:,} bytes", out)
+        rc, out, r = self.go([], drives=[stick], answers="sdb\n")             # the real stick
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c for c in r.cmds if "make-usb.sh" in c], [], r.cmds)   # nothing formatted or recopied
+        self.assertIn("It is your practice image", out)
+        self.assertTrue(any(f"write_image.py --yes {self.img} /dev/sdb" in c for c in r.cmds), r.cmds)
+        self.assertTrue(any("write-tail.sh" in c and "--replace" in c for c in r.cmds), r.cmds)  # undoes --boot's menu
+        self.assertFalse((self.root / "images").exists())
+        self.assertEqual(json.loads(self.img.with_suffix(".json").read_text())["written_to"], ["S1"])
+
+    def test_size_in_bytes_and_resume_command_keeps_it(self):
+        rc, out, r = self.go(["--practice", "--size", str(self.SIZE)], fail={"self_test.py": 1})
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.img.stat().st_size, self.SIZE)
+        self.assertIn(f"--practice --size {self.SIZE}", out)
+
+    def test_real_stick_of_another_size_gets_a_new_image_and_says_why(self):
+        self.go(["--practice"])                                                # nominal 128 GB
+        rc, out, r = self.go([], drives=[disk("sdb", self.SIZE / GB)], answers="sdb\n")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len([c for c in r.cmds if "make-usb.sh" in c]), 1, r.cmds)
+        self.assertIn(f"is {128 * GB:,} bytes, not this drive's {self.SIZE:,}", out)
+        self.assertIn("--practice --size /dev/sdX", out)
+        self.assertTrue((self.root / "images" / f"usb128-{self.SIZE}.img").exists())
+
+    def test_size_standard_is_the_archive_size(self):
+        """--size standard: the profile's archive size (usb/archive_image.py), which fits any "128 GB" stick."""
+        rc, out, r = self.go(["--practice", "--size", "standard"], fail={"self_test.py": 1})
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.img.stat().st_size, 120 * GB)
+        self.assertIn("the usb128 standard size, 120,000,000,000 bytes (--size standard", out)
+        self.assertIn("--practice --size standard", out)                    # the resume command keeps it
+
+    def test_refusals(self):
+        rc, out, r = self.go(["--practice", "--size", "/dev/sdz"], drives=[disk("sdb", 128)])
+        self.assertEqual(rc, 1)
+        self.assertIn("--size /dev/sdz: no such drive", out)
+        self.assertIn("--practice --size /dev/sdX", out)
+        self.assertFalse(self.img.exists())
+        rc, out, r = self.go(["--practice", "--size", str(50 * GB)])
+        self.assertEqual(rc, 1)
+        self.assertIn("the usb128 profile cannot use it", out)
+        for argv in (["--size", "/dev/sdb"], ["--practice", "--size", "big"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                ms.parse_args(["--profile", "usb128", *argv])
+
+
 def img_log(root):
     return root / "work" / "make-stick" / "practice-usb64.copied.log"
 
@@ -1343,6 +1528,35 @@ class ProgressLog(Base):
         self.assertIn("boot system build (step 5) running, 2:05; at 4. Packages (chroot) (of 7 build steps)", text)
         self.assertIn("newest line of build-mint.log: Unpacking firefox (128.0) ...", text)
 
+    def test_elapsed_rounds_to_the_nearest_second(self):
+        """(t0 + 2) - t0 can come out as 1.9999999 s; that is 0:02 (CI on PR 13 showed 0:01)."""
+        self.assertEqual(progress_log.elapsed(1.9999999), "0:02")
+        self.assertEqual(progress_log.elapsed(61.2), "1:01")
+        self.assertEqual(progress_log.elapsed(3600 - 0.0001), "1:00:00")
+
+    def test_step_7_report_gives_the_copy_speed_and_what_the_computer_is_busy_with(self):
+        """2026-12-15: DEV's usb512 --container copy ran at 10.7 MB/s; the log must show the speed over time."""
+        b = ms.Build(ms.parse_args(["--profile", "usb64", "--root", str(self.root)]), FakeRunner())
+        b.root = b.out = self.root
+        b.image = self.root / "x.img"
+        b.image.parent.mkdir(parents=True, exist_ok=True)
+        with open(b.image, "wb") as f:
+            f.truncate(64 * GB)
+        t0 = ms.time.monotonic()
+        with mock.patch.dict(ms.NOW, {"step": "step 7 of 11 (Make the image)", "step_start": t0, "cmd": None}):
+            first = "\n".join(b.copy_speed(t0))
+            with open(b.image, "r+b") as f:
+                f.write(os.urandom(4 * MIB))
+                os.fsync(f.fileno())
+            second = "\n".join(b.copy_speed(t0 + 2))
+        self.assertIn("image: ", first)
+        self.assertNotIn("MB/s", first)                       # no speed before a second reading
+        self.assertRegex(second, r"[12]\.\d MB/s of new data in the last 0:02")   # 4 MiB in 2 s
+        if os.path.exists("/proc/loadavg"):
+            self.assertIn("computer: load ", second)
+        with mock.patch.dict(ms.NOW, {"step": "step 8 of 11 (Boot system)"}):
+            self.assertEqual(b.copy_speed(t0 + 4), [])       # only during step 7
+
 
 class Container(Base):
     """--container (docs/rootless-build.md, DEV 2026-12-13): no sudo, no loop device, every step in the builder."""
@@ -1366,6 +1580,43 @@ class Container(Base):
         self.assertIn(f"write-tail.sh --root {self.root} --check --image {img}", joined)
         self.assertIn(img + "\n", r.inputs)          # make-usb.sh --image asks for the file name
         self.assertEqual(r.image, "localhost/emergency-info-builder:0123456789ab")
+
+    def test_downloads_reach_your_podman_through_a_socket(self):
+        """DEV 2026-12-15: --profile usb512 --container stopped at step 3 with "podman is not installed": the Khan
+        Academy item runs kolibri2zim with podman, and stage.py download runs in the builder container. Now
+        step 3's download runs while your podman answers on a socket the container sees."""
+        self.staging("usb64")
+        self.mark_done("stage:{p}", "build", profile="usb64")
+        r = FakeContainerRunner()
+        rc, out = self.build(["--profile", "usb64", "--practice", "--container", "--root", str(self.root)], r,
+                             answers="y\n")
+        self.assertEqual(rc, 0, out)
+        cmds = r.cmds
+        start, end = cmds.index("PODMAN-SERVICE"), cmds.index("PODMAN-SERVICE-END")
+        dl = next(i for i, c in enumerate(cmds) if " download --profile usb64" in c)
+        self.assertLess(start, dl)
+        self.assertLess(dl, end)
+        self.assertEqual(cmds.count("PODMAN-SERVICE"), 1)
+        self.assertFalse(any("make-usb.sh" in c for c in cmds[start:end]), cmds)   # only around the downloads
+
+    def test_podman_socket_is_given_to_the_container_only_while_it_runs(self):
+        fake = self.tmp / "podman"
+        fake.write_text("#!/bin/sh\n# podman system service --time=0 unix://PATH: make the socket, then wait\n"
+                        'sock="${4#unix://}"; : > "$sock"; exec sleep 30\n')
+        fake.chmod(0o755)
+        cr = ms.ContainerRunner(podman=str(fake))
+        cr.image = "localhost/emergency-info-builder:x"
+        self.assertNotIn("CONTAINER_HOST", " ".join(cr.wrap(["true"])))
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(self.tmp)}):
+            with cr.host_podman(self.tmp / "service.log"):
+                sock = cr.podman_sock
+                self.assertEqual(sock.parent, self.tmp)
+                joined = " ".join(cr.wrap(["true"]))
+                self.assertIn(f"-v {sock}:{ms.INNER_PODMAN_SOCK}", joined)
+                self.assertIn(f"-e CONTAINER_HOST=unix://{ms.INNER_PODMAN_SOCK}", joined)
+        self.assertIsNone(cr.podman_sock)
+        self.assertFalse(sock.exists())                                # removed, and the service stopped
+        self.assertNotIn("CONTAINER_HOST", " ".join(cr.wrap(["true"])))
 
     def test_kept_image_is_checked_in_place_and_written_with_replace(self):
         self.staging("usb64")
@@ -1404,7 +1655,9 @@ class Container(Base):
         for never in ("sudo", "ASK-SUDO", "ROOT-ASKED", "losetup", "partx", "--allow-loop", "mount "):
             self.assertNotIn(never, joined)
         img = str(self.root / "images" / f"usb128-{128 * GB}.img")
-        sdb = [c for c in r.cmds if "/dev/sdb" in c]
+        probe = [c for c in r.cmds if "probe_drive.py" in c]
+        self.assertEqual(probe, [f"HOST: {sys.executable} {ms.REPO / 'usb' / 'probe_drive.py'} --yes /dev/sdb"])
+        sdb = [c for c in r.cmds if "/dev/sdb" in c and c not in probe]
         self.assertEqual(sdb[0], f"HOST: {sys.executable} {ms.REPO / 'usb' / 'write_image.py'} --yes {img} /dev/sdb")
         self.assertIn("/dev/sdb\n", r.inputs)          # the typed name answers write_image.py's question
         writes = [c for c in sdb if "--ro" not in c and "--check" not in c and "self_test.py" not in c]
@@ -1492,6 +1745,7 @@ class Container(Base):
         self.assertEqual(full[:3], ["podman", "run", "--rm"])
         joined = " ".join(full)
         self.assertIn("--cap-add SYS_ADMIN --device /dev/fuse", joined)
+        self.assertIn(" --tz=local ", joined)                          # DEV 2026-12-15: log times in your zone
         self.assertIn(f"-v {ms.REPO}:{ms.REPO}:ro", joined)              # the repo read-only
         self.assertEqual(joined.count(f"-v {self.root}:{self.root}"), 1)  # each folder once
         self.assertIn(f"-v {self.tmp / 'out'}:{self.tmp / 'out'}", joined)

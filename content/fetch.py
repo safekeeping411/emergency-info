@@ -64,6 +64,7 @@ import threading
 import time
 import zipfile
 from base64 import b64decode
+from datetime import date
 from hashlib import sha256, sha512
 from pathlib import Path
 from urllib import robotparser
@@ -111,6 +112,18 @@ PMTILES_HELP = ("the `pmtiles` program is not installed. Download the Linux x86_
                 "~/.local/bin (or anywhere on PATH); then run download again")
 
 
+# What a long build is doing now, for stage.py's progress report (every 30 s on screen and in the progress log).
+# stage.py sets it to its set_phase for the thread that runs the job; the default does nothing.
+PHASE_HOOK = None
+
+
+def phase(text):
+    """Tell stage.py's progress report what this download is doing now (a builder's own messages are held back
+    until its file is done, so without this a long build looks stuck; DEV 2026-12-16, Browse Wikisource)."""
+    if PHASE_HOOK:
+        PHASE_HOOK(text)
+
+
 class Job:
     """One file (or, if folder=True, one folder) to make in downloads/<item-id>/<name>."""
 
@@ -125,6 +138,8 @@ class Job:
         self.printed = False        # True if make() prints a web page to PDF (no file to download)
         self.listed = False         # True if the file is a link found on a listing page (`crawl`)
         self.entry = None           # the manifest entry it came from (for a hand step if it fails)
+        self.watch = None           # a folder make() fills before the file appears (progress shows its size)
+        self.stale = None           # folder jobs: stale(stored folder) -> why it must be built again, or ""
 
     @property
     def pdf(self):
@@ -1001,6 +1016,24 @@ def openfda_jobs(net, entry):
                      "(kept in work/openfda/), built into one ZIM")]
 
 
+def kolibri_podman():
+    """The podman that runs kolibri2zim. In make-stick.py --container's builder container (no podman of its
+    own) it is podman-remote, talking to your own podman through the socket step 3 gives it (CONTAINER_HOST)."""
+    if os.environ.get("INFO_PREPPER_CONTAINER"):
+        remote = shutil.which("podman-remote")
+        if remote and os.environ.get("CONTAINER_HOST"):
+            return remote
+        raise RuntimeError("this runs in the builder container, which cannot reach podman on your computer "
+                           "(make-stick.py --container connects it during step 3; a builder image from before "
+                           "2026-12-15 lacks podman-remote and is rebuilt by the next make-stick run). Run "
+                           "make-stick.py again")
+    podman = shutil.which("podman")
+    if not podman:
+        raise RuntimeError("podman is not installed (sudo apt install podman, or bash setup-dev.sh "
+                           "--with container); it runs kolibri2zim. Then run download again")
+    return podman
+
+
 def kolibri_jobs(net, entry):
     """One Job: a ZIM of the picked topics of a Kolibri channel (content/kolibri_zim.py)."""
     import kolibri_zim
@@ -1020,10 +1053,7 @@ def kolibri_jobs(net, entry):
     version = info.get("version")
 
     def make(part, quiet):
-        podman = shutil.which("podman")
-        if not podman:
-            raise RuntimeError("podman is not installed (sudo apt install podman, or bash setup-dev.sh "
-                               "--with container); it runs kolibri2zim. Then run download again")
+        podman = kolibri_podman()
         top = net.work / "kolibri"
         top.mkdir(parents=True, exist_ok=True)
         db = top / f"{channel}-v{version}.sqlite3"
@@ -1056,9 +1086,11 @@ def kolibri_jobs(net, entry):
         part.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(made), str(part))
         shutil.rmtree(build, ignore_errors=True)
-    return [Job(name, make, url=kolibri_zim.lookup_url(channel, studio),
-                note=f"Kolibri channel {channel} v{version} ({date}): {len(keep)} picked topics, built into one "
-                     "ZIM by kolibri2zim (podman)")]
+    job = Job(name, make, url=kolibri_zim.lookup_url(channel, studio),
+              note=f"Kolibri channel {channel} v{version} ({date}): {len(keep)} picked topics, built into one "
+                   "ZIM by kolibri2zim (podman)")
+    job.watch = net.work / "kolibri"     # kolibri2zim fetches into build/, writes out/; the .part comes last
+    return [job]
 
 
 def openaddresses_sources(net, entry):
@@ -1126,12 +1158,110 @@ def openaddresses_jobs(net, entry):
             files.append((dest, address_index.state_of_source(src), src))
         part.parent.mkdir(parents=True, exist_ok=True)
         address_index.build(files, part, net.work / "address-build", log=lambda m: print(m, flush=True))
-    return [Job(name, make, url=entry.get("api", OPENADDRESSES_API), folder=True,
-                note=f"OpenAddresses: {len(sources)} sources ({', '.join(states)}), {total / 1e6:.0f} MB to download "
-                     "(kept in work/openaddresses/), built into house numbers for the street map")]
+    def stale(folder):
+        # A source added to (or taken from) the manifest builds the folder again (2026-12-15: CT, DE, MD, MA,
+        # NH and VT joined NJ, PA, NY and ME). A newer run of the same sources does not: that needs a refresh.
+        try:
+            built = {str(r["source"]) for r in json.loads((Path(folder) / "index.json").read_text())["sources"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            return "no readable index.json"
+        listed = {src for src, _, _ in sources}
+        added, gone = sorted(listed - built), sorted(built - listed)
+        return "; ".join(x for x in (added and f"new sources: {', '.join(added)}",
+                                     gone and f"sources no longer listed: {', '.join(gone)}") if x)
+
+    job = Job(name, make, url=entry.get("api", OPENADDRESSES_API), folder=True,
+              note=f"OpenAddresses: {len(sources)} sources ({', '.join(states)}), {total / 1e6:.0f} MB to download "
+                   "(kept in work/openaddresses/), built into house numbers for the street map")
+    job.stale = stale
+    return [job]
 
 
-KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri", "openaddresses")
+def wikisource_jobs(net, entry):
+    """One folder Job: categories.json.gz for the "Browse Wikisource" page (content/wikisource_browse.py).
+    `wikisource:` is the Wikimedia dumps folder (DEV 2026-12-16: three SQL dumps, about 320 MB, kept in
+    work/wikisource-dumps/<dump date>/ and read locally, every category below the Explore Wikisource lists) or,
+    as a fallback, a MediaWiki API address ending in api.php (one request a second; `depth`, `max_cats`, `pause`).
+    The stored folder is built again once it is `max_age_days` old (default 30), from the newest dumps."""
+    import wikisource_browse                      # standard library only; imported here like the other builders
+    url = entry["wikisource"]
+    name = entry.get("save_as") or wikisource_browse.FOLDER
+    max_age = int(entry.get("max_age_days", wikisource_browse.MAX_AGE_DAYS))
+
+    def log(message):
+        print(message, flush=True)
+        phase(f"Wikisource category lists: {message.strip()}")
+
+    if url.rstrip("/").endswith("api.php"):
+        depth = int(entry.get("depth", wikisource_browse.DEPTH))
+        max_cats = int(entry.get("max_cats", wikisource_browse.MAX_CATS))
+        pause = float(entry.get("pause", wikisource_browse.PAUSE))
+
+        def build(part):
+            log(f"    reading Wikisource's category lists from its API ({depth} levels, at most {max_cats} "
+                f"categories, one request every {pause:g} s)")
+            return wikisource_browse.crawl(net.text, api=url, depth=depth, max_cats=max_cats, pause=pause, log=log)
+        how = "the Wikisource API"
+    else:
+        depth = int(entry["depth"]) if entry.get("depth") is not None else None
+        folder = url if url.endswith("/") else url + "/"
+        listing = net.text(folder)
+        dates = {t: wikisource_browse.dump_date(listing, t) for t in wikisource_browse.DUMP_TABLES}
+        if not all(dates.values()):
+            raise RuntimeError(f"{folder} does not list every dump file ({', '.join(wikisource_browse.DUMP_TABLES)})")
+        stamp = max(dates.values())
+
+        def build(part):
+            top = net.work / "wikisource-dumps"
+            here = top / stamp
+            here.mkdir(parents=True, exist_ok=True)
+            files = {}
+            for n, table in enumerate(wikisource_browse.DUMP_TABLES, 1):
+                fname = wikisource_browse.DUMP_FILE.format(table=table)
+                dest = here / fname
+                if not dest.is_file():
+                    log(f"    {n} of {len(wikisource_browse.DUMP_TABLES)}: downloading {fname}")
+                    tmp = dest.with_name(fname + ".part")
+                    rc = net.download(folder + fname, tmp, True)
+                    with open(tmp, "rb") as f:
+                        ok = rc == 0 and f.read(2) == b"\x1f\x8b"
+                    if not ok:
+                        raise RuntimeError(f"download of {folder + fname} failed (curl exit {rc}); run download again")
+                    os.replace(tmp, dest)
+                files[table] = dest
+            for old in top.iterdir():             # older dumps are not needed any more
+                if old.is_dir() and old.name != stamp:
+                    shutil.rmtree(old, ignore_errors=True)
+            return wikisource_browse.from_dumps(files, depth=depth, log=log, fetched=stamp)
+        how = f"the Wikimedia dumps of {stamp}"
+
+    def make(part, quiet):
+        phase(f"Wikisource category lists: started, from {how}")
+        data = build(part)
+        cats, pages = wikisource_browse.count(data)
+        if not pages:
+            raise RuntimeError(f"no pages found under the Explore Wikisource categories in {how}")
+        log(f"    {cats} categories, {pages} authors and works")
+        part.mkdir(parents=True, exist_ok=True)
+        wikisource_browse.write_json(data, part / wikisource_browse.RAW)
+
+    def stale(folder):
+        try:
+            made = wikisource_browse.read_json(Path(folder) / wikisource_browse.RAW)["fetched"]
+            age = (date.today() - date.fromisoformat(made)).days
+        except (OSError, ValueError, KeyError, TypeError):
+            return f"no readable {wikisource_browse.RAW}"
+        return f"its lists are {age} days old (more than {max_age})" if age > max_age else ""
+
+    job = Job(name, make, url=url, folder=True,
+              note=f"Wikisource category lists (Authors and Works by era, genre, nationality, subject and type) "
+                   f"for the Browse Wikisource page, from {how}")
+    job.stale = stale
+    return [job]
+
+
+KINDS = ("get", "page", "print", "crawl", "npm", "zip", "usgs", "pmtiles", "organicmaps", "openfda", "kolibri",
+         "openaddresses", "wikisource")
 
 
 def entry_kind(entry):
@@ -1152,7 +1282,7 @@ def entry_jobs(entry, net, store_folder):
         return organicmaps_jobs(net, entry, store_folder)
     return {"page": page_jobs, "crawl": crawl_jobs, "npm": npm_jobs, "zip": zip_jobs,
             "usgs": usgs_jobs, "pmtiles": pmtiles_jobs, "openfda": openfda_jobs,
-            "kolibri": kolibri_jobs, "openaddresses": openaddresses_jobs}[kind](net, entry)
+            "kolibri": kolibri_jobs, "openaddresses": openaddresses_jobs, "wikisource": wikisource_jobs}[kind](net, entry)
 
 
 DEFAULT_OPEN = {
@@ -1160,6 +1290,7 @@ DEFAULT_OPEN = {
     "openfda": "https://open.fda.gov/data/downloads/",
     "kolibri": "https://studio.learningequality.org/",
     "openaddresses": "https://batch.openaddresses.io/data",
+    "wikisource": "https://en.wikisource.org/wiki/Main_Page",
 }
 
 DEFAULT_DO = {
@@ -1172,6 +1303,8 @@ DEFAULT_DO = {
     "openfda": "The openFDA download list could not be read; run `download` again later.",
     "kolibri": "Kolibri Studio could not be read, or kolibri2zim failed; read the message and run `download` again.",
     "openaddresses": "OpenAddresses could not be read; run `download` again later (nothing to do by hand).",
+    "wikisource": "Wikisource's category lists could not be read; run `download` again later (nothing to do by "
+                  "hand; the Browse Wikisource page is left out until then).",
 }
 
 
