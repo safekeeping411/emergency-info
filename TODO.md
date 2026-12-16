@@ -281,92 +281,57 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       64 GB stick (the boot partitions cannot move nearer the start).
 - [ ] Any laptop with both UEFI and legacy (CSM) on may start the stick in legacy mode if its boot order prefers
       it. Harmless (same system); just note the laptop if you see it.
-- [ ] **New look** (one boot of a practice image in the VM, then one real laptop; about 15 minutes). Build a
-      practice image with the change, then:
-      1. `python3 make-stick.py --practice --boot` (runs the build, then opens the VM window).
-      2. Boot splash, boot menu and desktop: the app icon above "Emergency Info", and the two lines "No Internet
-         needed." / "Everything here runs from the bootable USB flash drive." Note anything cut off.
-      3. Firefox: the toolbar should show only Back, Forward, Reload, Home, the address bar, zoom, Print and
-         (after a download) Downloads, with the bookmarks bar "Emergency information" and "PDF books" below it.
-         No account button, Firefox View, extensions puzzle piece, sidebar or separate search box
-         **[GUESS: the toolbar layout is set as a default; a Firefox version change may reset it]**. Write down
-         anything else still on screen that you want gone.
-      4. Type `burn` in the address bar and press Enter: it should open our search page with results (not a
-         "Hmm. We're having trouble" page). Open a new tab: it should be blank.
-      5. The browser tab and the top bar of the home page show the app icon; the desktop "Home page" icon is the
-         app icon.
-      6. On a phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
+- [ ] **VM-check fixes, next practice boot** (about 10 minutes; the usb512 VM check of 2026-12-16 passed steps 1-22
+      and found the fixes below; DECISIONS.md open guess 12). Pull claude-project, then
+      `./make-stick.py --profile usb512 --practice --boot`, and check:
+      1. No grey "Connection Established ... connected to the wifi network Emergency-Info" pop-up after start-up.
+      2. Firefox: no puzzle piece right of Print, and no separate "Emergency Info — Mozilla Firefox" title bar
+         above the tabs (the tabs and window buttons share one row).
+      3. Home page at Text size Extra large: the search box shows the whole "Search or ask: how do I clean a cut?"
+         (the buttons may sit under it).
+      4. Help now page, Ctrl+P: the preview says 1 sheet.
+      5. Search `tourniquet`: the Red Cross manual's result is named "Red Cross First Aid, CPR and AED: ..." or its
+         own title, not "Psychological First Aid ..." (needs the index run that make-stick does).
+      6. Home page, "Wikis and collections": a "Browse Wikisource by author or subject" line under Wikisource; and
+         "How to use this drive (START-HERE.pdf)" above the footer and at the top of the PDF shelf: both open.
+- [ ] **New look and Kids, on a real laptop and a phone** (about 15 minutes; passed in the VM 2026-12-16):
+      1. Real laptop: boot splash, boot menu, desktop and Firefox toolbar as in the VM; note anything different.
+      2. Phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
+      3. Phone: open the Kids card and one book from each group; write down anything to change.
 - [ ] **Phone help** (about 10 minutes; DEV A4-A6 2026-12-15):
-      1. In the VM from the "New look" test (it has no WiFi): the home page should show a yellow box "Phones cannot
-         connect to this laptop: this laptop has no WiFi that works here..." near the top. Note the wording you want.
+      1. On a laptop with no working WiFi (`make-stick.py --practice --boot` gives the VM a pretend WiFi chip, so the
+         box does not show there): the home page should show a yellow box "Phones cannot connect to this laptop:
+         this laptop has no WiFi that works here..." near the top. Note the wording you want.
       2. On a laptop with WiFi: press **Phone** in the top bar. Point an **Android** phone's camera at the first
          square code: does it offer to join `Emergency-Info`, and does it join? Then the second code: does it
          open the home page? Repeat with an **iPhone**.
       3. Print the phone card once (Ctrl+P): are both codes sharp and do they still scan from paper?
       4. Read the new "Phones and tablets" lines at the end of section 4 of START-HERE.pdf and note anything to change.
-- [ ] **House numbers for the six new states on the map** (about 5 minutes; after the "House numbers for CT, DE,
-      MD, MA, NH and VT, first build" test, on a usb128 or bigger practice image: `python3 make-stick.py --practice --boot`).
-      1. Open the street map and search each address below. The pin should land on the building, with no
-         "not on this drive" note **[GUESS: these state capitol addresses are in the address lists]**:
-         `210 Capitol Ave, Hartford, CT`; `411 Legislative Ave, Dover, DE`; `100 State Circle, Annapolis, MD`;
-         `24 Beacon St, Boston, MA`; `107 N Main St, Concord, NH`; `115 State St, Montpelier, VT`.
-      2. Zoom in to street level (zoom 17) in one of those towns: small house numbers should show on the houses.
-      3. Search `12 Main St, Providence, RI` (Rhode Island is not added): the note should say "House numbers for
-         Rhode Island are not on this drive (only CT, DE, MA, MD, ME, NH, NJ, NY, PA, PT, VT)". Write down any
-         address that put the pin in the wrong place.
-- [ ] **Kids card and page** (about 5 minutes, a usb512 or usb1tb stick; DEV TODO idea 2026-12-15):
-      1. On the laptop, the home page's "By topic" view should end with a purple **Kids** card ("Learn, read and
-         play (for children)"). Press it.
-      2. The Kids page lists the books under "Read and look things up", "Lessons and videos" and "Science and
-         school books". Open one book from each group: each should open in Kiwix.
-      3. Type `math` in the Filter box: only matching books stay.
-      4. Press **Night**, then **Text size** up to Extra large: note anything cut off.
-      5. Repeat steps 1-2 on a phone on the hotspot.
-      6. Write down anything to change (the card's words, the groups, books to add or drop).
 - [ ] **Browse Wikisource** (about 5 minutes; after the first real download and an index run). On the Wikipedia
       page, a "Browse Wikisource" row sits right under Wikisource. Open it:
-      1. Two groups, Authors and Works, each with By era, By genre, ... Open "Authors by nationality", then a
+      1. (Groups and the `american` filter passed in the VM, 2026-12-16.) Open "Authors by nationality", then a
          country: the authors open in the Wikisource book.
       2. Back (the browser's) returns to the list you came from.
       3. On the first view, type `american` in the Filter box: categories such as "American authors" show,
          plus a link that searches the Wikisource book for the word.
       4. Repeat on a phone on the hotspot. Note anything slow (each category loads one file of about 1 MB
          **[GUESS]**) or any list you want added or dropped.
-- [ ] **Portugal on the street map** (about 10 minutes, a usb128 or bigger stick built after the download above):
-      1. Open the street map. Beside the search box, press **Portugal**: the map flies to mainland Portugal.
-         Zoom out to see Madeira and the Azores, then zoom into Lisbon: streets show, and town names are in
-         English where there is one (Lisbon, not Lisboa).
-      2. Search `Lisbon`, then `Porto`: each finds the city.
-      3. Search `Rua Augusta 24, Lisboa` and `Rua das Flores, 12, Porto`: the pin should go on the house
-         (or the nearest number, with a note). Write down any address that put the pin in the wrong place.
-      4. Press **Terrain** while looking at Portugal: hills shade there as they do in the Northeast.
-      5. Press **US**: the map returns to Camden/Burlington.
-      6. Open **Help now**: the line under "Call 911" lists Portugal's 112, SNS 24 and poison numbers.
-      7. Look at the clock in the corner of the screen and write down what it shows, the real local time, and
-         whether the laptop normally runs Windows (DEV A1 2026-12-16: the clock shows the laptop's own time).
-
-## DEV: tests on other computers and phones (stick not booted)
-
-- [ ] Plug the stick into a **Windows** laptop and a **Mac**: does the EMERGENCY drive open, and do a PDF and
-      START-HERE.pdf open? (Linux works.) Also note the drive's icon and name (DEV A3 2026-12-15): Windows should
-      show the app icon and "Emergency Info" in This PC (from `autorun.inf`); the Mac may show it from
-      `.VolumeIcon.icns` **[GUESS: likely not on exFAT; the Mac needs a "custom icon" flag exFAT cannot keep]**.
-- [ ] Kiwix app (from `00-apps/`) on Windows, a Mac and an Android phone: open
-      `01-medical/pdf-text-medical.zim`, search "burn", open a result and press "Open the PDF". Does the PDF
-      open, and at which page? (Windows: expected a "Save or Open file" box, then Open file; Android: expected
-      the same kind of box; Mac: expected inside the Kiwix window.) This needs the index run above first.
-- [ ] Same Kiwix apps: in the medicine labels book, do "Compare two medicines" and "Check medicines together"
-      work? Note any app where the pickers do nothing or the side-by-side shows two whole pages instead of a table.
-- [ ] Phones straight on the stick: plug the 64 GB stick into a USB-C Android phone and the USB-C iPad and
-      follow the checklist in [docs/mobile-direct.md](docs/mobile-direct.md) section 8 (never tap Format or
-      Erase); send device models, versions and results.
-- [ ] Set up each family phone and tablet ahead of time with the checklists in
-      [docs/mobile-direct.md](docs/mobile-direct.md) section 4a (Kiwix, Organic Maps with the 10 states,
-      auto-remove settings off); report any step that did not match the device.
+- [ ] **Laptop clock, on a real laptop** (a minute; the VM showed UTC, as expected there). Look at the clock in the
+      corner of the screen and write down what it shows, the real local time, and whether the laptop normally runs
+      Windows (DEV A1 2026-12-16: the clock shows the laptop's own time).
 
 ## Waiting on DEV's decision
 
-Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses"; none today). Nothing is waiting today.
+Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses").
+
+- [ ] Polish from the usb512 VM check (2026-12-16), each a yes/no: a) put the real medicine labels book size
+      (28 MB seen) in the manifest; b) "Medicine books (Project Gutenberg)" instead of "Project Gutenberg Library:
+      Project Gutenberg books: Medicine"; c) our own icon for "Military Medicine" (Kiwix's is cut-off text); d) most
+      useful books first in the Medical page's Books list; f) "wikiHow" without Kiwix's slogan; g) hide Wikipedia
+      disambiguation pages in search and move off-topic matches down; h) a cleaner start page for our Wikipedia
+      links (Kiwix's says "User:The other Kiwix guy/Landing"); i) wikis first in the Wikipedia page's Books list;
+      j) our own Wikisource description (Kiwix's has a typo); k) Browse Wikisource filter: names starting with the
+      word, biggest groups first; n) drop Firefox's bookmarks bar (both links are on the pages).
 
 
 ## Build work
@@ -377,6 +342,10 @@ Work a session can do without new decisions from DEV.
 - [ ] usb512 fit: once the real Khan Academy size is in the manifest (workstation test above), run `python3 content/totals.py`; if usb512 drops under 20% free, take WikiHow off usb512 first (re-checked 2026-12-15: still no new Kiwix build, archive file unchanged, 20.4% free)
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
 - [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
+- [ ] Practice image name (DEV A1 2026-12-16, option A; after the usb512 VM checks): `<out>/images/<profile>.img`
+      instead of `<out>/work/make-stick/practice-<profile>.img`; real-stick images stay `images/<profile>-<bytes>.img`;
+      move an existing practice image to the new name on the next run (nothing copied again); update the docs that
+      name the old path.
 - [ ] `make-stick.py --practice --size standard` replaces the kept stick-size practice image (one practice image
       per profile). If DEV archives often, keep the standard one as its own file (`practice-<profile>-standard.img`).
 

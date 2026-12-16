@@ -22,8 +22,8 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
 7. No real stick sold as "64/128/256/512 GB" or "1 TB" is smaller than its standard archive size (60, 120, 240,
    480, 940 GB), so an archived image fits any of them. Suggested: A7 - yes; restore refuses a smaller one anyway.
-8. Browse Wikisource (Content, 2026-12-16): on every profile; linked only under Wikisource on the Wikipedia
-   page (no home page card); the filter box searches category names only (titles go to the Kiwix search).
+8. Browse Wikisource (Content, 2026-12-16): on every profile; linked under Wikisource on the Wikipedia page and
+   on the home page's Wikis card (DEV 2026-12-16), no card of its own; the filter box searches category names only (titles go to the Kiwix search).
    Suggested: A8 - yes, as built.
 9. make-stick step 3 asks "Continue? y/n" only above 20 GB to download (`--ask-above`). Suggested: A9 - yes,
    20 GB.
@@ -32,6 +32,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    also finds towns by their English names ("Lisbon"). Suggested: A10 - yes, as built.
 11. The laptop's clock (Look, 2026-12-16): read as local time, so most Windows laptops show the right local time
    and Macs and Linux laptops show UTC. Suggested: A11 - yes; check it on your laptop in the boot test.
+12. The fixes from the usb512 VM check (Look, 2026-12-16) work on the next build: no "Connection Established"
+   pop-up, no puzzle piece, tabs in the title bar, the whole example text in the home search box at Extra large,
+   and Help now prints on one sheet in Firefox (checked in Chromium only). Suggested: A12 - yes, seen in the next
+   `--practice --boot`.
 
 ## Build (make-stick)
 
@@ -102,6 +106,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   Reason: DEV found the question for an 87 MB top-up one question too many. Rejected: never asking; keeping
   the question always. [GUESS: 20 GB is the threshold; DEV picked "ask only for big downloads", the number is
   Claude's.] PR: this thread's download-prompt PR.
+- **[DEV]** 2026-12-16: the practice image moves from `<out>/work/make-stick/practice-<profile>.img` to
+  `<out>/images/<profile>.img` (option A: real-stick images stay `images/<profile>-<bytes>.img`); an existing
+  practice image is moved to the new name on the next run, so nothing is copied again. Rejected: one image per
+  profile for practice and real runs (option B). Not built yet: after the usb512 VM checks. PR: later.
 
 ## Look (boot splash, home page, browser)
 
@@ -131,6 +139,19 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   fiction) and Simple English Wikipedia (usb64 only, written for learners, not children). Reason: TODO idea
   "kids' content lands in `05-wikipedia/` today". Rejected: a new `06-kids/` folder (DEV 2026-12-08: no new
   top-level folder). PR: this thread's Kids tile PR.
+
+- **[DEV]** 2026-12-16: "How to use this drive (START-HERE.pdf)" is linked at the bottom of the home page and at
+  the top of the PDF shelf. Reason: the usb512 VM check found no page linked the drive's guide (a phone on the
+  hotspot could not reach it). PR: this thread's VM-check fixes PR.
+- **[DEV]** 2026-12-16: Browse Wikisource also gets a line right under Wikisource on the home page's Wikis card
+  ("Browse Wikisource by author or subject", not counted as a book). Reason: DEV could not find the page again
+  in the VM. PR: this thread's VM-check fixes PR.
+- **[GUESS]** 2026-12-16, from DEV's usb512 VM screenshots: the network icon's "Connection Established" pop-ups
+  are off (it read as if the laptop joined someone's WiFi); Firefox hides the extensions button and draws its
+  tabs in the window title bar (DEV: "the area at the top ... is wasted space"); the home search box wraps its
+  buttons under it rather than cutting off its example, now "Search or ask: how do I clean a cut?"; Help now
+  prints at 9pt with 10 mm margins so the nine cards and the Portugal line fit one sheet. Open: dropping the
+  bookmarks bar (DEV to decide). PR: this thread's VM-check fixes PR.
 
 ## Working method
 
