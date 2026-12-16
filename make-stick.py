@@ -14,8 +14,9 @@ Steps (it stops at the first one that fails, and prints the one command that car
      boot system build (phase2/out, work, layers) and the drive images go. Default: the build
      folder; give another disk to keep them apart from the downloads and staging folders.
   2. Workstation check: bash setup-dev.sh (changes nothing; prints the install command if a tool is missing).
-  3. Downloads: shows the size and a time estimate, asks "Continue? y/n", then downloads the profile's
-     content (content/stage.py download) as you, without sudo. It resumes where it stopped.
+  3. Downloads: shows the size and a time estimate, then downloads the profile's content (content/stage.py
+     download) as you, without sudo. It resumes where it stopped. Only when there is more than 20 GB to
+     download (--ask-above GB) does it ask "Continue? y/n" first (DEV 2026-12-16).
      Before the downloads start, a real run asks everything else it needs, so it can run overnight
      (DEV A1 2026-12-11): the drive to erase (step 6, asked early; with --practice there is no question)
      and the sudo password, once. sudo's ticket is then renewed every minute until the run ends, and
@@ -127,6 +128,7 @@ MIB = 1024 ** 2
 MIN_GB, MAX_GB = 58, 2200            # drives make-usb.sh accepts (MIN_GB, MAX_GB there)
 MINT_ISO_GB = 3.0                    # build-mint.sh: "about 3 GB"
 SPEEDS_MBIT = (50, 200)              # [GUESS] typical home connections, for the time estimate
+ASK_ABOVE_GB = 20.0                  # DEV 2026-12-16: step 3 asks "Continue? y/n" only above this (--ask-above)
 OVMF_CODE = "/usr/share/OVMF/OVMF_CODE_4M.fd"   # UEFI firmware for --boot (as phase2/vm-test.sh)
 KEEPALIVE_SECONDS = 60              # sudo's ticket lasts 15 minutes by default; renew well before that
 SYSTEM_PATHS = ("/", "/boot", "/boot/efi", "/home", "/usr", "/var")
@@ -216,7 +218,9 @@ def human(n):
 
 def hours(nbytes, mbit):
     h = nbytes * 8 / (mbit * 1e6) / 3600
-    return f"{h * 60:.0f} min" if h < 1 else f"{h:.1f} h"
+    if h * 60 < 0.5:                 # "about 0 min" read as broken (DEV 2026-12-16)
+        return "under 1 min"
+    return f"about {h * 60:.0f} min" if h < 1 else f"about {h:.1f} h"
 
 
 def tree_bytes(top):
@@ -1002,8 +1006,9 @@ class Build:
         return rc, out
 
     def step_download_question(self):
-        """Step 3, first half: look up the downloads, show size and time, ask "Continue? y/n". Returns True
-        when there is something to download (the second half, step_download, then downloads it)."""
+        """Step 3, first half: look up the downloads, show size and time, and ask "Continue? y/n" only when the
+        download is bigger than --ask-above GB (DEV 2026-12-16: a small one just goes on). Returns True when
+        there is something to download (the second half, step_download, then downloads it)."""
         key = f"download:{self.profile}"
         if self.is_done(key):
             self.skip(3, key)
@@ -1011,7 +1016,8 @@ class Build:
         self.header(3)
         plan = self.stage_cmd("download", "--profile", self.profile)
         if self.args.dry_run:
-            print("Would show the download size and time, ask \"Continue? y/n\", then run (as you, no sudo):")
+            print(f"Would show the download size and time, ask \"Continue? y/n\" only above {self.args.ask_above:g} GB, "
+                  "then run (as you, no sudo):")
             print("  $ " + shlex.join(plan))
             print("(The Linux Mint ISO is downloaded by the boot system build, step 5.)")
             return False
@@ -1037,12 +1043,15 @@ class Build:
         iso_done = (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").exists()
         if not iso_done:
             todo += MINT_ISO_GB * GB
-        est = ", ".join(f"about {hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
+        est = ", ".join(f"{hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
         print(f"\nTo download: {human(todo)} (content{'' if iso_done else ' plus the 3 GB Linux Mint ISO'}). "
               f"Time: {est} [GUESS: depends on your connection].")
         print("Stopping is safe: run the same command again and downloads resume where they stopped.")
-        if ask("Continue? y/n: ").lower() not in ("y", "yes"):
-            raise Failed("stopped at your answer. Nothing was downloaded.")
+        if self.args.ask_above <= 0 or todo > self.args.ask_above * GB:
+            if ask("Continue? y/n: ").lower() not in ("y", "yes"):
+                raise Failed("stopped at your answer. Nothing was downloaded.")
+        else:
+            print(f"(Not asking: {self.args.ask_above:g} GB or less. --ask-above GB changes that; 0 always asks.)")
         return True
 
     def step_download(self):
@@ -2027,12 +2036,17 @@ def parse_args(argv):
     ap.add_argument("--container", action="store_true", help="rootless: run every step in the builder container "
                     "(podman, phase2/builder/; docs/rootless-build.md), so no sudo password is asked; step 10 "
                     "writes the stick as you (setup-dev.sh --install --with rootless installs the USB rule once)")
+    ap.add_argument("--ask-above", type=float, default=ASK_ABOVE_GB, metavar="GB",
+                    help=f"step 3 asks \"Continue? y/n\" before downloading only when there is more than this "
+                    f"many GB to download (default {ASK_ABOVE_GB:g}; 0 always asks)")
     ap.add_argument("--manifest", default=ms_default_manifest(), help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.boot and not args.practice:
         ap.error("--boot goes with --practice (it starts the practice image in a virtual machine, which changes "
                  "its boot menu for the pretend WiFi chip, so a real drive's image is never booted; a real "
                  "drive is booted on a laptop)")
+    if args.ask_above < 0:
+        ap.error("--ask-above takes 0 or more GB (0 always asks)")
     if args.size and not args.practice:
         ap.error("--size goes with --practice (a real run makes the image at the size of the drive you pick)")
     if args.size and not (args.size.isdigit() or args.size.startswith("/dev/") or args.size == "standard"):
