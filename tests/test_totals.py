@@ -47,8 +47,11 @@ class TotalsTest(unittest.TestCase):
         # maxi build, usb64 keeps no pictures (maxi would take it under 10% free). One Wikisource per drive.
         data = yaml.safe_load(MANIFEST.read_text())
         for prof in data["profiles"]:
-            ws = [it["id"] for it in data["items"] if prof in it["profiles"] and it["id"].startswith("wiki-wikisource-")]
-            want = ["wiki-wikisource-nopic"] if prof == "usb64" else ["wiki-wikisource-maxi"]
+            ws = sorted(it["id"] for it in data["items"] if prof in it["profiles"]
+                        and it["id"].startswith("wiki-wikisource-"))
+            # plus the Browse Wikisource lists (2026-12-16), which go with either book
+            want = sorted(["wiki-wikisource-nopic" if prof == "usb64" else "wiki-wikisource-maxi",
+                           "wiki-wikisource-browse"])
             self.assertEqual(ws, want, prof)
 
     def test_wikimed_only_no_mdwiki(self):

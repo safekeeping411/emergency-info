@@ -3403,6 +3403,35 @@ items:
     sha256: ""
     notes: Replaces wiki-wikisource-nopic on usb128 and up (DEV A1, 2026-12-10, after the no-pictures file showed no pictures in books). Kiwix catalog 2026-09 build - 222,489 pictures vs 12,306 in nopic. Has the pictures inside the text; the scanned page beside each page on the website is probably not included [GUESS].
 
+  # Browse Wikisource (TODO later idea, DEV A1 2026-12-10 "later"; built 2026-12-16): the Kiwix ZIM leaves out
+  # Category: and Wikisource: pages, so the main page's "Explore Wikisource" links are plain text. The
+  # `wikisource` fetch kind (content/wikisource_browse.py) reads those category lists from the MediaWiki API,
+  # one request at a time (1 s apart, maxlag 5), into categories.json; `stage.py index` keeps only what is in
+  # the profile's Wikisource ZIM (browse.json); the laptop's wikisource.html shows them.
+  - id: wiki-wikisource-browse
+    category: wikipedia
+    name: Browse Wikisource (authors and works by era, genre, nationality, subject and type)
+    tier: nice
+    profiles: [usb64, usb128, usb256, usb512, usb1tb]
+    format: JSON (category lists for the Browse Wikisource page)
+    url: https://en.wikisource.org/wiki/Main_Page
+    file_name: wikisource-browse/categories.json, built by content/wikisource_browse.py
+    latest_rule:
+      type: fetch
+      files:
+        - wikisource: https://en.wikisource.org/w/api.php
+          save_as: wikisource-browse
+    license: CC BY-SA 4.0 (Wikisource category lists)
+    license_status: free
+    # [GUESS] a few thousand categories and a few hundred thousand titles of about 40 bytes each; no real run yet.
+    size_mb: 10
+    size_guess: true
+    dest: 05-wikipedia/
+    viewer: kiwix
+    sha256: ""
+    guess: [size, the depth (3 levels) and cap (4000 categories) reach the useful lists, about an hour to download]
+    notes: "Read at download time with the honest User-Agent; Wikimedia's robots.txt keeps crawlers off /w/, so no browser-like retry (fetch.polite_text checks robots.txt). The cloud got 429 from the API on 2026-12-15, so the first real run is on DEV's workstation."
+
   # LibreTexts college textbooks (DEV A1 (b), 2026-12-10, in place of Wikiversity). Content-Length 2026-12-10.
   - id: wiki-libretexts-bio
     category: wikipedia

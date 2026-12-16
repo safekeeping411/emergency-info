@@ -180,6 +180,7 @@ while read -r link; do
 done < <(curl -fsS "$URL" | grep -o 'href="/[^"]*"' | sed 's/^href="//; s/"$//' | sort -u)
 expect "topic page: medical" /medical.html "Back to home"
 expect "Kids page" /kids.html "Back to home"
+expect "Browse Wikisource page" /wikisource.html "Back to home"
 expect "PDF shelf" /pdfs.html ".pdf"
 pdf_path=$(curl -fsS "$URL"pdfs.html | grep -o 'href="/files/[^"]*\.pdf"' | head -n1 | sed 's/^href="//; s/"$//')
 if [ -n "$pdf_path" ]; then

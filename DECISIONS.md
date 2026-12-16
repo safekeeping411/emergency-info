@@ -20,6 +20,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    not run again on a drive already written. Suggested: A5 - yes, as built.
 6. The Kids card and page (Look, 2026-12-15): last card in "By topic", not in the top bar; Gutenberg "Fiction
    and children's books" and Simple English Wikipedia left off the Kids page. Suggested: A6 - yes, as built.
+7. Browse Wikisource (Content, 2026-12-16): its lists come from the Wikisource API at download time, 3 levels deep,
+   at most 4000 categories, one request a second; on every profile; linked only under Wikisource on the Wikipedia
+   page (no home page card). Suggested: A7 - yes, as built; change depth or cap after the first real download.
 
 ## Build (make-stick)
 
@@ -138,3 +141,16 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   measured plus 8.5 M addresses at the same bytes per address]**; usb512 keeps 20.4% free (1.7 GB above the
   20% line). Rejected: Delaware statewide (no numbers); the MD county files (newer, but 23 files for the same
   state). PR: this thread's PR.
+- **[GUESS]** 2026-12-16: **Browse Wikisource** (TODO later idea from DEV A1 2026-12-10; DEV picked it 2026-12-15).
+  New item `wiki-wikisource-browse` on every profile (each has a Wikisource ZIM), fetch kind `wikisource`
+  (content/wikisource_browse.py): the category trees under the main page's "Explore Wikisource" links (Authors and
+  Works by era, genre, nationality, subject and type) read with the MediaWiki API, breadth first, 3 levels below
+  each, at most 4000 categories, one request a second with `maxlag=5`, the honest User-Agent and no browser-like
+  retry (robots.txt keeps crawlers off `/w/`). `stage.py index` step 3 keeps only the authors and works in the
+  profile's Wikisource ZIM (`zimdump list`) in `browse.json`. On the laptop, `wikisource.html` + `wikisource.js`
+  show one category at a time (#c=..., so Back works), with a filter box that looks through every author and
+  work on the first view; linked as a row right under the Wikisource book on the Wikipedia page. Size about
+  10 MB **[GUESS]**. Rejected: the Wikimedia SQL dumps (`categorylinks`, `page`, `linktarget`: hundreds of MB to
+  download and a schema that changed in 2025); one HTML page per category (thousands of small files, each
+  taking a whole exFAT cluster); filtering at boot (the boot has no list of a ZIM's pages without reading it).
+  PR: this thread's Browse Wikisource PR.

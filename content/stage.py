@@ -64,6 +64,7 @@ import fetch  # noqa: E402  pylint: disable=wrong-import-position
 import pdf_index  # noqa: E402  pylint: disable=wrong-import-position
 import progress_log  # noqa: E402  pylint: disable=wrong-import-position
 import map_search  # noqa: E402  pylint: disable=wrong-import-position
+import wikisource_browse  # noqa: E402  pylint: disable=wrong-import-position
 
 GB = 1000 ** 3
 CHECKSUMS = "CHECKSUMS.sha256"
@@ -1735,7 +1736,7 @@ def cmd_index(args):
             rc = 1
             continue
         print(f"\nIndexing the PDFs of {profile} ({content})")
-        progress_log.log("stage.py", f"index {profile}: PDF text ZIMs (step 1 of 3)")
+        progress_log.log("stage.py", f"index {profile}: PDF text ZIMs (step 1 of 4)")
         try:
             summary = pdf_index.index_profile(content, data.get("folders") or {}, select_items(data, profile, None),
                                               lay.root / "work", lambda p: hash_with_cache(state, p), found,
@@ -1755,10 +1756,13 @@ def cmd_index(args):
         total = sum(i["size"] for i in summary.values())
         print(f"  Total PDF text ZIMs for {profile}: {total / 1e6:.1f} MB")
         if not args.no_maps:
-            progress_log.log("stage.py", f"index {profile}: street map search (step 2 of 3)")
+            progress_log.log("stage.py", f"index {profile}: street map search (step 2 of 4)")
             rc |= index_maps(content, args, profile, data["profiles"][profile].get("street_search") or [],
                              lay.root / "work" / "map-search" / profile)
-        progress_log.log("stage.py", f"index {profile}: CHECKSUMS.sha256 (step 3 of 3)")
+        progress_log.log("stage.py", f"index {profile}: Browse Wikisource list (step 3 of 4)")
+        rc |= index_wikisource(content, args, profile,
+                               str((data.get("folders") or {}).get("wikipedia") or "05-wikipedia/").strip("/"))
+        progress_log.log("stage.py", f"index {profile}: CHECKSUMS.sha256 (step 4 of 4)")
         rc |= write_checksums(state, content, args.jobs)
         state.save()
         progress_log.log("stage.py", f"index {profile}: done")
@@ -1788,6 +1792,22 @@ def index_maps(content, args, profile, street_search, cache):
         return 0
     print(f"  {map_search.SEARCH_DIR}/: {info['count']} names in {info['files']} files, "
           f"{info['size'] / 1e6:.1f} MB{'' if info['built'] else ' (unchanged)'}")
+    return 0
+
+
+def index_wikisource(content, args, profile, folder):
+    """The Browse Wikisource list for one profile (content/wikisource_browse.py): only the authors and works in
+    this profile's Wikisource ZIM. Nothing to do without the item or the ZIM."""
+    try:
+        info = wikisource_browse.index_profile(content, folder, log=say, force=args.force)
+    except (OSError, ValueError, RuntimeError) as e:
+        print(f"WARNING: Browse Wikisource list not built for {profile}: {e}")
+        return 1
+    if info is None:
+        return 0
+    print(f"  {folder}/{wikisource_browse.FOLDER}/{wikisource_browse.FILTERED}: {info['cats']} of {info['all_cats']} "
+          f"categories, {info['pages']} of {info['all_pages']} authors and works are in {info['zim']}"
+          f"{'' if info['built'] else ' (unchanged)'}")
     return 0
 
 
@@ -2964,7 +2984,7 @@ def main(argv=None):
     p = sub.add_parser("index", help="make the PDFs searchable (a PDF text ZIM per category) and the street map (place names); after download")
     p.add_argument("--profile", required=True, help="usb64, usb128, usb256, usb512, usb1tb or all")
     p.add_argument("--no-ocr", action="store_true", help="do not OCR scanned pages (faster; they stay unsearchable)")
-    p.add_argument("--force", action="store_true", help="rebuild every ZIM (and the map search) even if nothing changed")
+    p.add_argument("--force", action="store_true", help="rebuild every ZIM, the map search and the Wikisource list even if nothing changed")
     p.add_argument("--no-maps", action="store_true", help="skip the street map place-name search")
     jobs_opt(p, "PDFs read, OCR pages and map files")
     p = sub.add_parser("link", help="rebuild a profile's links and CHECKSUMS.sha256 from the store (offline)")

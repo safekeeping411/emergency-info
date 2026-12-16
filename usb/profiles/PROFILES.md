@@ -25,13 +25,13 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 |:---------------------------|-------:|-------:|-------:|-------:|-------:|
 | Kept for starting a laptop from the drive | 8 GB | 32 GB | 32 GB | 64 GB | 64 GB |
 | Space for information (about) | 54 GB | 93 GB | 219 GB | 438 GB | 917 GB |
-| Number of items | 103 | 105 | 103 | 136 | 177 |
+| Number of items | 104 | 106 | 104 | 137 | 178 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
 | Medical help (`01-medical`) | 6.5 | 6.5 | 6.5 | 8.3 | 8.3 |
 | Maps (`02-maps`) | 8.9 | 13.8 | 26.8 | 26.8 | 26.8 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
-| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.0 | 137.1 | 216.0 | 555.2 |
+| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 216.0 | 555.2 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
 | **Used** | **42.5** | **72.3** | **189.4** | **348.7** | **700.2** |
@@ -214,6 +214,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
+| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | ~10 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wiktionary | ZIM | 31 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Wikivoyage (maxi) | ZIM | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wikipedia, with pictures | ZIM | 3.1 GB | ✓ |  |  |  |  |
@@ -277,7 +278,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Project Gutenberg: West Germanic languages | ZIM | 21 MB |  |  |  |  | ✓ |
 | TED-Ed lessons (animated short lessons, video) | ZIM | 6.4 GB |  |  |  |  | ✓ |
 | Wikibooks (maxi, includes the Cookbook) | ZIM | 4.7 GB |  |  |  |  | ✓ |
-| **Total** |  |  | **8.2** | **33.0** | **137.1** | **216.0** | **555.2** |
+| **Total** |  |  | **8.2** | **33.1** | **137.2** | **216.0** | **555.2** |
 
 ### Search files for the PDFs
 

@@ -176,6 +176,7 @@ Items with `latest_rule: {type: fetch, files: [...]}` are fetched by [fetch.py](
 | `openfda: drug/label`, `save_as` (with `{date}`), `extras` | Reads openFDA's `download.json`, downloads every part of that data set into `work/openfda/<export date>/` (resumes; older exports are deleted after a build), and builds one ZIM with [drug_reference.py](drug_reference.py) (needs `zimwriterfs`). `extras` are pinned JSON files (`url` + `sha256`) for the situation pages. A new export date gives a new ZIM name, so `download` builds it again. | FDA medicine labels (14 parts, 1.8 GB to download on 2026-12-08) |
 | `kolibri: CHANNEL_ID`, `keep`, `save_as` (with `{date}`), `name`, `title`, `description`, `use_webm` | Builds a ZIM of only the `keep` topics (title paths like `Math/Algebra 1`) of a Kolibri channel: downloads the channel database into `work/kolibri/`, prunes it with [kolibri_zim.py](kolibri_zim.py) (picked topics, everything under them and the topics above; nothing else, so no dead links) and runs kolibri2zim 1.2.1 in its podman image, pinned by digest (`fetch.KOLIBRI_IMAGE`), through [kolibri2zim_pruned.py](kolibri2zim_pruned.py). Downloads only the picked videos. Needs `podman`. A renamed topic stops the build with the titles that are there. The channel's publish date is in the name, so a new channel version is built again. | Khan Academy household pick on usb512 (19.6 GB, DEV A1 2026-12-10) |
 | `openaddresses: [SOURCE, ...]`, `save_as`, `api`, `files` | House numbers for the street map (DEV A1 2026-12-13). Asks OpenAddresses' public list (`batch.openaddresses.io/api/data`, no login) for the newest finished run of each source (`us/nj/statewide`; a name ending in `/`, like `us/pa/`, means every source under it), downloads each run's gzip GeoJSON into `work/openaddresses/` (kept, so a stopped build only fetches what is missing; an older run of the same source is deleted), and builds one folder with [address_index.py](address_index.py): `addresses.pmtiles`, `index.json` and the `a-*.tsv.gz` lookup files. A source with no finished run is left out with a note; an unknown source name fails (a `guide` step that says to try again later). | NJ, PA (64 of 67 counties), NY, ME: 16.1 M addresses, about 0.49 GB to download on 2026-12-10 |
+| `wikisource: API URL`, `save_as`, `depth`, `max_cats`, `pause` | The category lists for the Browse Wikisource page ([wikisource_browse.py](wikisource_browse.py)). Walks the category trees under the Wikisource main page's "Explore Wikisource" links (authors and works by era, genre, nationality, subject and type) with the MediaWiki API, breadth first, one request at a time, `pause` seconds apart (default 1) with `maxlag=5`, `depth` levels below each (default 3), at most `max_cats` categories (default 4000), and writes `categories.json` into one folder. No browser-like retry: Wikimedia's robots.txt keeps crawlers off `/w/`. | `wiki-wikisource-browse`, every profile **[GUESS: about an hour, about 10 MB; the cloud got 429 from the API on 2026-12-15, so no real run yet]** |
 
 Any entry may also give `open:` and `do:`: the page and the instruction a person gets in `guide` if the
 entry fails. Region files are in [regions/](regions/) (US Census cartographic boundaries, public domain,
@@ -369,6 +370,20 @@ counties give none (public government data), so the item is `ambiguous` and list
 states later: add their sources to the item. `download` builds the folder again when the list of sources
 changes (a new run of the same sources needs a refresh: delete `downloads/map-house-numbers/` first).
 
+### Browse Wikisource (`wiki-wikisource-browse`, every profile)
+
+The Kiwix Wikisource ZIM leaves out Wikisource's Category: and Wikisource: pages, so the "Explore Wikisource"
+links on its main page are plain text there (DEV A1 2026-12-10: build our own page, later). `download` reads
+the category lists (fetch kind `wikisource` above) into `05-wikipedia/wikisource-browse/categories.json`.
+`index` (step 3 of 4, after the street map search) lists the pages of the profile's Wikisource ZIM with
+`zimdump list` (zim-tools) and writes `browse.json` beside it with only the authors and works that are in
+that ZIM, and only categories that still hold one; it prints how many of each were kept, and skips the work
+when the ZIM and the download are unchanged. On the laptop, `wikisource.html` (written at boot by
+`build_pages.py`, linked right under Wikisource on the Wikipedia page) reads `browse.json`, or
+`categories.json` if `index` has not run, and opens each author or work in the Kiwix book.
+**[GUESS: the Kiwix ZIM keeps Author: pages under their own titles (`Author:Mark_Twain`); `index` counts how
+many match, so a 0 shows at once if not.]**
+
 ### The street map page (`link`)
 
 `link` copies the page from `content/map-viewer/` (index.html, map.js, map.css, search.js) into
@@ -557,13 +572,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.6 GB, 89.4 GB (20%) free** for growth (real map sizes, 2026-12-15).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.7 GB, 89.3 GB (20%) free** for growth (real map sizes, 2026-12-15).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 177 items, **700.0 GB, 217.0 GB (24%) free** (real map sizes, 2026-12-15). Research: project files
+Learning Self-Reliance video (4.0 GB). 178 items, **700.2 GB, 216.8 GB (24%) free** (real map sizes, 2026-12-15). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -577,13 +592,13 @@ Output of `totals.py` (GB):
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Apps (Kiwix readers) | **0.4** | 0.4 | 0.0 | **0.4** | 0.4 | 0.0 | **0.4** |
 | Medical | **6.5** | 4.4 | 2.1 | **6.5** | 4.4 | 2.1 | **6.5** |
-| Maps | **8.9** | 7.8 | 5.8 | **13.7** | 0.1 | 26.5 | **26.6** |
+| Maps | **8.9** | 7.8 | 6.0 | **13.8** | 0.1 | 26.6 | **26.8** |
 | Repair | **12.5** | 7.7 | 4.8 | **12.5** | 7.7 | 4.8 | **12.5** |
 | Food | **5.2** | 0.6 | 4.6 | **5.2** | 0.6 | 4.6 | **5.2** |
-| Wikipedia | **8.2** | 23.3 | 9.7 | **33.0** | 127.4 | 9.7 | **137.1** |
+| Wikipedia | **8.2** | 23.3 | 9.7 | **33.1** | 127.4 | 9.7 | **137.2** |
 | PDF text ZIMs (search, PDFs inside, estimate) | **0.8** | | | **0.8** | | | **0.8** |
-| **Total** | **42.5** | 44.3 | 27.1 | **72.2** | 140.7 | 47.7 | **189.2** |
-| **Free of usable** | **11.5 (21%)** | | | **20.8 (22%)** | | | **29.8 (14%)** |
+| **Total** | **42.5** | 44.3 | 27.2 | **72.3** | 140.7 | 47.9 | **189.4** |
+| **Free of usable** | **11.5 (21%)** | | | **20.7 (22%)** | | | **29.6 (14%)** |
 
 Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map.
 

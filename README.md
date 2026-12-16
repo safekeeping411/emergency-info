@@ -423,10 +423,12 @@ COMMANDS
         --report FILE      default <root>/work/check-PROFILE.md
 
     index --profile PROFILE|all [--no-ocr] [--force] [--no-maps] [--jobs N]
-        Make the PDFs searchable (one PDF text ZIM per category) and build the street map's
-        place-name search. Run after download.
+        Make the PDFs searchable (one PDF text ZIM per category), build the street map's
+        place-name search, and keep only the authors and works in the profile's Wikisource
+        book in the Browse Wikisource list (browse.json). Run after download.
         --no-ocr           do not OCR scanned pages (faster; they stay unsearchable)
-        --force            rebuild every ZIM and the map search even if nothing changed
+        --force            rebuild every ZIM, the map search and the Wikisource list even if
+                           nothing changed
         --no-maps          skip the street map place-name search
         --jobs N           PDFs read, scanned pages OCR'd and map files read at a time
                            (default: every processor core)
