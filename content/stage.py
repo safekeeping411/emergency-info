@@ -1452,6 +1452,9 @@ def set_phase(text):
     progress_log.log("stage.py", f"  {threading.current_thread().name}: {text}")
 
 
+fetch.PHASE_HOOK = lambda text: set_phase(f"fetch: {text}")
+
+
 def fetch_one(state, it, job, target, rel, part, quiet, planned, failures, hand, dead):
     """stage_one for one file, with its failure booked; returns the text it printed (one block)."""
     out = sys.stdout
@@ -1624,6 +1627,7 @@ def stage_one(state, it, job, target, rel, part, quiet):
         else:
             if rebuild:
                 print(f"  in the store, building it again: {rebuild}")
+            set_phase(f"{rel}: building" + (f" ({job.note})" if job.note else ""))
             job.make(part, quiet)
             target.parent.mkdir(parents=True, exist_ok=True)
             if rebuild:                       # the new folder is complete; only now drop the old one
