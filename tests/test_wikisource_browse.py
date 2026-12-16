@@ -448,7 +448,9 @@ class DumpsTest(unittest.TestCase):
 class ScriptTest(unittest.TestCase):
     def test_helpers(self):
         index = {"roots": [], "cats": {"Ancient authors": [[], 2, 5], "Modern authors": [["Deep 1"], 3, 7],
-                                       "Deep 1": [["Deep 2"], 0, 1], "Poetry": [[], 1, 3]}}
+                                       "Deep 1": [["Deep 2"], 0, 1], "Poetry": [[], 1, 3],
+                                       "African-American authors": [[], 90, 2], "Native American authors": [[], 5, 2],
+                                       "American poets": [[], 3, 2], "American authors": [["American poets"], 40, 2]}}
         script = f"""
 const ws = require({json.dumps(str(JS))});
 const index = {json.dumps(index)};
@@ -462,7 +464,8 @@ console.log(JSON.stringify({{
   one: ws.catSummary(index.cats["Deep 1"]),
   cats: ws.searchCats(index, "AUTHORS"),
   first: ws.searchCats(index, "authors", 1),
-  none: ws.searchCats(index, "  ")
+  none: ws.searchCats(index, "  "),
+  american: ws.searchCats(index, "american")
 }}));
 """
         out = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True).stdout)
@@ -473,9 +476,13 @@ console.log(JSON.stringify({{
         self.assertEqual(out["shard2"], "/files/05-wikipedia/wikisource-browse/browse-42.json")
         self.assertEqual(out["summary"], "1 group \u00b7 3 titles")
         self.assertEqual(out["one"], "1 group")
-        self.assertEqual(out["cats"], ["Ancient authors", "Modern authors"])
-        self.assertEqual(out["first"], ["Ancient authors"])
+        # Biggest first when the word fits every name alike, then names starting with the word first (DEV
+        # 2026-12-16, VM check k: "american" listed "African-American ..." on top, alphabetically).
+        self.assertEqual(out["cats"][:3], ["African-American authors", "American authors", "Native American authors"])
+        self.assertEqual(out["first"], ["African-American authors"])
         self.assertEqual(out["none"], [])
+        self.assertEqual(out["american"], ["American authors", "American poets", "Native American authors",
+                                           "African-American authors"])
 
     def test_shard_names_match(self):
         # The page builds browse-NN.json names itself; they must be the ones write_browse writes.

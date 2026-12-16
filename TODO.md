@@ -55,13 +55,15 @@ only for the final good run. The tests below that write a real stick say so in t
          `~/totals-real.txt`. A session then fixes `PDF_TEXT_RATIO` in content/totals.py and replaces the
          [GUESS]es in content/README.md and docs/search-recommendation.md. If usb1tb (every US street) takes
          too long, it drops to Northeast + Southeast + Midwest.
-- [ ] **Medicine labels book, first real build** (long: downloads about 1.8 GB **[GUESS]**). The manifest guesses 300 MB.
+- [ ] **Medicine labels book: is 28 MB all of it?** (minutes; already built). The booted usb512 image shows it as
+      28 MB, far under the 150-400 MB guess, so check that it holds every medicine, not just the first part:
       1. ```
-         time python3 content/stage.py download --profile usb64 --only med-fda-drug-labels 2>&1 | tee ~/fda.log
          ls -l "$INFO_PREPPER_ROOT"/downloads/med-fda-drug-labels/
+         grep -i -E "fda|openfda|drug" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 20
          ```
-      2. Send back the `ls` line and the `real` time. Then open the book in Kiwix and look up a medicine you
-         have at home and one situation page; say if anything looks wrong.
+      2. In the booted image, open Medicine labels (FDA) and look up three medicines you have at home (one
+         prescription, two over the counter) and one situation page; say if any is missing.
+      3. Send back the `ls` line, the log lines and what was missing.
 - [ ] **Link check from home** (minutes). The cloud got 403 from fema.gov, cisa.gov, aphis.usda.gov and
       static.e-publishing.af.mil (copies from archive.org and others are used today); the UC Irvine CERT copy and
       the Texas FEMA P-320 copy may move. It also times the check with all cores (it took about 5 min one at a
@@ -281,7 +283,7 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
       64 GB stick (the boot partitions cannot move nearer the start).
 - [ ] Any laptop with both UEFI and legacy (CSM) on may start the stick in legacy mode if its boot order prefers
       it. Harmless (same system); just note the laptop if you see it.
-- [ ] **VM-check fixes, next practice boot** (about 10 minutes; the usb512 VM check of 2026-12-16 passed steps 1-22
+- [ ] **VM-check fixes, next practice boot** (about 20 minutes; the usb512 VM check of 2026-12-16 passed steps 1-22
       and found the fixes below; DECISIONS.md open guess 12). Pull claude-project, then
       `./make-stick.py --profile usb512 --practice --boot`, and check:
       1. No grey "Connection Established ... connected to the wifi network Emergency-Info" pop-up after start-up.
@@ -294,6 +296,17 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          own title, not "Psychological First Aid ..." (needs the index run that make-stick does).
       6. Home page, "Wikis and collections": a "Browse Wikisource by author or subject" line under Wikisource; and
          "How to use this drive (START-HERE.pdf)" above the footer and at the top of the PDF shelf: both open.
+      7. Firefox: no bookmarks bar under the address bar.
+      8. Medical page, Books: Medical Library, MedlinePlus and WikiMed come first, "Medicine books (Project
+         Gutenberg)" near the end; Military Medicine shows a red-cross case icon, not cut-off text.
+      9. Wikipedia page, Books: Wikipedia, Wiktionary and the other wikis first. Open Wikipedia: our start page
+         with a search box (search `water purification`), "Open a random article" (DEV open guess 13) and
+         "Open the book's own start page".
+      10. Home page, "Wikis and collections": "wikiHow" (no slogan); the Gutenberg card says "Medicine", not
+         "Project Gutenberg Library".
+      11. Search `mercury`: no "(disambiguation)" result; band, film or album matches come last in a book.
+      12. Browse Wikisource, filter `american`: "American ..." groups first, biggest first; "African-American
+         ..." further down.
 - [ ] **New look and Kids, on a real laptop and a phone** (about 15 minutes; passed in the VM 2026-12-16):
       1. Real laptop: boot splash, boot menu, desktop and Firefox toolbar as in the VM; note anything different.
       2. Phone on the hotspot: add the home page to the home screen; the app icon should be the shortcut's icon.
@@ -324,14 +337,6 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
 
 Open choices. Session guesses waiting on DEV are numbered, with suggested answers, at the top of [DECISIONS.md](DECISIONS.md) ("Open guesses").
 
-- [ ] Polish from the usb512 VM check (2026-12-16), each a yes/no: a) put the real medicine labels book size
-      (28 MB seen) in the manifest; b) "Medicine books (Project Gutenberg)" instead of "Project Gutenberg Library:
-      Project Gutenberg books: Medicine"; c) our own icon for "Military Medicine" (Kiwix's is cut-off text); d) most
-      useful books first in the Medical page's Books list; f) "wikiHow" without Kiwix's slogan; g) hide Wikipedia
-      disambiguation pages in search and move off-topic matches down; h) a cleaner start page for our Wikipedia
-      links (Kiwix's says "User:The other Kiwix guy/Landing"); i) wikis first in the Wikipedia page's Books list;
-      j) our own Wikisource description (Kiwix's has a typo); k) Browse Wikisource filter: names starting with the
-      word, biggest groups first; n) drop Firefox's bookmarks bar (both links are on the pages).
 
 
 ## Build work

@@ -212,14 +212,74 @@ def read_library(library):
         if not path:
             continue
         full = Path(path) if os.path.isabs(path) else library.parent / path
-        books[os.path.realpath(full)] = {
+        info = {
             "title": book.get("title") or "",
             "description": book.get("description") or "",
             "name": book_name(full),
             "language": book.get("language") or "",
             "id": book.get("id") or "",
         }
+        info["kiwix_title"] = info["title"]       # what kiwix-serve's search results call it (search.js)
+        books[os.path.realpath(full)] = tidy_book(info)
     return books
+
+
+# Our own names where Kiwix's read badly (DEV 2026-12-16, usb512 VM check: b, f, j).
+GUTENBERG_PREFIX = "gutenberg_en_lcc-"
+GUTENBERG_SUFFIX = " books (Project Gutenberg)"
+
+
+def tidy_book(info):
+    """Fix a Kiwix book's title or description in place (and return it): wikiHow without its slogan, Wikisource
+    without the "an library" typo, and each Project Gutenberg class as "Medicine books (Project Gutenberg)"
+    instead of "Project Gutenberg Library" (its subject was only in the description)."""
+    name, title, desc = info["name"], info["title"], info["description"]
+    if name.startswith("wikihow_") and title.lower().startswith("wikihow:"):
+        info["title"] = "wikiHow"
+        if not desc or desc == title:
+            info["description"] = title.split(":", 1)[1].strip()
+    elif name.startswith("wikisource_"):
+        info["description"] = "A library of public domain texts: books, poems, speeches and documents."
+    elif name.startswith(GUTENBERG_PREFIX):
+        subject = re.sub(r"^Project Gutenberg books:\s*", "", " ".join(desc.split()))
+        if subject and title.strip().lower() == "project gutenberg library":
+            info["title"] = subject + GUTENBERG_SUFFIX
+            info["description"] = f"Free classic books from Project Gutenberg: {subject}."
+    return info
+
+
+# Books whose Kiwix picture reads badly get one of our icons instead (DEV 2026-12-16, usb512 VM check c:
+# Military Medicine's picture is cut-off text). Part of the book's name -> icon.
+OWN_ICONS = {"_military-medicine_": "medical"}
+
+
+def own_icon(info):
+    name = (info or {}).get("name") or ""
+    return next((ico for part, ico in OWN_ICONS.items() if part in name), "")
+
+
+# The order of the books on a topic page (DEV 2026-12-16, usb512 VM check d and i): the most useful first, by the
+# start of the book's name; books not listed follow by title. The Wikipedia page lists its wikis first, biggest
+# first (as on the home page's Wikis card), then the rest by title.
+BOOK_ORDER = {
+    "medical": ["zimgit-medicine_", "medlineplus.gov_", "wikipedia_en_medicine_", "fda-drug-labels_",
+                "emergency-info_fda-drug-labels", "nhs.uk_en_medicines_", "irp.fas.org_en_military-medicine_",
+                "zimgit-water_", "wwwnc.cdc.gov_", "ted_mul_pregnancy_", "ted_mul_womens-health_",
+                "libretexts.org_en_med_", "medicalsciences.stackexchange.com_", "parenting.stackexchange.com_",
+                "librepathology_", "wikivet.net_", "pets.stackexchange.com_", "fitness.stackexchange.com_",
+                "gutenberg_en_lcc-r_"],
+}
+
+
+def book_rank(key, info, size, label):
+    """Sort key for one book on topic page `key` (see BOOK_ORDER)."""
+    name = info["name"]
+    if key == "wikipedia":
+        wiki = collection_of(name) == "wikis"
+        return (0 if wiki else 1, -size if wiki else 0, label.lower())
+    order = BOOK_ORDER.get(key, [])
+    at = next((n for n, p in enumerate(order) if name.startswith(p)), len(order))
+    return (at, 0, label.lower())
 
 
 def book_name(zim_path):
@@ -444,6 +504,7 @@ ul.books a:hover { background: var(--subtle); }
         background: var(--subtle); border: 1px solid var(--line); }
 .logo::before { content: attr(data-l); position: absolute; inset: 0; display: flex; align-items: center;
                 justify-content: center; font-weight: bold; font-size: 0.85em; color: var(--text2); }
+.logo.own { display: flex; align-items: center; justify-content: center; color: var(--text2); }
 .logo img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .card details summary { cursor: pointer; font-size: 0.8em; font-weight: bold; color: var(--accent); padding: 0.3em; }
 
@@ -767,6 +828,45 @@ def kiwix_url(name):
     return f"{KIWIX_URL}viewer#{quote(name)}"
 
 
+# Wikipedia books whose own start page is Kiwix's "User:The other Kiwix guy/Landing" open our start page instead:
+# a search box for that book, a random article and a link to Kiwix's page (DEV 2026-12-16, usb512 VM check h;
+# seen on the full English Wikipedia; the top 1M and Simple English books [GUESS] have the same page).
+WIKI_START = ("wikipedia_en_all_", "wikipedia_en_top1m_", "wikipedia_en-simple_all_")
+
+
+def wiki_start_file(name):
+    return f"start-{name}.html"
+
+
+def book_url(name):
+    """The link that opens a book from our pages: Kiwix's viewer, or our start page for a WIKI_START book."""
+    if name.startswith(WIKI_START):
+        return "/" + quote(wiki_start_file(name))
+    return kiwix_url(name)
+
+
+def wiki_start_page(zim, info):
+    """Our start page for a big Wikipedia book (WIKI_START)."""
+    esc, name = html.escape, info["name"]
+    title = info["title"] or pretty_name(zim)
+    lead = " · ".join(x for x in (info["description"].rstrip("."), size_text(file_size(zim))) if x)
+    body = [page_head(title, lead, "wikipedia", "c-blue"),
+            f'<form class="search" action="{KIWIX_URL}search" method="get" role="search">'
+            f'<input type="hidden" name="books.name" value="{esc(name)}">'
+            f'<input type="search" id="wq" name="pattern" placeholder="Search {esc(title)} (for example: water purification)" '
+            f'aria-label="Search {esc(title)}" autofocus>'
+            '<button type="submit">Search</button></form>',
+            '<ul class="list wikistart">'
+            f'<li class="row"><span class="badge c-blue">{icon("star")}</span><span class="tt">'
+            f'<a href="{KIWIX_URL}random?content={quote(name)}">Open a random article</a>'
+            '<span class="desc">Something to read, picked by chance.</span></span></li>'
+            f'<li class="row"><span class="badge c-blue">{icon("book")}</span><span class="tt">'
+            f'<a href="{kiwix_url(name)}">Open the book\'s own start page</a>'
+            '<span class="desc">The Kiwix start page, with links to the most read articles.</span></span></li></ul>',
+            BACK]
+    return page(title, "\n".join(body), topbar(here="wikipedia"))
+
+
 def section_id(key):
     return f"s-{key}"
 
@@ -822,13 +922,15 @@ def topic_items(key, entry, content, books):
                       "Find a town, street or hospital, and zoom in on the streets."))
     zims = [z for z in entry["zims"] if not Path(z).name.startswith(PDF_TEXT_PREFIX)]
     # (PDF text ZIMs are only for the search; the PDFs themselves are listed below.)
+    zims.sort(key=lambda z: (float("inf"), 0, "") if not books.get(os.path.realpath(z)) else book_rank(
+        key, books[os.path.realpath(z)], file_size(z), books[os.path.realpath(z)]["title"] or pretty_name(z)))
     known = [(books[os.path.realpath(z)]["title"] or pretty_name(z), books[os.path.realpath(z)]["description"],
               books[os.path.realpath(z)]["name"]) for z in zims if books.get(os.path.realpath(z))]
     labels = iter(distinct_labels(known, short=False))
     for zim in zims:
         info = books.get(os.path.realpath(zim))
         if info:
-            items.append(("kiwix", kiwix_url(info["name"]), next(labels), info["description"]))
+            items.append(("kiwix", book_url(info["name"]), next(labels), info["description"]))
         else:
             items.append(("broken", None, pretty_name(zim), "Could not be opened (the file may be damaged)."))
     for pdf in entry["pdfs"]:
@@ -1053,6 +1155,7 @@ def search_topics(found, books):
             if not info:
                 continue
             listed.append({"name": info["name"], "title": info["title"] or pretty_name(zim),
+                           "kiwixTitle": info.get("kiwix_title", ""),
                            "lang": info.get("language", ""),
                            "pdfText": Path(zim).name.startswith(PDF_TEXT_PREFIX)})
         listed.sort(key=lambda b: not b["pdfText"])
@@ -1168,9 +1271,13 @@ def collections(found, books, browse=False):
                                   for zim, info in groups[key]])
         listed = []
         for (zim, info), label in zip(groups[key], labels):
+            if key == "gutenberg":         # the card's heading already says Project Gutenberg: "Medicine"
+                label = label.removesuffix(GUTENBERG_SUFFIX)
             logo = f"{KIWIX_URL}catalog/v2/illustration/{quote(info['id'])}?size=48" if info.get("id") else ""
+            if own_icon(info):
+                logo = "icon:" + own_icon(info)
             letter = next((ch for ch in label if ch.isalnum()), "?").upper()
-            listed.append((kiwix_url(info["name"]), label, logo, letter, file_size(zim)))
+            listed.append((book_url(info["name"]), label, logo, letter, file_size(zim)))
         if key == "wikis":
             listed.sort(key=lambda b: (-b[4], b[1].lower()))
             ws = next((i for i, b in enumerate(listed) if b[0].startswith(kiwix_url(WIKISOURCE_PREFIX))), None)
@@ -1187,9 +1294,12 @@ def book_row(url, title, logo, letter):
     letter, which shows when the book has no picture."""
     esc = html.escape
     img = f'<img src="{logo}" alt="" loading="lazy" onerror="this.remove()">' if logo else ""
+    cls = "logo"
     if not logo and not letter:      # a page of ours, not a book (Browse Wikisource): a book icon
         img = icon("book", 18)
-    return (f'<li><a href="{url}"><span class="logo" data-l="{esc(letter)}">{img}</span>'
+    elif logo.startswith("icon:"):   # our own icon instead of Kiwix's picture (OWN_ICONS)
+        img, letter, cls = icon(logo[5:], 18), "", "logo own"
+    return (f'<li><a href="{url}"><span class="{cls}" data-l="{esc(letter)}">{img}</span>'
             f"<span>{esc(title)}</span></a></li>")
 
 
@@ -1310,7 +1420,7 @@ def kids_page(found, books):
             desc = info["description"]
             d = f'<span class="desc">{esc(desc)}</span>' if desc and desc.lower() != label.lower() else ""
             lis.append(f'<li class="row" data-kind="book">{book_logo(info, label)}<span class="tt">'
-                       f'<a href="{kiwix_url(info["name"])}">{esc(label)}</a>{d}</span><span class="end">'
+                       f'<a href="{book_url(info["name"])}">{esc(label)}</a>{d}</span><span class="end">'
                        f'{kind_tag("book", file_size(zim))}</span></li>')
         parts.append(f'<section class="fgroup"><h2 class="part">{esc(heading)}</h2><ul class="list">'
                      + "\n".join(lis) + "</ul></section>")
@@ -1537,6 +1647,8 @@ def kind_tag(kind, size=0, count=0):
 
 
 def book_logo(info, title):
+    if own_icon(info):
+        return f'<span class="logo own" data-l="">{icon(own_icon(info), 22)}</span>'
     letter = next((ch for ch in title if ch.isalnum()), "?").upper()
     img = ""
     if info and info.get("id"):
@@ -1594,7 +1706,7 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
         for url, label, desc, d in start:
             kind = d["kind"]
             if kind == "book":
-                info = {"id": d.get("id")}
+                info = {"id": d.get("id"), "name": d.get("name", "")}
                 lead_ico = book_logo(info, label)
             else:
                 lead_ico = f'<span class="badge {colour}">{icon("folder" if kind == "folder" else "doc")}</span>'
@@ -1629,7 +1741,7 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
             # A Kiwix description that only repeats the title says nothing more.
             d = f'<span class="desc">{esc(desc)}</span>' if desc and desc.lower() != label.lower() else ""
             zim = next((z for z in entry["zims"] if url and books.get(os.path.realpath(z))
-                        and kiwix_url(books[os.path.realpath(z)]["name"]) == url), None)
+                        and book_url(books[os.path.realpath(z)]["name"]) == url), None)
             info = books.get(os.path.realpath(zim)) if zim else None
             if url:
                 lis.append(f'<li class="row" data-kind="book">{book_logo(info, label)}<span class="tt">'
@@ -1686,7 +1798,7 @@ def start_here_items(key, folder, entry, content, books, detail=False):
         if path.suffix.lower() == ".zim" and path.is_file():
             info = books.get(os.path.realpath(path))
             if info:
-                out.append((kiwix_url(info["name"]), info["title"] or name, info["description"],
+                out.append((book_url(info["name"]), info["title"] or name, info["description"],
                             {"kind": "book", "size": file_size(path), "name": info["name"], "id": info.get("id")}))
         elif path.suffix.lower() == ".pdf" and path.is_file():
             about = pdf_label(path, content, titles)[1] if detail else ""
@@ -1943,6 +2055,12 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     write_atomic(out / "pdfs.html", pdf_shelf(content, found))
     write_atomic(out / "kids.html", kids_page(found, books))
     write_atomic(out / "wikisource.html", wikisource_page(content, found, books))
+    for old in out.glob(wiki_start_file("*")):      # pages for books no longer on the drive
+        old.unlink()
+    for zim in found["wikipedia"]["zims"]:
+        info = books.get(os.path.realpath(zim))
+        if info and info["name"].startswith(WIKI_START):
+            write_atomic(out / wiki_start_file(info["name"]), wiki_start_page(zim, info))
     if WIKISOURCE_JS.is_file():
         shutil.copyfile(WIKISOURCE_JS, out / "wikisource.js")
     else:

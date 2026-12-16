@@ -96,7 +96,7 @@ Inside the Mint system image (`chroot-setup.sh` runs in it; never run it on your
 | `etc/nginx/sites-available/emergency-info`, `etc/nginx/snippets/emergency-info-site.conf` | Serves the pages at `http://localhost/`, the drive at `/files/`, Kiwix at `/kiwix/`; GET and HEAD only, except POST on the one meaning-model address `/embed/v1/embeddings`. Localhost only, plus the hotspot address while the hotspot runs. |
 | `etc/nginx/conf.d/emergency-info-pdf.conf` | PDFs on phones: which requests go to the reader page, and the Save links' download header. |
 | `etc/udev/rules.d/90-emergency-info-hide.rules` | Keeps the desktop from mounting the drive's partitions read-write. |
-| `etc/firefox/policies/policies.json` | Home page, no first-run pages, bookmarks for the home page and PDF shelf. |
+| `etc/firefox/policies/policies.json` | Home page, no first-run pages, no bookmarks bar (home page and PDF shelf bookmarks in the Bookmarks menu). |
 | `etc/xdg/autostart/`, `usr/local/lib/emergency-info/open-home.sh` | Opens Firefox maximized on the home page at login. |
 | `etc/skel/Desktop/` | Desktop icons: **Home page**, **Browse files** (read-only), **Shut down**. |
 | `usr/local/lib/emergency-info/session-setup.sh` | Trusts the desktop icons and turns off the screen lock. |

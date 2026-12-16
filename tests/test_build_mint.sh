@@ -198,6 +198,13 @@ if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]["Pref
 else
     bad "Firefox keeps a separate title bar above its tabs"
 fi
+# ... and shows no bookmarks bar: its two links are on the pages themselves (DEV VM check n, 2026-12-16).
+if python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["policies"]; sys.exit(p["DisplayBookmarksToolbar"] != "never" or p["Preferences"]["browser.toolbars.bookmarks.visibility"]["Value"] != "never" or any(b["Placement"] == "toolbar" for b in p["Bookmarks"]))' \
+     "$REPO/phase2/rootfs/etc/firefox/policies/policies.json" 2>/dev/null; then
+    ok "Firefox shows no bookmarks bar"
+else
+    bad "Firefox still shows the bookmarks bar"
+fi
 mods=$(sed -n 's/^GRUB_MODULES="\(.*\)"$/\1/p' "$REPO/phase2/chroot-setup.sh")
 for m in font png gfxmenu gfxterm all_video; do
     if grep -qw "$m" <<<"$mods"; then ok "GRUB has module $m built in"; else bad "GRUB lacks built-in module $m (the theme cannot load)"; fi

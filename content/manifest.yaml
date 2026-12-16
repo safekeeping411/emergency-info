@@ -638,9 +638,8 @@ items:
               sha256: 98ccf4f27e3aa78821d5ac3c5ea6199d754b53f191a36c7a93c43bf1d640b74b
     license: Public domain (openFDA data, CC0); situation list, home measures and herb summaries Apache-2.0 (Project NOMAD, compiled from US government pages)
     license_status: free
-    size_mb: 300
-    size_guess: true
-    guess: [size_mb]
+    size_mb: 28            # real: the booted usb512 practice image showed "Book · 28 MB" (DEV, 2026-12-16)
+    size_guess: false
     dest: 01-medical/
     viewer: kiwix
     start_here: 3

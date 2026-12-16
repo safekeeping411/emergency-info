@@ -42,11 +42,27 @@
     return true;
   }
 
-  // Categories whose name has all the words, by name.
+  // How well a category's name fits the first word typed: 0 = the name starts with it, 1 = one of its words
+  // does, 2 = it is inside a word ("american": "American poets", then "Native American authors", then
+  // "African-American authors").
+  function fit(name, word) {
+    var t = name.toLowerCase();
+    if (t.indexOf(word) === 0) { return 0; }
+    return (" " + t).indexOf(" " + word) >= 0 ? 1 : 2;
+  }
+
+  // Categories whose name has all the words: best fit first, then the biggest (most groups and titles), then
+  // by name (DEV 2026-12-16, usb512 VM check k).
   function searchCats(index, text, limit) {
     var ws = words(text);
     if (!ws.length) { return []; }
-    return Object.keys(index.cats).filter(function (n) { return matches(n, ws); }).sort()
+    function size(n) { var e = index.cats[n]; return e[0].length + e[1]; }
+    return Object.keys(index.cats).filter(function (n) { return matches(n, ws); })
+      .map(function (n) { return [fit(n, ws[0]), -size(n), n]; })
+      .sort(function (x, y) {
+        return x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0);
+      })
+      .map(function (x) { return x[2]; })
       .slice(0, limit || MAX_FOUND);
   }
 
