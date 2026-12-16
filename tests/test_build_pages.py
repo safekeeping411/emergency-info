@@ -634,6 +634,12 @@ console.log(JSON.stringify(out));
         # Nothing on the pages is sized in px but the body text, the icons and borders: em everywhere else.
         sizes = re.findall(r"font-size: ([0-9.]+)px", css)
         self.assertEqual(sorted(set(sizes)), ["17", "19", "20", "23", "24", "28"])
+        # DEV VM check 2026-12-16: at Extra large the home search box cut its example text off ("how do I clean");
+        # now the buttons wrap under the box, which keeps room for the whole text.
+        self.assertIn(".hero .search { flex-wrap: wrap; }", css)
+        self.assertIn(".hero .search input { flex: 1 1 26em; }", css)
+        # ... and a shorter example that fits a phone's box too.
+        self.assertIn('placeholder="Search or ask: how do I clean a cut?"', self.read("index.html"))
 
     def test_print_layout(self):
         # DEV A1 2026-12-13: a clean print layout: Day colours on white, one text size, no bar or buttons; the Help

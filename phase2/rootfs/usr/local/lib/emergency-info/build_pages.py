@@ -340,6 +340,10 @@ section[id], h3[id], h2[id], a[id] { scroll-margin-top: 5.5em; }   /* a jump to 
 .search button.second { background: var(--subtle); color: var(--text); border-color: var(--line2); }
 .search button.second:hover { background: var(--hover); }
 .search input, .search button { min-height: 2.4em; }
+/* The home page's box keeps its whole example text: at Large / Extra large (and on phones) the buttons move under
+   it instead of cutting the text off (DEV VM check 2026-12-16). */
+.hero .search { flex-wrap: wrap; }
+.hero .search input { flex: 1 1 26em; }
 .hero { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0.8em;
         margin: 0.4em 0 1em; box-shadow: var(--shadow); }
 .hero .search { margin: 0; }
@@ -1406,7 +1410,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if books:
         parts.append('<section class="hero" aria-label="Search and ask">'
                      '<form class="search" action="/search.html" method="get" role="search">'
-                     '<input type="search" id="q" name="q" placeholder="Search or ask (for example: how do I clean a cut?)" aria-label="Search everything, or ask a question">'
+                     '<input type="search" id="q" name="q" placeholder="Search or ask: how do I clean a cut?" aria-label="Search everything, or ask a question">'
                      '<button type="submit">Search everything</button>'
                      '<button type="submit" class="second" formaction="/ask.html">Ask a question</button>'
                      f"</form>{mapline}</section>")
