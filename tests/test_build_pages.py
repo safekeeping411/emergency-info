@@ -659,7 +659,11 @@ console.log(JSON.stringify(out));
                       "grid-template-columns: repeat(3, minmax(0, 1fr));", pcss)
         self.assertIn("body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top", pcss)
         self.assertIn(".js-only, html.js .js-only,", pcss)                    # no Text size / Print buttons
-        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }", pcss)
+        # 9pt, 10 mm margins and tighter steps (DEV VM check 2026-12-16): with the Portugal numbers line the nine cards
+        # went onto a second sheet at 9.5pt and 12 mm (Firefox and Chromium, Letter); now one sheet with about 4% spare.
+        self.assertIn("body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }", pcss)
+        self.assertIn("@page { margin: 10mm; }", pcss)
+        self.assertIn("body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }", pcss)
 
     def test_home_page_one_box_searches_or_asks(self):
         # DEV 2026-12-13: one box with "Search everything" and "Ask a question" (the concept's search hero).

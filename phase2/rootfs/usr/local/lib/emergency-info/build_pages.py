@@ -608,24 +608,24 @@ _DAY_COLOURS = CSS.split(":root {", 1)[1].split("}", 1)[0]
 PRINT_CSS = ("""
 @media print {
   :root[data-theme="dark"] {""" + _DAY_COLOURS + """}
-  @page { margin: 12mm; }
+  @page { margin: 10mm; }
   html body, :root[data-text] body { font-size: 12pt; background: #fff; }
   * { box-shadow: none !important; }
   .crumbs, .filter, .js-only, html.js .js-only, footer, .back { display: none !important; }
   .card, .helpnow, .emergency, ul.tiles > li, ul.list li { break-inside: avoid; }
-  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9.5pt; }
+  body.helpsheet, :root[data-text] body.helpsheet { font-size: 9pt; }
   body.helpsheet main { max-width: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 3mm; align-items: start; }
+                    gap: 2.5mm; align-items: start; }
   body.helpsheet main > :not(.emergency) { grid-column: 1 / -1; }
   body.helpsheet #help-now, body.helpsheet .emergency .read, body.helpsheet .emergency p.top, body.helpsheet .eico { display: none; }
   body.helpsheet .pagehead { margin: 0; }
   body.helpsheet .pagehead h1 { font-size: 1.7em; }
   body.helpsheet .badge.big { width: 2.2em; height: 2.2em; }
-  body.helpsheet p.call { margin: 0; padding: 0.3em 0.8em; font-size: 1.2em; }
+  body.helpsheet p.call { margin: 0; padding: 0.25em 0.8em; font-size: 1.1em; }
   body.helpsheet .emergency { margin: 0; padding: 0.3em 0.7em 0.4em; border: 1px solid #999; border-left: 4px solid var(--red); }
   body.helpsheet .emergency h2 { font-size: 1.2em; padding-right: 0; margin: 0.1em 0 0.2em; }
   body.helpsheet ol.steps { margin: 0; }
-  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.3em 0; }
+  body.helpsheet ol.steps li { padding-left: 1.9em; margin: 0.2em 0; }
   body.helpsheet ol.steps li::before { width: 1.45em; height: 1.45em; }
   .helpnow, p.call, ol.steps li::before, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
