@@ -27,15 +27,15 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 | Space for information (about) | 54 GB | 93 GB | 219 GB | 438 GB | 917 GB |
 | Number of items | 107 | 109 | 107 | 140 | 181 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
-| Medical help (`01-medical`) | 6.5 | 6.5 | 6.5 | 8.3 | 8.3 |
+| Medical help (`01-medical`) | 6.2 | 6.2 | 6.2 | 8.0 | 8.0 |
 | Maps (`02-maps`) | 9.8 | 14.7 | 27.7 | 27.7 | 27.7 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
 | Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 216.0 | 555.3 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **43.5** | **73.3** | **190.4** | **349.7** | **701.2** |
-| **Free** | **10.5 (19%)** | **19.7 (21%)** | **28.6 (13%)** | **88.3 (20%)** | **215.8 (24%)** |
+| **Used** | **43.2** | **73.0** | **190.1** | **349.4** | **700.9** |
+| **Free** | **10.8 (20%)** | **20.0 (21%)** | **28.9 (13%)** | **88.6 (20%)** | **216.1 (24%)** |
 
 </div>
 
@@ -84,7 +84,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | LibrePathology (pathology reference for identifying diseases) | ZIM | 79 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Library (zimgit-medicine, field and emergency medicine books) | ZIM | 70 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Sciences Stack Exchange | ZIM | 61 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Medicine labels (FDA): every over-the-counter and prescription label by ingredient, what to take for what, home measures and herbs | ZIM | ~300 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Medicine labels (FDA): every over-the-counter and prescription label by ingredient, what to take for what, home measures and herbs | ZIM | 28 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medicine LibreTexts | ZIM | 1.2 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MedlinePlus (US National Library of Medicine) | ZIM | 1.9 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Military Medicine (FAS mirror of US Army medical manuals) | ZIM | 65 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -104,7 +104,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Pets Q&A | ZIM | 87 MB |  |  |  | ✓ | ✓ |
 | Physical Fitness Q&A | ZIM | 80 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Medicine (historical; follow modern medical guides first) | ZIM | 1.5 GB |  |  |  | ✓ | ✓ |
-| **Total** |  |  | **6.5** | **6.5** | **6.5** | **8.3** | **8.3** |
+| **Total** |  |  | **6.2** | **6.2** | **6.2** | **8.0** | **8.0** |
 
 ### Maps (`02-maps`)
 

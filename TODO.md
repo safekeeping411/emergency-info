@@ -55,13 +55,15 @@ only for the final good run. The tests below that write a real stick say so in t
          `~/totals-real.txt`. A session then fixes `PDF_TEXT_RATIO` in content/totals.py and replaces the
          [GUESS]es in content/README.md and docs/search-recommendation.md. If usb1tb (every US street) takes
          too long, it drops to Northeast + Southeast + Midwest.
-- [ ] **Medicine labels book, first real build** (long: downloads about 1.8 GB **[GUESS]**). The manifest guesses 300 MB.
+- [ ] **Medicine labels book: is 28 MB all of it?** (minutes; already built). The booted usb512 image shows it as
+      28 MB, far under the 150-400 MB guess, so check that it holds every medicine, not just the first part:
       1. ```
-         time python3 content/stage.py download --profile usb64 --only med-fda-drug-labels 2>&1 | tee ~/fda.log
          ls -l "$INFO_PREPPER_ROOT"/downloads/med-fda-drug-labels/
+         grep -i -E "fda|openfda|drug" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 20
          ```
-      2. Send back the `ls` line and the `real` time. Then open the book in Kiwix and look up a medicine you
-         have at home and one situation page; say if anything looks wrong.
+      2. In the booted image, open Medicine labels (FDA) and look up three medicines you have at home (one
+         prescription, two over the counter) and one situation page; say if any is missing.
+      3. Send back the `ls` line, the log lines and what was missing.
 - [ ] **Link check from home** (minutes). The cloud got 403 from fema.gov, cisa.gov, aphis.usda.gov and
       static.e-publishing.af.mil (copies from archive.org and others are used today); the UC Irvine CERT copy and
       the Texas FEMA P-320 copy may move. It also times the check with all cores (it took about 5 min one at a

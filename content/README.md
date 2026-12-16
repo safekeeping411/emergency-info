@@ -255,7 +255,8 @@ Idea from Project NOMAD's Drug Reference (DEV chose it 2026-12-08). `download` f
   kiwix-serve and its viewer (tested with Chromium); the Kiwix readers: **[GUESS]**, untested (TODO.md).
 - Left out: homeopathic products (labels saying HPUS or homeopathic) and labels without the FDA product type.
 - Every page says it is label text, not a doctor's advice.
-- Size: **[GUESS: 150-400 MB]**; the manifest says 300 MB until the first real build. Time: unknown
+- Size: 28 MB on DEV's first real build (usb512 image, 2026-12-16), in the manifest; far under the 150-400 MB
+  guess, so TODO.md has a check that it holds every medicine **[GUESS: it does]**. Time: unknown
   (**[GUESS: 10-30 minutes]**, mostly reading 1 GB of JSON per part). Not built in the cloud (project rule:
   no real content downloads in sessions); `tests/test_drug_reference.py` builds one from made-up labels.
 
@@ -587,13 +588,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.7 GB, 88.3 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.4 GB, 88.6 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 181 items, **701.2 GB, 215.8 GB (24%) free** (real map sizes 2026-12-15, Portugal estimated 2026-12-16). Research: project files
+Learning Self-Reliance video (4.0 GB). 181 items, **700.9 GB, 216.1 GB (24%) free** (real map sizes 2026-12-15, Portugal estimated 2026-12-16). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -617,6 +618,10 @@ Output of `totals.py` (GB):
 
 Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
 Portugal's.
+
+(Updated 2026-12-16, DEV: the medicine labels book is 28 MB on DEV's first real build, not the 300 MB guessed:
+-0.27 GB on every profile. usb64 is now 43.2 GB (20% free), usb128 73.0 GB (21%), usb256 190.1 GB (13%), usb512
+349.4 GB (20%), usb1tb 700.9 GB (24%).)
 
 (Updated 2026-12-16, DEV A1: Portugal is a second region on every profile, for an English-speaking household:
 street map (zoom 15) and terrain for the mainland, Madeira and the Azores (about 0.6 + 0.25 GB **[GUESS]**),
