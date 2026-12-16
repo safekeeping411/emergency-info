@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Data for the "Browse Wikisource" page (TODO later idea; DEV A1 2026-12-10 "later").
 
 The Kiwix Wikisource ZIM leaves out Category: and Wikisource: pages, so the "Explore Wikisource" links on its
