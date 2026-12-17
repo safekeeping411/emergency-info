@@ -35,6 +35,8 @@ if [ "$*" = "-display help" ]; then
     exit 0
 fi
 printf '%s\n' "$@" >"$CALLS"
+# FAKE_MENU_AT=FILE@@OFFSET: keep the boot menu as the VM saw it (--wifi tests).
+[ -z "${FAKE_MENU_AT:-}" ] || MTOOLS_SKIP_CHECK=1 mtype -i "$FAKE_MENU_AT" ::/boot/grub/grub.cfg >"$CALLS.menu"
 FAKE
 chmod +x "$BIN/qemu-system-x86_64"
 : >"$TMP/OVMF_CODE.fd"; : >"$TMP/OVMF_VARS.fd"
@@ -107,11 +109,27 @@ if command -v sgdisk >/dev/null && command -v mkfs.vfat >/dev/null && command -v
     MTOOLS_SKIP_CHECK=1 mcopy -i "$TMP/p2.fat" "$TMP/grub.cfg" ::/boot/grub/grub.cfg
     dd if="$TMP/p2.fat" of="$W" bs=512 seek="$first" conv=notrunc status=none
     menu() { MTOOLS_SKIP_CHECK=1 mtype -i "$W@@$((first * 512))" ::/boot/grub/grub.cfg; }
-    run -- --image "$W" --interactive --wifi
-    check "--wifi: every boot entry loads mac80211_hwsim" \
-        '[ "$RC" -eq 0 ] && [ "$(menu | grep -c "quiet splash.* modules-load=mac80211_hwsim ---$")" -eq 2 ]' "$OUT$(menu)"
-    run -- --image "$W" --interactive --wifi
-    check "--wifi twice adds it once" '[ "$RC" -eq 0 ] && [ "$(menu | grep -o mac80211_hwsim | wc -l)" -eq 2 ]' "$(menu)"
+    seen() { cat "$CALLS.menu" 2>/dev/null; }
+    run FAKE_MENU_AT="$W@@$((first * 512))" -- --image "$W" --interactive --wifi
+    check "--wifi: while the VM runs, every boot entry loads mac80211_hwsim" \
+        '[ "$RC" -eq 0 ] && [ "$(seen | grep -c "quiet splash.* modules-load=mac80211_hwsim ---$")" -eq 2 ]' "$OUT$(seen)"
+    check "--wifi: taken out of the image again when the VM is closed (DEV's stick 2026-12-17)" \
+        '! menu | grep -q mac80211_hwsim && [ "$(menu | grep -c "quiet splash ---$")" -eq 1 ] && grep -q "taken out of the boot menu" <<<"$OUT"' "$OUT$(menu)"
+    # An image left with the pretend chip by an older vm-test.sh: --wifi adds it once, --remove-wifi clears it.
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$W@@$((first * 512))" - ::/boot/grub/grub.cfg \
+        < <(sed 's/ ---$/ modules-load=mac80211_hwsim ---/' "$TMP/grub.cfg")
+    rm -f "$CALLS.menu"
+    run FAKE_MENU_AT="$W@@$((first * 512))" -- --image "$W" --interactive --wifi
+    check "--wifi on an image that already has it adds it once" '[ "$RC" -eq 0 ] && [ "$(seen | grep -o mac80211_hwsim | wc -l)" -eq 2 ]' "$(seen)"
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$W@@$((first * 512))" - ::/boot/grub/grub.cfg \
+        < <(sed 's/ ---$/ modules-load=mac80211_hwsim ---/' "$TMP/grub.cfg")
+    run -- --image "$W" --remove-wifi
+    check "--remove-wifi: pretend chip gone, nothing booted" \
+        '[ "$RC" -eq 0 ] && ! menu | grep -q mac80211_hwsim && [ -z "$ARGS" ] && cmp -s <(menu) "$TMP/grub.cfg"' "$OUT$(menu)"
+    run -- --image "$W" --remove-wifi
+    check "--remove-wifi on a clean image changes nothing" '[ "$RC" -eq 0 ] && cmp -s <(menu) "$TMP/grub.cfg"' "$OUT"
+    run -- --remove-wifi
+    check "--remove-wifi needs --image" '[ "$RC" -ne 0 ] && grep -q "goes with --image" <<<"$OUT"' "$OUT"
     run -- --image "$IMG" --interactive --wifi
     check "--wifi refuses an image that is not a finished stick" \
         '[ "$RC" -ne 0 ] && grep -q "no prepper_boot partition 2" <<<"$OUT" && [ -z "$ARGS" ]' "$OUT"

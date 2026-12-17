@@ -9,6 +9,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -196,6 +197,43 @@ class PackAndRestore(unittest.TestCase):
                       "--chunk-size", "3M", "--no-check")
         self.assertEqual(rc, 0, out)
         self.assertIn("mine.json is missing", out)                 # not made by make-stick: a warning
+
+    @unittest.skipUnless(all(shutil.which(t) for t in ("sgdisk", "mkfs.vfat", "mcopy", "mtype")),
+                         "needs gdisk, dosfstools, mtools")
+    def test_pack_refuses_pretend_wifi_boot_menu(self):
+        """DEV's real laptop 2026-12-17: the stick came from an image booted with --boot, whose boot menu still
+        loaded the VM's pretend WiFi chip; the hotspot went to it and phones saw no network."""
+        env = {**os.environ, "MTOOLS_SKIP_CHECK": "1"}
+        img = self.img
+        with open(img, "r+b") as f:
+            f.truncate(64 * MB)
+        subprocess.run(["sgdisk", "-Z", "-n", "1:2048:+8M", "-c", "1:info_partition", "-n", "2:0:+16M",
+                        "-t", "2:EF00", "-c", "2:prepper_boot", str(img)], check=True, capture_output=True)
+        first = int(re.search(r"First sector: (\d+)", subprocess.run(["sgdisk", "-i", "2", str(img)],
+                    check=True, capture_output=True, text=True).stdout).group(1))
+        fat = self.tmp / "p2.fat"
+        with open(fat, "wb") as f:
+            f.truncate(16 * MB)
+        subprocess.run(["mkfs.vfat", str(fat)], check=True, capture_output=True)
+        subprocess.run(["mmd", "-i", str(fat), "::/boot", "::/boot/grub"], check=True, env=env)
+        cfg = self.tmp / "grub.cfg"
+        cfg.write_text("menuentry a {\n    linux /casper/vmlinuz boot=casper quiet splash "
+                       "modules-load=mac80211_hwsim ---\n}\n")
+        subprocess.run(["mcopy", "-i", str(fat), str(cfg), "::/boot/grub/grub.cfg"], check=True, env=env)
+        with open(img, "r+b") as f:
+            f.seek(first * 512)
+            f.write(fat.read_bytes())
+        rc, out, folders = self.pack()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("pretend WiFi chip", out)
+        self.assertIn("--remove-wifi", out)
+        self.assertEqual(folders, [])
+        r = subprocess.run(["bash", str(REPO / "phase2" / "vm-test.sh"), "--image", str(img), "--remove-wifi"],
+                           capture_output=True, text=True, check=False, env={**os.environ, "TMPDIR": str(self.tmp)})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rc, out, folders = self.pack()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(folders), 1)
 
     def test_parse_size(self):
         self.assertEqual(ai.parse_size("4G"), 4 * 1000 ** 3)
