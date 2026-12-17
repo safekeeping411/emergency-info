@@ -10,7 +10,10 @@
 # What "start" does, with the settings from /etc/emergency-info/settings:
 #   1. Finds a WiFi device that can make a hotspot (NetworkManager says WIFI-PROPERTIES.AP is yes).
 #      None found: says so and stops without an error, so a laptop without a suitable WiFi chip still
-#      boots to the home page (Phase 2 behaviour).
+#      boots to the home page (Phase 2 behaviour). A pretend chip (mac80211_hwsim, vm-test.sh --wifi) is
+#      used only when no real one shows up in time. Then waits until NetworkManager has the device ready
+#      (at boot it is "unavailable" for a few seconds while wpa_supplicant starts; asking for the hotspot
+#      then fails at once), and asks up to HOTSPOT_UP_TRIES times (DEV's real laptop 2026-12-17).
 #   2. Makes an OPEN hotspot (no password) with NetworkManager, in memory only (nothing saved; the live
 #      system saves nothing anyway). "ipv4.method shared" makes NetworkManager run dnsmasq, which hands
 #      phones an address (DHCP) and answers names (DNS). Our dnsmasq file makes EVERY name lead to the
@@ -37,7 +40,11 @@ NGINX=${NGINX:-nginx}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 NFT=${NFT:-nft}
 RFKILL=${RFKILL:-rfkill}
-WAIT_SECONDS=${HOTSPOT_WAIT_SECONDS:-20}   # how long to wait for the WiFi chip's driver at boot
+WAIT_SECONDS=${HOTSPOT_WAIT_SECONDS:-30}   # how long to wait for the WiFi chip's driver at boot
+READY_SECONDS=${HOTSPOT_READY_SECONDS:-30} # then how long to wait for NetworkManager to have it ready
+UP_TRIES=${HOTSPOT_UP_TRIES:-3}            # how many times to ask NetworkManager for the hotspot
+RETRY_SECONDS=${HOTSPOT_RETRY_SECONDS:-5}  # pause between those tries
+PRETEND_DRIVER=mac80211_hwsim              # vm-test.sh --wifi's pretend chip
 
 CON=emergency-info-hotspot                    # NetworkManager connection name
 NFT_TABLE=info_prepper_hotspot
@@ -172,22 +179,77 @@ EOF
 
 # ---- NetworkManager ----------------------------------------------------------------------------
 
-# The first WiFi device that can make a hotspot. Sets FOUND_WIFI (any WiFi device seen) and AP_DEV.
+# The first real WiFi device that can make a hotspot. Sets FOUND_WIFI (any WiFi device seen), AP_DEV
+# and PRETEND_DEV (the first pretend chip that can, used only when no real one shows up in time).
+# Each device that cannot is reported once.
 find_ap_device() {
-    local dev type ap
+    local dev type ap driver
     FOUND_WIFI=""
     AP_DEV=""
+    PRETEND_DEV=""
     while IFS=: read -r dev type; do
         [ "$type" = wifi ] || continue
         FOUND_WIFI=yes
         ap=$("$NMCLI" -g WIFI-PROPERTIES.AP device show "$dev" 2>/dev/null | head -n1)
-        if [ "$ap" = yes ]; then
-            AP_DEV=$dev
-            return 0
+        if [ "$ap" != yes ]; then
+            case " $NO_AP_SEEN " in
+                *" $dev "*) ;;
+                *) log "WiFi device $dev cannot make a hotspot"; NO_AP_SEEN="$NO_AP_SEEN $dev" ;;
+            esac
+            continue
         fi
-        log "WiFi device $dev cannot make a hotspot"
+        driver=$("$NMCLI" -g GENERAL.DRIVER device show "$dev" 2>/dev/null | head -n1)
+        if [ "$driver" = "$PRETEND_DRIVER" ]; then
+            [ -n "$PRETEND_DEV" ] || PRETEND_DEV=$dev
+            continue
+        fi
+        AP_DEV=$dev
+        return 0
     done < <("$NMCLI" -t -f DEVICE,TYPE device status 2>/dev/null)
     return 1
+}
+
+# NetworkManager's state number for a device: 10 unmanaged, 20 unavailable, 30 disconnected, 100 connected.
+device_state() {
+    local state
+    state=$("$NMCLI" -g GENERAL.STATE device show "$1" 2>/dev/null | head -n1)
+    state=${state%% *}
+    case "$state" in ''|*[!0-9]*) echo 0 ;; *) echo "$state" ;; esac
+}
+
+# Wait until NetworkManager has the device ready (state 30 or more). A hotspot asked for earlier fails
+# at once with "device not available". Gives up quietly after READY_SECONDS and tries anyway.
+wait_device_ready() {
+    local dev=$1 state waited=0
+    while :; do
+        state=$(device_state "$dev")
+        [ "$state" -ge 30 ] && return 0
+        if [ "$state" -eq 10 ]; then
+            log "$dev is not managed by NetworkManager; asking it to manage it"
+            "$NMCLI" device set "$dev" managed yes >/dev/null 2>&1 || true
+        fi
+        if [ "$waited" -ge "$READY_SECONDS" ]; then
+            log "$dev is still not ready after $READY_SECONDS s (NetworkManager state $state); trying anyway"
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+}
+
+# Ask NetworkManager for the hotspot, up to UP_TRIES times. Its error goes into the journal.
+bring_up() {
+    local try=1 err
+    while :; do
+        if err=$("$NMCLI" --wait 45 connection up "$CON" 2>&1 >/dev/null); then
+            return 0
+        fi
+        log "try $try of $UP_TRIES: NetworkManager could not start the hotspot on $AP_DEV: ${err:-no message}"
+        [ "$try" -lt "$UP_TRIES" ] || return 1
+        try=$((try + 1))
+        sleep "$RETRY_SECONDS"
+        wait_device_ready "$AP_DEV"
+    done
 }
 
 set_status() {
@@ -227,7 +289,13 @@ do_start() {
     "$RFKILL" unblock wifi >/dev/null 2>&1 || true
     "$NMCLI" radio wifi on >/dev/null 2>&1 || true
     local waited=0
+    NO_AP_SEEN=""
     until find_ap_device; do
+        if [ "$waited" -ge "$WAIT_SECONDS" ] && [ -n "$PRETEND_DEV" ]; then
+            log "only a pretend WiFi chip ($PRETEND_DRIVER, from vm-test.sh --wifi) on this computer; using $PRETEND_DEV"
+            AP_DEV=$PRETEND_DEV
+            break
+        fi
         if [ "$waited" -ge "$WAIT_SECONDS" ]; then
             if [ -n "$FOUND_WIFI" ]; then
                 log "no WiFi device on this laptop can make a hotspot; phones cannot connect (a USB WiFi adapter may help)"
@@ -242,6 +310,10 @@ do_start() {
         sleep 1
         waited=$((waited + 1))
     done
+    if [ -n "$PRETEND_DEV" ] && [ "$AP_DEV" != "$PRETEND_DEV" ]; then
+        log "WARNING: a pretend WiFi chip ($PRETEND_DRIVER) is loaded too; this stick's boot menu was changed by vm-test.sh --wifi"
+    fi
+    wait_device_ready "$AP_DEV"
     log "making the open WiFi \"$HOTSPOT_SSID\" on $AP_DEV (channel $HOTSPOT_CHANNEL, $HOTSPOT_ADDRESS)"
 
     remove_hotspot
@@ -252,7 +324,7 @@ do_start() {
             ssid "$HOTSPOT_SSID" 802-11-wireless.mode ap 802-11-wireless.band bg \
             802-11-wireless.channel "$HOTSPOT_CHANNEL" \
             ipv4.method shared ipv4.addresses "$HOTSPOT_ADDRESS/24" ipv6.method disabled >/dev/null \
-        || ! "$NMCLI" --wait 60 connection up "$CON" >/dev/null; then
+        || ! bring_up; then
         log "NetworkManager could not start the hotspot on $AP_DEV"
         remove_hotspot
         set_status failed

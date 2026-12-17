@@ -40,6 +40,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    ("User:The other Kiwix guy/Landing") as the full one, so they open our start page too, and kiwix-serve's
    `/random?content=` opens a random article (Look, 2026-12-16). Suggested: A13 - yes, seen in the next
    `--practice --boot`.
+14. The hotspot that did not start on DEV's real laptop (Phase 3, 2026-12-17) was a start-up timing problem or a
+   pretend WiFi chip left in the boot menu, both now handled. Suggested: A14 - confirmed by the boot logs (boot
+   menu entry 3, `wifi.txt`) or by the hotspot starting on the same laptop with the next build.
 
 ## Build (make-stick)
 
@@ -211,6 +214,14 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 - **[DEV]** 2026-12-15: the hotspot's WiFi name stays `Emergency-Info` (`HOTSPOT_SSID`). It worked on DEV's
   phones and laptops, including the other kind of phone and more laptops. PR #4.
+
+- **[GUESS]** 2026-12-17: the hotspot did not start on DEV's real laptop (DEV: "It doesn't start up on the
+  laptop on bootup"); the cause is not known yet. `hotspot.sh` now waits for NetworkManager to have the WiFi
+  device ready before asking for the hotspot (at boot it is "unavailable" while wpa_supplicant starts, and a
+  request then fails at once), asks up to three times with NetworkManager's error in the journal, prefers a real
+  WiFi chip to `vm-test.sh --wifi`'s pretend one (`mac80211_hwsim`), waits 30 s instead of 20 s for the chip and
+  allows 360 s for the service. `packages-keep.txt` keeps `wpasupplicant`; the boot log (menu entry 3) gains
+  `wifi.txt`. Rejected: a "Start WiFi" button (not needed if start-up works). PR: this thread's hotspot PR.
 
 ## Content (manifest)
 

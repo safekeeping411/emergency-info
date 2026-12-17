@@ -112,6 +112,11 @@ collect() {
     run disks.txt lsblk -o NAME,SIZE,TYPE,FSTYPE,PARTLABEL,LABEL,TRAN,MODEL,ROTA,RO,MOUNTPOINTS
     run disks.txt findmnt
     run disks.txt df -h
+    run wifi.txt cat /run/emergency-info/hotspot-status
+    run wifi.txt rfkill list
+    run wifi.txt nmcli device status
+    run wifi.txt nmcli -f GENERAL,WIFI-PROPERTIES device show
+    run wifi.txt journalctl -b --no-pager -o short-monotonic -u NetworkManager -u wpa_supplicant
     run usb.txt lsusb -t
     run usb.txt lsusb
     usb_speed >>"$OUT/usb.txt" 2>&1

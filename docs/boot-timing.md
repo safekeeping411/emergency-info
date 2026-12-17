@@ -20,7 +20,7 @@ there to turn the guesses into numbers.
 | 7 | Desktop: LightDM autologin and XFCE | Many programs read from the xz image (step 5) **[GUESS]**. | `systemd-critical-chain.txt`; mark `open-home.sh: begin (desktop is up)`. |
 | 8 | Firefox first start | Every start is a first start (nothing is saved), so Firefox makes a new profile each time; its large library is read from the xz image **[GUESS: 10-30 s on old laptops]**. `open-home.sh` first waits for the web server **[code]**. | Marks `starting Firefox`, `Firefox window open`, `home page shown`. |
 | 9 | `kiwix-serve` | Starts after the pages and opens the library's ZIMs; the home page does not wait for it, but Kiwix links fail until it answers **[code]**. | Marks `kiwix-start.sh: starting`, `bootlog: Kiwix answered first at N s`. |
-| 10 | Phase 3 hotspot | Waits up to 20 s for the WiFi chip and up to 60 s for NetworkManager, then rebuilds the pages (walks the drive again) **[code]**. Does not hold up the desktop, but uses the stick and processor at the same time. | `emergency-info-services.txt`, `systemd-blame.txt`. |
+| 10 | Phase 3 hotspot | Waits up to 30 s for the WiFi chip, up to 30 s for NetworkManager to have it ready and up to three tries of 45 s for the hotspot, then rebuilds the pages (walks the drive again) **[code]**. Does not hold up the desktop, but uses the stick and processor at the same time. | `emergency-info-services.txt`, `systemd-blame.txt`. |
 | 11 | Meaning model (`emergency-info-embed.service`) | Loads a 37 MB model at low priority **[code]**; may compete on a 2-core laptop **[GUESS: small]**. | `systemd-blame.txt`. |
 | 12 | Mint's own services | NetworkManager, ModemManager, timers and others **[GUESS]**. | `systemd-blame.txt`. |
 | 13 | Little memory | The live system keeps every change in memory; a 4 GB laptop may run short **[GUESS]**. | `system.txt` (`free -m`). |
@@ -58,6 +58,7 @@ One folder `boot-<date>-<time>/`, packed as one `.tar.gz` (a few hundred KB **[G
 | `systemd-units.txt` | Failed units, unfinished jobs, status of our services, the display manager and NetworkManager. |
 | `emergency-info-services.txt`, `journal.txt`, `dmesg.txt` | Our services' log, the whole start-up journal (seconds since power-on) and kernel messages. |
 | `disks.txt`, `usb.txt`, `read-speed.txt` | `lsblk`, `findmnt`, `df`; `lsusb -t` and the stick's USB link speed; raw read speed of partitions 3 and 1 (64 MB in a row and 200 scattered 4 KB reads, past the cache). |
+| `wifi.txt` | Why the phones' WiFi hotspot did or did not start: its status, `rfkill list`, NetworkManager's view of each network device (driver, state, whether it can make a hotspot) and the NetworkManager and wpa_supplicant journal. |
 | `content.txt` | Number of ZIM, PDF and other files, and each ZIM's size. |
 | `system.txt` | Kernel, boot options, processor (`lscpu`), memory (`free -m`). |
 | `Xorg.0.log`, `lightdm.log`, `casper.log` | Copied when present. |
