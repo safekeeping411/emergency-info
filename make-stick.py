@@ -1854,7 +1854,8 @@ class Build:
         print("This shows what a laptop booted from the drive shows: boot menu, splash, then the desktop with")
         print("the home page. Use it with the mouse and keyboard. Close it with Shut down on its desktop.")
         print("It has a pretend WiFi chip, so the hotspot starts and the home page shows the phone strip, but")
-        print("no phone can join it. It has no network or Internet, as in a disaster.")
+        print("no phone can join it. It has no network or Internet, as in a disaster. The pretend chip is taken")
+        print("out of the image's boot menu again when the virtual machine is closed.")
         rc, _ = self.run.call(self.boot_cmd(), host=True) if self.container else self.run.call(self.boot_cmd())
         if rc != 0:
             print(f"WARNING: the virtual machine did not start or stopped with an error (exit code {rc}). "

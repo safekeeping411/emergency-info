@@ -11,8 +11,9 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/lib/emergency-info/hotspot.sh start
 ExecStop=/usr/local/lib/emergency-info/hotspot.sh stop
-# Waiting for the WiFi chip and bringing the hotspot up can take a while on slow laptops.
-TimeoutStartSec=120
+# Waiting for the WiFi chip (30 s), for NetworkManager to have it ready (30 s) and up to three tries at the
+# hotspot (45 s each, with pauses) can take a while on slow laptops (hotspot.sh).
+TimeoutStartSec=360
 
 [Install]
 WantedBy=multi-user.target

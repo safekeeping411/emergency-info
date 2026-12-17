@@ -38,6 +38,7 @@ DEBUG=0
 INTERACTIVE=0         # --interactive: a window or VNC screen you can use, until the VM is closed
 DISPLAY_MODE=auto     # --display: auto, gtk, sdl or vnc
 WIFI=0                # --wifi: a pretend WiFi chip in the VM, so the hotspot and phone strip come up
+REMOVE_WIFI=0         # --remove-wifi: only take the pretend WiFi chip out of --image's boot menu
 IMAGE=""              # --image: boot this finished stick image instead of making one
 VNC_HOST=127.0.0.1
 MEM_MB=4096
@@ -81,7 +82,11 @@ Options:
   --wifi           Give the VM a pretend WiFi chip (Linux's mac80211_hwsim), so the Phase 3 hotspot
                    starts and the home page shows the phone strip, as on a laptop with WiFi. No
                    phone can join it. Adds modules-load=mac80211_hwsim to the image's boot menu (the
-                   test image only; with --image it changes FILE, which must be writable).
+                   test image only; with --image it changes FILE, which must be writable, and takes
+                   it out again when the VM is closed, so a stick written from FILE never loads the
+                   pretend chip: on a real laptop the hotspot went to it, DEV 2026-12-17).
+  --remove-wifi    With --image: only take a pretend WiFi chip (from an older --wifi run) out of
+                   FILE's boot menu, then stop. usb/archive_image.py asks for this.
   --image FILE     Boot FILE, a disk image that is already a finished stick (for example the
                    practice image of make-stick.py), instead of making one. No --root and no root
                    needed (run it as yourself, so the window opens on your desktop).
@@ -111,12 +116,15 @@ while [ $# -gt 0 ]; do
         --display) DISPLAY_MODE="${2:?}"; shift 2 ;;
         --image) IMAGE="${2:?}"; shift 2 ;;
         --wifi) WIFI=1; shift ;;
+        --remove-wifi) REMOVE_WIFI=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; die "unknown argument: $1" ;;
     esac
 done
 case "$DISPLAY_MODE" in auto|gtk|sdl|vnc) ;; *) die "--display must be auto, gtk, sdl or vnc" ;; esac
 [ "$DISPLAY_MODE" = auto ] || [ "$INTERACTIVE" -eq 1 ] || die "--display goes with --interactive"
+[ "$REMOVE_WIFI" -eq 0 ] || [ -n "$IMAGE" ] || die "--remove-wifi goes with --image FILE"
+[ "$REMOVE_WIFI" -eq 0 ] || [ "$WIFI" -eq 0 ] || die "--remove-wifi and --wifi do not go together"
 if [ -n "$IMAGE" ]; then
     # Only the boot part: the image is already a finished stick.
     [ -f "$IMAGE" ] || die "image not found: $IMAGE"
@@ -134,8 +142,8 @@ case "$FIRMWARE" in uefi|bios|both) ;; *) die "--firmware must be uefi, bios or 
 [ -z "$MENU_WAIT" ] || [[ "$MENU_WAIT" =~ ^[0-9]+$ ]] || die "--menu-wait must be a number of seconds"
 [[ "$EARLY" =~ ^[0-9]+$ ]] || die "--early must be a number of seconds"
 [ -z "$CONTENT" ] || [ -d "$CONTENT" ] || die "content folder not found: $CONTENT"
-[ "$BOOT" -eq 0 ] || command -v qemu-system-x86_64 >/dev/null || die "missing qemu-system-x86_64 (apt install qemu-system-x86)"
-[ "$BOOT" -eq 0 ] || [ "$FIRMWARE" = bios ] || [ -f "$OVMF_CODE" ] || die "missing UEFI firmware $OVMF_CODE (apt install ovmf)"
+[ "$BOOT" -eq 0 ] || [ "$REMOVE_WIFI" -eq 1 ] || command -v qemu-system-x86_64 >/dev/null || die "missing qemu-system-x86_64 (apt install qemu-system-x86)"
+[ "$BOOT" -eq 0 ] || [ "$REMOVE_WIFI" -eq 1 ] || [ "$FIRMWARE" = bios ] || [ -f "$OVMF_CODE" ] || die "missing UEFI firmware $OVMF_CODE (apt install ovmf)"
 
 # The window or VNC screen for --interactive. Without a desktop (DISPLAY, WAYLAND_DISPLAY), or with a
 # QEMU built without GTK/SDL, it is VNC. Prints what it chose.
@@ -161,6 +169,27 @@ pick_display() {
 # The pretend WiFi chip: every "linux ..." line of the boot menu loads mac80211_hwsim (once).
 wifi_cfg() {
     grep -q mac80211_hwsim "$1" || sed -i 's/^\([[:space:]]*linux .*\) ---$/\1 modules-load=mac80211_hwsim ---/' "$1"
+}
+
+# The image's boot menu (partition 2, prepper_boot, FAT32), read and written with mtools at its byte
+# offset, so no loop device and no root are needed. Sets BOOT_AT ("FILE@@OFFSET").
+image_boot_at() {
+    local p2 first tool
+    for tool in sgdisk mcopy; do command -v "$tool" >/dev/null || die "--wifi needs $tool (apt install gdisk mtools)"; done
+    p2=$(sgdisk -i 2 "$IMG" 2>/dev/null)
+    grep -q "Partition name: 'prepper_boot'" <<<"$p2" || die "$IMG has no prepper_boot partition 2 (not a finished stick?)"
+    first=$(sed -n 's/^First sector: \([0-9]*\).*/\1/p' <<<"$p2")
+    BOOT_AT="$IMG@@$((first * 512))"
+}
+
+# Take the pretend WiFi chip back out of the image's boot menu (after the VM, and --remove-wifi).
+unwifi_image() {
+    local cfg="$VM/grub-unwifi.cfg"
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$BOOT_AT" ::/boot/grub/grub.cfg "$cfg" 2>/dev/null || return 1
+    grep -q mac80211_hwsim "$cfg" || return 0
+    sed -i 's/ modules-load=mac80211_hwsim//g' "$cfg"
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$BOOT_AT" "$cfg" ::/boot/grub/grub.cfg 2>/dev/null || return 1
+    note "    pretend WiFi chip taken out of the boot menu in $IMG again"
 }
 
 # First free VNC display number (port 5900 + N) on VNC_HOST.
@@ -205,20 +234,25 @@ else
 fi
 [ "$INTERACTIVE" -eq 0 ] || pick_display
 
+if [ -n "$IMAGE" ] && [ "$REMOVE_WIFI" -eq 1 ]; then
+    [ -w "$IMG" ] || die "--remove-wifi changes the image's boot menu, but $IMG is not writable"
+    image_boot_at
+    unwifi_image || die "cannot read or write the boot menu in $IMG"
+    note "No pretend WiFi chip in the boot menu of $IMG."
+    exit 0
+fi
+
 if [ -n "$IMAGE" ] && [ "$WIFI" -eq 1 ]; then
-    # Change the boot menu inside the image file: partition 2 (prepper_boot, FAT32), read with mtools at
-    # its byte offset, so no loop device and no root are needed.
-    for tool in sgdisk mcopy; do command -v "$tool" >/dev/null || die "--wifi needs $tool (apt install gdisk mtools)"; done
     [ -w "$IMG" ] || die "--wifi changes the image's boot menu, but $IMG is not writable"
-    p2=$(sgdisk -i 2 "$IMG" 2>/dev/null)
-    grep -q "Partition name: 'prepper_boot'" <<<"$p2" || die "$IMG has no prepper_boot partition 2 (not a finished stick?)"
-    first=$(sed -n 's/^First sector: \([0-9]*\).*/\1/p' <<<"$p2")
-    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$IMG@@$((first * 512))" ::/boot/grub/grub.cfg "$VM/grub-test.cfg" \
+    image_boot_at
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$BOOT_AT" ::/boot/grub/grub.cfg "$VM/grub-test.cfg" \
         || die "cannot read the boot menu from $IMG"
     wifi_cfg "$VM/grub-test.cfg"
-    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$IMG@@$((first * 512))" "$VM/grub-test.cfg" ::/boot/grub/grub.cfg \
+    # Taken out again however the script ends, so the image never reaches a stick with the pretend chip.
+    trap 'unwifi_image || echo "WARNING: could not take the pretend WiFi chip out of $IMG; run: bash $0 --image $IMG --remove-wifi" >&2; rm -rf "$VM"' EXIT
+    MTOOLS_SKIP_CHECK=1 mcopy -o -i "$BOOT_AT" "$VM/grub-test.cfg" ::/boot/grub/grub.cfg \
         || die "cannot write the boot menu into $IMG"
-    note "    pretend WiFi chip: modules-load=mac80211_hwsim added to the boot menu in $IMG"
+    note "    pretend WiFi chip: modules-load=mac80211_hwsim added to the boot menu in $IMG (until the VM is closed)"
 fi
 
 if [ -z "$IMAGE" ]; then
