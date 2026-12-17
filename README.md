@@ -1042,6 +1042,7 @@ SYNOPSIS
                            [--interactive [--display auto|gtk|sdl|vnc]]
     phase2/vm-test.sh --image FILE --interactive [--firmware uefi|bios] [--display D]
                       [--wifi]
+    phase2/vm-test.sh --image FILE --remove-wifi
 
 DESCRIPTION
     First form: makes a sparse pretend stick <out>/phase2/vm/drive.img with make-usb.sh
@@ -1067,7 +1068,10 @@ OPTIONS
                      set, else VNC), gtk, sdl or vnc. VNC listens on 127.0.0.1 only, port
                      5900 or the next free one.
     --wifi           A pretend WiFi chip (mac80211_hwsim), so the hotspot starts and the
-                     home page shows the phone strip. With --image it changes FILE.
+                     home page shows the phone strip. With --image it changes FILE's boot
+                     menu while the VM runs and takes it out again when the VM is closed.
+    --remove-wifi    With --image: only take a pretend WiFi chip left by an older --wifi run
+                     out of FILE's boot menu (archive_image.py pack asks for this).
     --image FILE     Boot this finished stick image instead of making one.
     --debug          Boot messages to <out>/phase2/vm/serial-*.log instead of the splash.
 

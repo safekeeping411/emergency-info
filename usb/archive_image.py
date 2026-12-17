@@ -19,6 +19,10 @@ ARCHIVE_FOLDER/<profile>-<bytes>-<date>/ with:
 The folder is made as <name>.partial and renamed when every chunk has been read back and checked, so a pack
 that stops half way is never taken for a finished one. Nothing is uploaded: sync the folder yourself.
 
+pack refuses an image whose boot menu still loads the virtual machine's pretend WiFi chip (mac80211_hwsim, from
+phase2/vm-test.sh --wifi before 2026-12-17): on a real laptop the hotspot went to that chip and phones saw no
+network (DEV 2026-12-17). It names the command that takes the chip out.
+
 pack refuses an image that a make-stick run is using (it takes the same run lock, so a run cannot start
 while it packs) or that is attached as a loop device, and stops if the image changes while it reads it.
 
@@ -242,6 +246,45 @@ copy to the stick's end).
 """
 
 
+def boot_partition_offset(img):
+    """Byte offset of GPT partition 2 when it is prepper_boot (a finished stick image), else None."""
+    with open(img, "rb") as f:
+        f.seek(512)
+        hdr = f.read(92)
+        if len(hdr) < 92 or hdr[:8] != b"EFI PART":
+            return None
+        entries_lba = int.from_bytes(hdr[72:80], "little")
+        entry_size = int.from_bytes(hdr[84:88], "little")
+        f.seek(entries_lba * 512 + entry_size)               # entry 2
+        e = f.read(entry_size)
+    if len(e) < 128:
+        return None
+    name = e[56:128].decode("utf-16-le", "replace").rstrip("\0")
+    return int.from_bytes(e[32:40], "little") * 512 if name == "prepper_boot" else None
+
+
+PRETEND_WIFI = "mac80211_hwsim"
+
+
+def check_no_pretend_wifi(img):
+    """Refuse an image whose boot menu loads the VM's pretend WiFi chip (DEV's real laptop 2026-12-17)."""
+    off = boot_partition_offset(img)
+    if off is None:
+        return
+    if not shutil.which("mtype"):
+        print("WARNING: mtype (mtools) is not installed, so the boot menu was not checked for the virtual "
+              "machine's pretend WiFi chip. Install it with  sudo apt install mtools.", file=sys.stderr)
+        return
+    r = subprocess.run(["mtype", "-i", f"{img}@@{off}", "::/boot/grub/grub.cfg"], capture_output=True, text=True,
+                       env={**os.environ, "MTOOLS_SKIP_CHECK": "1"}, check=False)
+    if r.returncode == 0 and PRETEND_WIFI in r.stdout:
+        raise ri.Problem(f"{img.name}'s boot menu still loads the virtual machine's pretend WiFi chip "
+                         f"({PRETEND_WIFI}, from a --boot or vm-test.sh --wifi run). A stick written from it makes "
+                         "its hotspot on that pretend chip, so phones see no network. Take it out with  bash "
+                         f"{shlex.quote(str(REPO / 'phase2' / 'vm-test.sh'))} --image {shlex.quote(str(img))} "
+                         f"--remove-wifi  and run again:  {retry_cmd()}", code=2)
+
+
 def pack(args):
     img = Path(os.path.expanduser(args.image)).resolve()
     if not img.is_file():
@@ -265,6 +308,7 @@ def pack(args):
         if dev:
             raise ri.Problem(f"{img.name} is attached as {dev}, so something may still write to it. Detach it with  "
                              f"sudo losetup -d {dev}  when nothing uses it, then run again:  {retry_cmd()}", code=2)
+        check_no_pretend_wifi(img)
         marker = img.with_suffix(".json")
         if not marker.exists():
             print(f"WARNING: {marker.name} is missing, so make-stick.py may not have finished this image. Pack it "

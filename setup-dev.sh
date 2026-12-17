@@ -122,6 +122,7 @@ ITEMS=(
     "phase2|cmd|debugfs|e2fsprogs|write-tail.sh reads the Linux partition"
     "phase2|cmd|mcopy|mtools|write-tail.sh, vm-test.sh: fill the EFI partition"
     "phase2|cmd|mtype|mtools|write-tail.sh reads the EFI partition"
+    "tests|cmd|mmd|mtools|tests make folders in a pretend EFI partition"
     "search|cmd|zimwriterfs|zim-tools|stage.py index: PDF text ZIMs"
     "search|cmd|zimsearch|zim-tools|stage.py index: checks the finished ZIMs"
     "search|cmd|zimdump|zim-tools|stage.py index: Browse Wikisource list; tests: read a PDF back out of a PDF text ZIM"
