@@ -331,6 +331,13 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          plus a link that searches the Wikisource book for the word.
       4. Repeat on a phone on the hotspot. Note anything slow (each category loads one file of about 1 MB
          **[GUESS]**) or any list you want added or dropped.
+- [ ] **WiFi hotspot at start-up, on the laptop where it failed** (about 10 minutes; DEV 2026-12-17: it did not start):
+      1. Boot the next build. Wait 2 minutes after the home page shows. Does the phone strip show, and does a phone
+         see `Emergency-Info`?
+      2. If not: open a Terminal and run `cat /run/emergency-info/hotspot-status; journalctl -b --no-pager -u
+         emergency-info-hotspot | tail -n 30`; paste both in a thread.
+      3. For the full picture, restart, pick boot menu entry 3 (start-up timing log), use "Save boot logs" to copy
+         the `.tar.gz` to a second stick; `wifi.txt` in it says why.
 - [ ] **Laptop clock, on a real laptop** (a minute; the VM showed UTC, as expected there). Look at the clock in the
       corner of the screen and write down what it shows, the real local time, and whether the laptop normally runs
       Windows (DEV A1 2026-12-16: the clock shows the laptop's own time).

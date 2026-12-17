@@ -30,6 +30,7 @@ gvfs
 policykit-1-gnome
 network-manager
 network-manager-gnome
+wpasupplicant        # NetworkManager needs it to make the phones' WiFi hotspot (AP mode)
 pipewire-pulse
 wireplumber
 mint-themes

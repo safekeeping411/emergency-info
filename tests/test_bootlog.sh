@@ -101,7 +101,7 @@ tar -xzf "$tarball" -C "$TMP/x" 2>/dev/null
 got=$(cd "$TMP/x"/boot-* 2>/dev/null && ls)
 for f in summary.txt system.txt systemd-time.txt systemd-blame.txt systemd-critical-chain.txt boot-chart.svg \
          systemd-units.txt marks.txt emergency-info-services.txt journal.txt dmesg.txt disks.txt usb.txt \
-         read-speed.txt content.txt; do
+         wifi.txt read-speed.txt content.txt; do
     check "collect: bundle has $f" 'grep -qx "$f" <<<"$got"' "$got"
 done
 S=$(cat "$TMP/x"/boot-*/summary.txt 2>/dev/null)

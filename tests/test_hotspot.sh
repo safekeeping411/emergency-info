@@ -32,20 +32,33 @@ BIN="$TMP/bin"
 mkdir -p "$BIN"
 CALLS="$TMP/calls.log"
 # nmcli: FAKE_WIFI says what the laptop has: "ap" (WiFi that can make a hotspot), "noap" (WiFi that
-# cannot), "none" (no WiFi). FAKE_UP_FAILS=1 makes "connection up" fail. Each argument goes on its own
-# line after the call, so tests can check that a WiFi name with spaces stays one argument.
+# cannot), "none" (no WiFi), "pretend" (only vm-test.sh --wifi's pretend chips wlan0, wlan1), "both"
+# (pretend chips listed first, then the real wlp2s0). FAKE_UP_FAILS=N makes the first N "connection up"
+# fail. FAKE_UNREADY=N: the WiFi device says "20 (unavailable)" for its first N state checks.
+# Each argument goes on its own line after the call, so tests can check that a WiFi name with spaces
+# stays one argument.
 cat >"$BIN/nmcli" <<'EOF'
 #!/usr/bin/env bash
 { echo "nmcli $*"; for a in "$@"; do echo "  [$a]"; done; } >>"$CALLS"
+count() { local n; n=$(( $(cat "$CALLS.$1" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$CALLS.$1"; echo "$n"; }
 case "$*" in
     "-t -f DEVICE,TYPE device status")
         echo "enp3s0:ethernet"
         echo "lo:loopback"
-        case "$FAKE_WIFI" in ap|noap) echo "wlp2s0:wifi" ;; esac ;;
+        case "$FAKE_WIFI" in pretend|both) echo "wlan0:wifi"; echo "wlan1:wifi" ;; esac
+        case "$FAKE_WIFI" in ap|noap|both) echo "wlp2s0:wifi" ;; esac ;;
     "-g WIFI-PROPERTIES.AP device show wlp2s0")
-        if [ "$FAKE_WIFI" = ap ]; then echo yes; else echo no; fi ;;
-    "--wait 60 connection up emergency-info-hotspot")
-        [ "${FAKE_UP_FAILS:-0}" = 1 ] && exit 4 ;;
+        if [ "$FAKE_WIFI" = noap ]; then echo no; else echo yes; fi ;;
+    "-g WIFI-PROPERTIES.AP device show wlan"[01]) echo yes ;;
+    "-g GENERAL.DRIVER device show wlp2s0") echo iwlwifi ;;
+    "-g GENERAL.DRIVER device show wlan"[01]) echo mac80211_hwsim ;;
+    "-g GENERAL.STATE device show "*)
+        if [ "$(count state)" -le "${FAKE_UNREADY:-0}" ]; then echo "20 (unavailable)"; else echo "30 (disconnected)"; fi ;;
+    "--wait 45 connection up emergency-info-hotspot")
+        if [ "$(count up)" -le "${FAKE_UP_FAILS:-0}" ]; then
+            echo "Error: Connection activation failed: No suitable device found for this connection." >&2
+            exit 4
+        fi ;;
 esac
 exit 0
 EOF
@@ -72,11 +85,13 @@ run_hotspot() {
     rm -rf "$CASE"
     mkdir -p "$CASE/etc" "$CASE/run" "$CASE/dnsmasq"
     : >"$CALLS"
+    rm -f "$CALLS.state" "$CALLS.up"
     if [ -n "${SETTINGS:-}" ]; then printf '%s\n' "$SETTINGS" >"$CASE/etc/settings"; fi
     OUT=$(PATH="$BIN:$PATH" CALLS="$CALLS" FAKE_WIFI="${FAKE_WIFI:-ap}" \
         INFO_PREPPER_ETC="$CASE/etc" INFO_PREPPER_RUN="$CASE/run" INFO_PREPPER_LIB="$FAKELIB" \
         INFO_PREPPER_DNSMASQ_DIR="$CASE/dnsmasq" INFO_PREPPER_NGINX_SNIPPET="$SNIPPET" \
-        HOTSPOT_WAIT_SECONDS=0 bash "$SCRIPT" "$@" 2>&1)
+        FAKE_UNREADY="${FAKE_UNREADY:-0}" FAKE_UP_FAILS="${FAKE_UP_FAILS:-0}" \
+        HOTSPOT_WAIT_SECONDS="${WAIT:-0}" HOTSPOT_READY_SECONDS=5 HOTSPOT_RETRY_SECONDS=0 bash "$SCRIPT" "$@" 2>&1)
     RC=$?
 }
 status() { cat "$CASE/run/hotspot-status" 2>/dev/null; }
@@ -126,14 +141,39 @@ SETTINGS='HOTSPOT="off"' run_hotspot off start
 check "HOTSPOT=off: nothing started" '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && ! grep -q "^nmcli" "$CALLS"'
 check "HOTSPOT=off: no page rebuild (nothing to warn about)" '! grep -q "start.sh" "$CALLS"' "$(cat "$CALLS")"
 
-FAKE_UP_FAILS=1 run_hotspot upfails start
+FAKE_UP_FAILS=3 run_hotspot upfails start
 check "NetworkManager fails: exit 1, status failed" '[ "$RC" -eq 1 ] && [ "$(status)" = failed ]' "$OUT"
+check "NetworkManager fails: asked three times, its error in the log" \
+    '[ "$(grep -c "^nmcli --wait 45 connection up" "$CALLS")" = 3 ] && grep -q "try 3 of 3: .*No suitable device" <<<"$OUT"' "$OUT"
 check "NetworkManager fails: pages rebuilt" 'grep -qx "start.sh --pages-only" "$CALLS"' "$(cat "$CALLS")"
 check "NetworkManager fails: cleaned up (no phone card, no nginx server, no dnsmasq file)" \
     '[ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/dnsmasq/emergency-info.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS"'
 FAKE_NGINX_BAD=1 run_hotspot nginxbad start
 check "nginx refuses the server: exit 1, server removed, no phone card" \
     '[ "$RC" -eq 1 ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && [ ! -e "$CASE/run/hotspot-running" ]' "$OUT"
+
+# ---- start: real laptops at boot (DEV's real stick 2026-12-17: the hotspot did not start) ---------
+
+FAKE_UNREADY=3 run_hotspot unready start
+check "WiFi not ready yet at boot: waits for NetworkManager, then starts" \
+    '[ "$RC" -eq 0 ] && [ "$(status)" = running ] && [ "$(grep -c "^nmcli -g GENERAL.STATE device show wlp2s0" "$CALLS")" -ge 4 ]' "$OUT"
+check "WiFi not ready yet: the hotspot is asked for only once it is ready" \
+    '[ "$(grep -n "^nmcli -g GENERAL.STATE" "$CALLS" | tail -n1 | cut -d: -f1)" -lt "$(grep -n "^nmcli connection add" "$CALLS" | cut -d: -f1)" ]' "$(cat "$CALLS")"
+FAKE_UP_FAILS=2 run_hotspot retry start
+check "first two tries fail: the third starts the hotspot" \
+    '[ "$RC" -eq 0 ] && [ "$(status)" = running ] && [ "$(grep -c "^nmcli --wait 45 connection up" "$CALLS")" = 3 ]' "$OUT"
+FAKE_WIFI=both run_hotspot both start
+check "pretend chips (mac80211_hwsim) listed first: the real WiFi gets the hotspot" \
+    '[ "$RC" -eq 0 ] && grep -q "connection add .* ifname wlp2s0 " "$CALLS" && ! grep -q "ifname wlan" "$CALLS"' "$(cat "$CALLS")"
+check "pretend chips next to real WiFi: a warning names vm-test.sh --wifi" 'grep -q "WARNING: a pretend WiFi chip" <<<"$OUT"' "$OUT"
+WAIT=2 FAKE_WIFI=pretend run_hotspot pretend start
+check "only pretend chips (the VM): waits for a real one, then uses the pretend one" \
+    '[ "$RC" -eq 0 ] && [ "$(status)" = running ] && grep -q "ifname wlan0 " "$CALLS" && grep -q "only a pretend WiFi chip" <<<"$OUT"' "$OUT"
+WAIT=2 FAKE_WIFI=noap run_hotspot noaponce start
+check "WiFi that cannot make a hotspot is reported once, not every second" \
+    '[ "$(grep -c "device wlp2s0 cannot make a hotspot" <<<"$OUT")" = 1 ]' "$OUT"
+check "hotspot service allows time for the waits and three tries" \
+    '[ "$(sed -n "s/^TimeoutStartSec=//p" "$REPO/phase2/rootfs/etc/systemd/system/emergency-info-hotspot.service")" -ge 300 ]'
 
 # ---- settings ------------------------------------------------------------------------------------
 
@@ -265,6 +305,8 @@ has_settings() {
     done
 }
 check "settings file has every hotspot setting" has_settings
+check "packages-keep.txt keeps wpasupplicant and network-manager (the hotspot needs both)" \
+    'grep -q "^wpasupplicant" "$REPO/phase2/packages-keep.txt" && grep -qE "^network-manager( |$)" "$REPO/phase2/packages-keep.txt"'
 check "packages-add.txt has dnsmasq-base and nftables" \
     'grep -q "^dnsmasq-base" "$REPO/phase2/packages-add.txt" && grep -q "^nftables" "$REPO/phase2/packages-add.txt"'
 
