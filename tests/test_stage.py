@@ -32,6 +32,29 @@ import stage  # noqa: E402  pylint: disable=wrong-import-position
 ZIM_OLD = b"old zim build " * 1000
 ZIM_NEW = b"new zim build " * 5000
 PDF = b"%PDF-1.4 fake pdf " * 300
+
+
+def two_size_pdf(heading, lines):
+    """A real one-page PDF: heading in 28 pt (None: no heading), then lines in 11 pt."""
+    ops = []
+    if heading:
+        ops.append(f"BT /F1 28 Tf 72 700 Td ({heading}) Tj ET")
+    for n, line in enumerate(lines):
+        ops.append(f"BT /F1 11 Tf 72 {640 - 20 * n} Td ({line}) Tj ET")
+    stream = "\n".join(ops).encode("latin-1")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> "
+            b"/Contents 5 0 R >>", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream"]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for num, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % num + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
 HTML = b"<html>this is a web page, not a PDF</html>"
 
 
@@ -489,6 +512,66 @@ class StageTest(unittest.TestCase):
             self.assertTrue(stage.good_pdf_title(t), t)
         for t in bad:
             self.assertFalse(stage.good_pdf_title(t), t)
+
+    def test_pdf_names_from_page_order_and_covers(self):
+        # DEV A1 2026-12-19: two PDFs of an item with the same Title of their own are not named by it (it names
+        # the book, not the chapter); link texts from store.json "labels" name them, in the page's order.
+        (self.store / "t-manual" / "sub").mkdir(parents=True, exist_ok=True)
+        for n in ("a.pdf", "b.pdf", "sub/c.pdf"):
+            (self.store / "t-manual" / n).write_bytes(PDF)
+        self.items[2]["title"] = "Paper maps"
+        self.write_manifest()
+        data = yaml.safe_load(self.manifest.read_text())
+        data["folders"] = {"maps": "02-maps/"}
+        self.manifest.write_text(yaml.safe_dump(data))
+        state = json.loads((self.root / "work" / "store.json").read_text()) if (self.root / "work" / "store.json").is_file() else {}
+        state["labels"] = {self.items[2]["id"]: {"titles": {"b.pdf": ["3 Big map", "link"], "a.pdf": ["Download", "link"]},
+                                                 "groups": {"sub": "The sub book"},
+                                                 "order": ["b.pdf", "a.pdf", "sub/c.pdf"]}}
+        (self.root / "work").mkdir(parents=True, exist_ok=True)
+        (self.root / "work" / "store.json").write_text(json.dumps(state))
+        with mock.patch.object(stage, "pdf_title", lambda path: "Paper Maps Book"), \
+                mock.patch.object(stage, "first_page_heading", lambda path: "Map of C" if path.name == "c.pdf" else ""):
+            self.run_stage("link")
+        maps = json.loads((self.content() / "02-maps" / "titles.json").read_text())["titles"]
+        self.assertEqual(maps["02-maps/pdf/b.pdf"], {"title": "Chapter 3: Big map", "about": ""})   # 1 of 3: A to Z
+        self.assertNotIn("02-maps/pdf/a.pdf", maps)               # "Download" names nothing; same Title as b
+        self.assertEqual(maps["02-maps/pdf/sub/c.pdf"]["title"], "Map of C")      # its first page's heading
+        self.assertEqual(maps["02-maps/pdf/sub"], {"title": "The sub book", "about": ""})
+
+    def test_chapter_titles_and_link_texts(self):
+        self.assertEqual(stage.chapter_title("3 A woman's body  in pregnancy"), "Chapter 3: A woman's body in pregnancy")
+        self.assertEqual(stage.chapter_title("Chapeter 11: survivors"), "Chapter 11: Survivors")
+        self.assertEqual(stage.chapter_title("Chapter 6.1: sexually transmitted diseases"),
+                         "Chapter 6.1: Sexually transmitted diseases")
+        self.assertEqual(stage.chapter_title("Medicines (green pages)"), "Medicines (green pages)")
+        self.assertEqual(stage.chapter_title("2015 edition"), "2015 edition")       # a year, not a chapter
+        for good in ("Index (yellow pages)", "1 Words to midwives", "Annex I: anatomy"):
+            self.assertTrue(stage.good_link_title(good), good)
+        for bad in ("", "x", "Download", "PDF", "here", "https://a.org/x.pdf", "en_midw_2026_01.pdf", "12"):
+            self.assertFalse(stage.good_link_title(bad), bad)
+
+    @unittest.skipUnless(shutil.which("pdftotext") and shutil.which("pdftoppm"), "needs poppler-utils")
+    def test_first_page_heading_and_cover_pictures(self):
+        pdf = self.tmp / "t" / "01-medical" / "pdf" / "wounds.pdf"
+        pdf.parent.mkdir(parents=True)
+        pdf.write_bytes(two_size_pdf("Treating Wounds", ["Wash the wound with clean water.", "Cover it."]))
+        self.assertEqual(stage.first_page_heading(pdf), "Treating Wounds")
+        flat = pdf.with_name("flat.pdf")
+        flat.write_bytes(two_size_pdf(None, ["One line of text here.", "Another line of text."]))
+        self.assertEqual(stage.first_page_heading(flat), "")                       # nothing stands out
+        (pdf.parent / "junk.pdf").write_bytes(PDF)                                   # cannot be drawn
+        content, work = self.tmp / "t", self.tmp / "w"
+        covers = stage.write_covers(content / "01-medical", content, work)
+        self.assertEqual(sorted(covers), ["01-medical/pdf/flat.pdf", "01-medical/pdf/wounds.pdf"])
+        pic = content / covers["01-medical/pdf/wounds.pdf"]
+        self.assertTrue(pic.read_bytes().startswith(b"\xff\xd8"))                   # a JPEG
+        self.assertLess(pic.stat().st_size, 20000)
+        self.assertEqual(pic.parent, content / "01-medical" / "covers")
+        flat.unlink()                                                                # a gone PDF's picture goes too
+        again = stage.write_covers(content / "01-medical", content, work)
+        self.assertEqual(sorted(again), ["01-medical/pdf/wounds.pdf"])
+        self.assertEqual(len(list((content / "01-medical" / "covers").iterdir())), 1)
 
     def test_cleanup_keeps_files_another_profile_still_links(self):
         rc, out = self.run_stage("download", "--quiet")

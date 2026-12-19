@@ -181,6 +181,21 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   and Simple English books have the same Kiwix landing page as the full one.] Rejected: keeping Kiwix's names
   and pictures as they are. PR: this thread's VM-check polish PR.
 
+- **[DEV]** 2026-12-19 (DEV's answers A1 to Q1-Q5 on PDF titles): PDFs without a real Title of their own get one
+  from the page they were downloaded from: the link's text (Hesperian, gov.uk), and with `folders` the heading above
+  the links names each folder ("en dvc 2025" becomes "Disabled Village Children"); kept in `work/store.json`
+  (`labels`) by `stage.py download` and `plan`, which re-read the listing pages without downloading again. A `get` or
+  `print` entry may carry `title` (the 8 USDA canning PDFs); else the biggest heading on the first page. Hesperian's
+  "3 A woman's body" shows as "Chapter 3: A woman's body", and a book's PDFs keep the page's order (front matter,
+  chapters, glossary, index) when most of them were named from the page or manifest; others stay A to Z (Q5 A).
+  A folder of 3 or more PDFs is folded under its heading and description ("Show the 27 PDFs"), on the topic pages
+  and the All PDF guides page; typing in the filter box opens a folded list that has a match and clearing it folds
+  it again (Q2 A). Every PDF row and folder heading shows a small picture of the first page, drawn once per PDF by
+  `stage.py link` with `pdftoppm` into `<topic>/covers/` (Q3 C). The PDF search shows "Chapter 3: A woman's body
+  in pregnancy · A Book for Midwives, page 12" (Q4 A). Rejected: titles only from the first page (Q1 B), every
+  title by hand in the manifest (Q1 C), covers for folder headings only (Q3 A), A to Z chapters. PR: this thread's
+  PDF titles PR.
+
 ## Working method
 
 - **[DEV]** 2026-12-15: TODO.md lists DEV's hand tests by where they run: on the workstation, on a laptop booted

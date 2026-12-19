@@ -170,6 +170,8 @@ class FetchTest(unittest.TestCase):
     def write_manifest(self):
         data = {"profiles": {"usb128": {"usb_gb": 128, "info_partition_gb": 96, "usable_gb": 93}},
                 "items": self.items}
+        if getattr(self, "folders", None):
+            data["folders"] = self.folders
         self.manifest.write_text(yaml.safe_dump(data))
 
     def run_stage(self, *args, answers=None, on_input=None):
@@ -494,6 +496,58 @@ class FetchTest(unittest.TestCase):
             stage.main(["--manifest", str(self.manifest), "--root", str(self.root), "cleanup"])
         self.assertIn("downloads/t-wtnd/en_wtnd_2025_01.pdf  (not a current file of its item)", out.getvalue())
         self.assertNotIn("extra.pdf", out.getvalue())
+
+    def test_crawl_link_texts_name_the_pdfs(self):
+        # DEV A1 2026-12-19 (Q1, Q5): a PDF without a real Title of its own is named by its link's text on the
+        # page it came from ("1 Words to midwives" -> "Chapter 1: Words to midwives"), in the page's order; a
+        # `folders` crawl names each folder by the heading above its links; a `get` entry by its `title`.
+        names = ("en_midw_2026/en_midw_2026_fm.pdf", "en_midw_2026/en_midw_2026_01.pdf",
+                 "en_midw_2026/en_midw_2026_02.pdf", "en_dvc_2025/en_dvc_2025_01.pdf", "en_dvc_2025/en_dvc_2025_02.pdf")
+        for name in names:
+            self.put(f"pdf/{name}", PDF)
+        self.put("guide/GUIDE01.pdf", PDF2)
+        self.put("list/index.html",
+                 '<h2>A Book for Midwives</h2><ul>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_fm.pdf"><img src="c.png"></a>'
+                 '<a href="/pdf/en_midw_2026/en_midw_2026_fm.pdf">Front Matter &amp; Contents</a></li>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_02.pdf">2 Treating   health problems</a></li>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_01.pdf">1 Words to <b>midwives</b></a></li></ul>'
+                 '<h2>Disabled <i>Village</i> Children</h2>'
+                 '<a href="/pdf/en_dvc_2025/en_dvc_2025_01.pdf">1 Introduction</a>'
+                 '<a href="/pdf/en_dvc_2025/en_dvc_2025_02.pdf">Download</a>')        # not a name: none kept
+        self.folders = {"medical": "01-medical/", "food": "04-food/"}
+        self.item("t-midw", [{"crawl": f"{self.base}/list/", "pattern": r"/pdf/en_midw_\d+/[^/]+\.pdf$"}],
+                  dest="01-medical/pdf/midw/", category="medical", title="A Book for Midwives")
+        self.item("t-other", [{"crawl": f"{self.base}/list/", "pattern": r"/pdf/en_[a-z]+_\d+/[^/]+\.pdf$",
+                               "exclude": ["/pdf/en_midw_"], "folders": True}],
+                  dest="01-medical/pdf/other/", category="medical", title="More books")
+        self.item("t-can", [{"get": f"{self.base}/guide/GUIDE01.pdf", "title": "Guide 1: Principles of home canning"},
+                            {"get": f"{self.base}/pdf/en_dvc_2025/en_dvc_2025_01.pdf", "save_as": "intro.pdf",
+                             "title": "Introduction"}],
+                  dest="04-food/pdf/canning/", title="Home canning")
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        med = json.loads(self.content("01-medical/titles.json").read_text())["titles"]
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_fm.pdf"], {"title": "Front Matter & Contents",
+                                                                          "about": "", "n": 0})
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_02.pdf"],
+                         {"title": "Chapter 2: Treating health problems", "about": "", "n": 1})
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_01.pdf"]["title"], "Chapter 1: Words to midwives")
+        self.assertEqual(med["01-medical/pdf/other/en_dvc_2025"], {"title": "Disabled Village Children", "about": ""})
+        self.assertEqual(med["01-medical/pdf/other/en_dvc_2025/en_dvc_2025_01.pdf"]["title"],
+                         "Chapter 1: Introduction")
+        self.assertNotIn("01-medical/pdf/other/en_dvc_2025/en_dvc_2025_02.pdf", med)     # the page shows its file name
+        food = json.loads(self.content("04-food/titles.json").read_text())["titles"]
+        self.assertEqual(food["04-food/pdf/canning/GUIDE01.pdf"],
+                         {"title": "Guide 1: Principles of home canning", "about": "", "n": 0})
+        self.assertEqual(food["04-food/pdf/canning/intro.pdf"]["n"], 1)
+        state = json.loads((self.root / "work" / "store.json").read_text())
+        self.assertEqual(state["labels"]["t-other"]["groups"], {"en_dvc_2025": "Disabled Village Children"})
+        # `plan` reads the page again (no download): a renamed chapter is kept in store.json at once.
+        self.put("list/index.html", '<a href="/pdf/en_midw_2026/en_midw_2026_01.pdf">1 Kind words</a>')
+        rc, out = self.run_stage("plan")
+        state = json.loads((self.root / "work" / "store.json").read_text())
+        self.assertEqual(state["labels"]["t-midw"]["titles"], {"en_midw_2026_01.pdf": ["1 Kind words", "link"]})
 
     def test_crawl_with_no_match_fails(self):
         self.put("list/index.html", "<p>nothing</p>")

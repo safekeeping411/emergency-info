@@ -595,6 +595,24 @@ p.source a { font-weight: bold; margin-right: 0.6em; }
 #status { font-size: 1.05em; }
 #meaning { color: var(--muted); font-size: 0.85em; }
 p.groupabout { margin: 0 0 0.3em; color: var(--text2); font-size: 0.9em; }
+/* PDF covers and folded lists (DEV A1 2026-12-19): a small first-page picture beside each folder heading and PDF
+   row, and folders of 3 or more PDFs folded under their heading until opened (or the filter finds something). */
+.ghead { display: flex; align-items: center; gap: 0.7em; margin: 0.9em 0 0.2em; }
+.ghead h3 { margin: 0; }
+.ghead p.groupabout { margin: 0.1em 0 0; }
+.fi.cover { padding: 0; overflow: hidden; background: #fff; }
+.fi.cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.ghead .fi.cover { width: 2.8em; height: 3.6em; border-radius: 6px; }
+details.fold > summary { display: inline-flex; align-items: center; gap: 0.4em; min-height: 2.2em; margin: 0.2em 0;
+                         padding: 0.15em 0.9em; border-radius: 999px; border: 1px solid var(--line2);
+                         background: var(--card); color: var(--text2); font-size: 0.9em; font-weight: bold;
+                         cursor: pointer; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "\\25B8"; }
+details.fold[open] > summary::before { content: "\\25BE"; }
+details.fold > summary:hover { border-color: var(--accent); color: var(--accent); }
+details.fold > summary .hd, details.fold[open] > summary .sh { display: none; }
+details.fold[open] > summary .hd { display: inline; }
 .big { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.4em 0 1em; }
 .big a, .helpnow p.meds a { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.4em; padding: 0.3em 0.9em;
                             border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: bold;
@@ -1641,6 +1659,10 @@ FILTER_SCRIPT = ("<script>(function(){var box=document.getElementById('filter');
                  "for(var j=0;ok&&j<words.length;j++){if(t.indexOf(words[j])<0)ok=false}r.hidden=!ok;if(ok)shown++}"
                  "var groups=document.querySelectorAll('.fgroup');for(var k=groups.length-1;k>=0;k--){"
                  "groups[k].hidden=!groups[k].querySelector('[data-kind]:not([hidden])')}"
+                 "var folds=document.querySelectorAll('details.fold');for(var f=0;f<folds.length;f++){var d=folds[f];"
+                 "if(words.length&&!d.open&&d.querySelector('[data-kind]:not([hidden])')){d.open=true;"
+                 "d.setAttribute('data-auto','1')}else if(!words.length&&d.getAttribute('data-auto')){d.open=false;"
+                 "d.removeAttribute('data-auto')}}"
                  "if(none)none.hidden=shown>0;var l=document.getElementById('nomatch-q');"
                  "if(l)l.href='/search.html?q='+encodeURIComponent(box.value)}"
                  "box.addEventListener('input',run);for(var i=0;i<pills.length;i++){pills[i].addEventListener('click',"
@@ -1768,7 +1790,8 @@ def topic_page(key, folder, title, blurb, entry, content, books, cards=()):
     if entry["pdfs"]:
         heading = "Paper maps and map guides (PDF)" if key == "maps" else "PDF guides"
         parts.append(f'<section class="fgroup"><h2 class="part">{heading}</h2>'
-                     + pdf_groups(entry["pdfs"], content, content / folder, load_titles(content, folder))
+                     + pdf_groups(entry["pdfs"], content, content / folder, load_titles(content, folder),
+                                    load_covers(content, folder))
                      + "</section>")
     if not items:
         parts.append('<p class="missing">' + ("Not on this drive." if not entry["present"]
@@ -1835,10 +1858,38 @@ def load_titles(content, folder):
     return {str(k).strip("/"): v for k, v in titles.items() if isinstance(v, dict)} if isinstance(titles, dict) else {}
 
 
+def load_covers(content, folder):
+    """<topic folder>/titles.json "covers": {drive path of a PDF: drive path of its first-page picture}."""
+    try:
+        covers = json.loads((Path(content) / folder / TITLES_LIST).read_text(encoding="utf-8")).get("covers") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(k).strip("/"): str(v).strip("/") for k, v in covers.items()
+            if isinstance(v, str) and (Path(content) / str(v).strip("/")).is_file()} if isinstance(covers, dict) else {}
+
+
 def pdf_label(pdf, content, titles):
     """(title, about) for one PDF: the manifest's words where `stage.py link` wrote them, else the file name."""
     entry = titles.get(Path(pdf).relative_to(content).as_posix()) or {}
     return str(entry.get("title") or pretty_name(pdf)), str(entry.get("about") or "")
+
+
+def pdf_order(pdf, content, titles):
+    """Sort key of a PDF in its folder: the page's order where `stage.py link` kept one ("n": chapters 1, 2, 3 ...,
+    DEV A1 2026-12-19 Q5), else A to Z by title."""
+    n = (titles.get(Path(pdf).relative_to(content).as_posix()) or {}).get("n")
+    return (n if isinstance(n, int) and not isinstance(n, bool) else 10 ** 9, pdf_label(pdf, content, titles)[0].lower())
+
+
+def pdf_icon(pdf, content, covers):
+    """The row's lead: the PDF's first-page picture when `stage.py link` drew one, else the plain document icon."""
+    cover = (covers or {}).get(Path(pdf).relative_to(content).as_posix())
+    if not cover:
+        return f'<span class="fi">{icon("doc")}</span>'
+    return f'<span class="fi cover"><img src="{file_url(Path(content) / cover, content)}" alt="" loading="lazy"></span>'
+
+
+FOLD_AT = 3                                   # a folder of this many PDFs or more is folded (DEV 2026-12-19)
 
 
 def group_label(sub, top, content, titles):
@@ -1856,10 +1907,11 @@ def group_label(sub, top, content, titles):
     return pretty_name(sub.replace("/", " / ")), ""
 
 
-def pdf_groups(pdfs, content, top, titles=None):
+def pdf_groups(pdfs, content, top, titles=None, covers=None):
     """PDFs listed by sub-folder. The title opens the PDF in the browser (on the phones' WiFi, nginx
     sends it to the PDF.js viewer; see etc/nginx/conf.d/emergency-info-pdf.conf); "Save" downloads it.
-    Names and one-line descriptions come from titles.json (manifest `title`, `about`) where present."""
+    Names and one-line descriptions come from titles.json (manifest `title`, `about`) where present, with each
+    PDF's first-page picture ("covers"); a folder of FOLD_AT PDFs or more is folded under its heading."""
     esc = html.escape
     titles = titles or {}
     groups = {}
@@ -1868,21 +1920,26 @@ def pdf_groups(pdfs, content, top, titles=None):
     out = []
     for sub in sorted(groups, key=lambda g: (g != ".", group_label(g, top, content, titles)[0].lower())):
         block, find = [], ""
+        ordered = sorted(groups[sub], key=lambda p: pdf_order(p, content, titles))
         if sub != ".":
             heading, about = group_label(sub, top, content, titles)
-            block.append(f'<h3 id="{group_id(sub)}">{esc(heading)}</h3>')
             find = f' data-find="{esc(heading)}"'      # the filter also matches the folder's name
-            if about:
-                block.append(f'<p class="groupabout">{esc(about)}</p>')
+            text = f'<h3 id="{group_id(sub)}">{esc(heading)}</h3>' + (
+                f'<p class="groupabout">{esc(about)}</p>' if about else "")
+            block.append(f'<div class="ghead">{pdf_icon(ordered[0], content, covers)}<div>{text}</div></div>')
         rows = []
-        for pdf in sorted(groups[sub], key=lambda p: pdf_label(p, content, titles)[0].lower()):
+        for pdf in ordered:
             label, about = pdf_label(pdf, content, titles)
             desc = f'<span class="desc">{esc(about)}</span>' if about else ""
-            rows.append(f'<li class="row" data-kind="pdf"{find}><span class="fi">{icon("doc")}</span><span class="tt">'
+            rows.append(f'<li class="row" data-kind="pdf"{find}>{pdf_icon(pdf, content, covers)}<span class="tt">'
                         f'<a href="{file_url(pdf, content)}">{esc(label)}</a>{desc}</span><span class="end">'
                         f'{kind_tag("pdf", file_size(pdf))}<a class="save" href="{file_url(pdf, content)}?download=1" '
                         f'aria-label="Save {esc(label)} to this device">{icon("download", 16)}Save</a></span></li>')
-        block.append('<ul class="list">' + "\n".join(rows) + "</ul>")
+        listing = '<ul class="list">' + "\n".join(rows) + "</ul>"
+        if len(rows) >= FOLD_AT:
+            listing = (f'<details class="fold"><summary><span class="sh">Show</span><span class="hd">Hide</span> '
+                       f'the {len(rows)} PDFs</summary>{listing}</details>')
+        block.append(listing)
         out.append('<div class="fgroup">' + "\n".join(block) + "</div>")
     return "\n".join(out)
 
@@ -1910,7 +1967,8 @@ def pdf_shelf(content, found):
             parts.append(head + '<p class="missing">No PDFs in this folder.</p>')
         else:
             parts.append('<section class="fgroup">' + head
-                         + pdf_groups(entry["pdfs"], content, content / folder, load_titles(content, folder))
+                         + pdf_groups(entry["pdfs"], content, content / folder, load_titles(content, folder),
+                                    load_covers(content, folder))
                          + "</section>")
     if count > 1:
         parts += [NOMATCH, FILTER_SCRIPT]
