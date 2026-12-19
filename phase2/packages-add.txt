@@ -6,5 +6,6 @@ wmctrl       # maximizes the Firefox window at login
 dnsmasq-base # Phase 3 hotspot: NetworkManager's "shared" mode runs dnsmasq for DHCP and DNS (Mint has it; listed to be sure)
 nftables     # Phase 3 hotspot: firewall so phones reach only DHCP, DNS and the web server
 libavcodec60 # MP4 (H.264) video in Firefox: the Khan Academy pick keeps Khan's own mp4 files (DEV A1 2026-12-10); celluloid's removal may take it otherwise
+spice-vdagent # vm-test.sh --interactive: shared clipboard and file drop with the SPICE window (DEV A1 2026-12-19); idle on a laptop, it starts only when the VM's SPICE channel is there
 # Not packages: kiwix-serve and kiwix-manage come from Kiwix's official static build (/opt/kiwix),
 # pinned in build-mint.sh (KIWIX_VERSION).

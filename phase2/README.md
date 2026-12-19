@@ -275,6 +275,7 @@ UEFI firmware as a USB stick, and saves screenshots in `<out>/phase2/vm/` (`<out
 
 ```
 sudo apt install qemu-system-x86 ovmf gdisk exfatprogs dosfstools e2fsprogs mtools rsync
+sudo apt install virt-viewer   # SPICE window: copy and paste between the VM and your desktop
 sudo phase2/vm-test.sh --root ~/info-build                       # tiny sample content
 sudo phase2/vm-test.sh --root ~/info-build --content ~/info-build/staging/usb64/info_partition --size 64
 sudo phase2/vm-test.sh --root ~/info-build --debug    # boot messages in <root>/phase2/vm/serial-*.log
@@ -285,9 +286,14 @@ phase2/vm-test.sh --image ~/info-build/phase2/vm/drive.img --interactive   # use
 ```
 
 `--interactive` opens the virtual machine so you can use it with the mouse and keyboard, as on a laptop,
-until you shut it down: a GTK (or SDL) window when there is a desktop (`DISPLAY` or `WAYLAND_DISPLAY`), else a
+until you shut it down: a SPICE window (`remote-viewer`, apt `virt-viewer`) when there is a desktop (`DISPLAY` or
+`WAYLAND_DISPLAY`), else a GTK (or SDL) window when `remote-viewer` or QEMU's SPICE is missing, else a
 VNC screen on `127.0.0.1` port 5900 (or the next free port; `--display vnc` forces it). From another
-computer: `ssh -L 5900:localhost:5900 you@workstation`, then open `localhost:5900` in a VNC viewer. It boots
+computer: `ssh -L 5900:localhost:5900 you@workstation`, then open `localhost:5900` in a VNC viewer. Only the
+SPICE window shares the clipboard (DEV A1 2026-12-19): copy text from the VM (a terminal's output, an error
+message) and paste it into a bug report on your desktop, or the other way; drag a file onto the window to put it
+in the VM's Downloads folder. `spice-vdagent` in the build (`packages-add.txt`) does that inside the VM; QEMU
+talks to the window over a socket in the VM folder, not a network port. Closing the window turns the VM off. It boots
 once, UEFI unless `--firmware bios`. `--image FILE` boots a disk image that is already a finished stick and
 needs no root (run it as yourself so the window opens on your desktop; reading a root-owned image needs
 `sudo chown` or sudo). The virtual machine has no network (`-nic none`). `--wifi` gives it a pretend WiFi

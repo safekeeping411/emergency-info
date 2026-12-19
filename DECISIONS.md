@@ -43,6 +43,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 14. The hotspot that phones could not see on DEV's real laptop (Phase 3, 2026-12-17) was made on the VM's pretend
    WiFi chip, left in the boot menu by `--practice --boot`. Suggested: A14 - confirmed when `cat /proc/cmdline` on
    that stick shows `modules-load=mac80211_hwsim`, or the hotspot works with a stick written from a cleaned image.
+15. The VM clipboard (Build, 2026-12-19): with `spice-vdagent` in the next build, copy and paste work both ways in
+   `vm-test.sh --interactive`'s SPICE window, and a dropped file lands in the VM's Downloads folder; the package
+   is small and idle on a real laptop. Suggested: A15 - yes, seen in the next `--practice --boot`.
 
 ## Build (make-stick)
 
@@ -117,6 +120,13 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   `<out>/images/<profile>.img` (option A: real-stick images stay `images/<profile>-<bytes>.img`); an existing
   practice image is moved to the new name on the next run, so nothing is copied again. Rejected: one image per
   profile for practice and real runs (option B). Not built yet: after the usb512 VM checks. PR: later.
+- **[DEV + GUESS]** 2026-12-19: `vm-test.sh --interactive` shares the clipboard with your desktop, for copying
+  bug details out of the VM. A SPICE window (`remote-viewer`, apt `virt-viewer`, in setup-dev.sh's `vm` group) is
+  the default when there is a desktop and QEMU has SPICE (Q1, A1 - A); GTK, SDL and VNC stay with `--display` and
+  have no clipboard. Reason: QEMU leaves its GTK clipboard out of standard builds ("experimental, may hang"), and
+  SPICE also takes files dragged in. `spice-vdagent` goes into `phase2/packages-add.txt`, so every build has it
+  (Q2, A1 - A); it is idle on a laptop. [GUESS: about 0.2 MB, and it does nothing without the VM's SPICE channel.]
+  Rejected: clipboard on VNC only (B), SPICE plus VNC clipboard (C), spice-vdagent only in VM test builds. PR: this one.
 
 ## Look (boot splash, home page, browser)
 

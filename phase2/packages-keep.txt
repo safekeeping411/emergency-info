@@ -51,6 +51,7 @@ libjs-pdf
 dnsmasq-base
 nftables
 libavcodec60
+spice-vdagent        # vm-test.sh SPICE window: shared clipboard (DEV A1 2026-12-19)
 # Accessibility
 onboard
 orca
