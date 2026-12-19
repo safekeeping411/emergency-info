@@ -7,6 +7,7 @@ tesseract-ocr. Tests that lack a program are skipped. The PDFs are made here, so
 """
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -154,6 +155,16 @@ class PureHelpers(unittest.TestCase):
             self.assertIs(pdf_index.item_for("01-medical/pdf/redcross.pdf", items, content), items[1])
             self.assertIs(pdf_index.item_for("01-medical/pdf/redcross.pdf", items), items[0])   # no folder: first
 
+    def test_page_title_names_chapter_then_book(self):
+        titles = {"01-medical/pdf/midw": "A Book for Midwives",
+                  "01-medical/pdf/midw/ch03.pdf": "Chapter 3: A woman's body in pregnancy",
+                  "01-medical/pdf/pfa.pdf": "Psychological First Aid"}
+        self.assertEqual(pdf_index.page_title("01-medical/pdf/midw/ch03.pdf", titles),
+                         "Chapter 3: A woman's body in pregnancy · A Book for Midwives")
+        self.assertEqual(pdf_index.page_title("01-medical/pdf/pfa.pdf", titles, "Psychological First Aid"),
+                         "Psychological First Aid")                      # the book's own name only once
+        self.assertEqual(pdf_index.page_title("01-medical/pdf/x.pdf", titles, "Item"), "")   # not named there
+
     def test_pretty_name(self):
         self.assertEqual(pdf_index.pretty("01-medical/where-there-is_no_doctor.pdf"), "where there is no doctor")
         self.assertEqual(pdf_index.fallback_title("USDA canning (8 PDFs)", "04-food/guide-1.pdf"),
@@ -210,8 +221,23 @@ class IndexCommand(unittest.TestCase):
             self.assertIn(f"  {rel}\n", sums)
         count, bad, extra = stage.verify_folder(self.content, progress=False)
         self.assertIn(f"  {stage.PERMISSIONS}\n", sums)       # written by link; checked like every file
-        self.assertEqual((count, bad, extra), (12, [], []))     # 3 PDFs + 3 ZIMs + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf + 3 icon files
+        # 3 PDFs + 3 ZIMs + PERMISSIONS.txt + START-HERE.pdf + PROFILES.pdf + 3 icon files, + 3 titles.json and
+        # 3 first-page pictures (DEV A1 2026-12-19) where pdftoppm is installed
+        self.assertEqual((count, bad, extra), (18 if shutil.which("pdftoppm") else 15, [], []))
         self.assertIn("Total PDF text ZIMs for usb128", out)
+
+    def test_search_uses_the_pages_names(self):
+        # DEV A1 2026-12-19 (Q4): a PDF hit reads "<its name on the pages> · <its book>, page N", and a new name
+        # in titles.json rebuilds the ZIM.
+        self.run_stage("link", "--profile", "usb128")
+        self.run_stage("index", "--profile", "usb128", "--no-ocr")
+        (self.content / "04-food" / "titles.json").write_text(json.dumps({"titles": {
+            "04-food/canning": {"title": "Home canning", "about": ""},
+            "04-food/canning/guide-1.pdf": {"title": "Guide 1: Principles of home canning", "about": "", "n": 0}}}))
+        rc, out = self.run_stage("index", "--profile", "usb128", "--no-ocr")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Guide 1: Principles of home canning · Home canning, page 1",
+                      zimsearch(self.content / "04-food" / "pdf-text-food.zim", "pressure"))
 
     def test_second_run_keeps_unchanged_and_link_keeps_zims(self):
         self.run_stage("link", "--profile", "usb128")

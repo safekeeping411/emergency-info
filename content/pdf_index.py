@@ -53,7 +53,8 @@ EMBED_DIR = "files"                # embedded PDFs sit at files/<rel> inside the
 MIN_TEXT = 25                      # a page with fewer letters and digits than this counts as scanned
 OCR_DPI = 200
 CACHE_VERSION = 1
-STAMP_VERSION = 3                  # 2: embedded PDFs; 3: item names in shared folders (a change rebuilds the ZIMs)
+STAMP_VERSION = 4                  # 2: embedded PDFs; 3: item names in shared folders; 4: titles.json names
+                                   # (a change rebuilds the ZIMs)
 
 
 def zim_name(category):
@@ -182,6 +183,34 @@ def extract(path, digest, found, cache_dir, log, slots=None):
 def pretty(name):
     """File name to a readable title: 'where-there-is-no-doctor_ch03.pdf' -> 'where there is no doctor ch03'."""
     return re.sub(r"\s+", " ", re.sub(r"[_\-.]+", " ", Path(name).stem)).strip() or name
+
+
+TITLES_LIST = "titles.json"        # per topic folder, from `stage.py link` (stage.TITLES_LIST)
+
+
+def drive_titles(content, folder):
+    """{drive path: title} from <topic folder>/titles.json (the names the laptop's pages show); {} if none."""
+    try:
+        titles = json.loads((Path(content) / folder / TITLES_LIST).read_text(encoding="utf-8")).get("titles") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if not isinstance(titles, dict):
+        return {}
+    return {str(k).strip("/"): str(v.get("title") or "") for k, v in titles.items()
+            if isinstance(v, dict) and v.get("title")}
+
+
+def page_title(rel, titles, item_title=""):
+    """A PDF's name in the search (DEV A1 2026-12-19, Q4): its own name on the pages, then the book it is part of
+    ("Chapter 3: A woman's body in pregnancy · A Book for Midwives"): the nearest titled folder above it, else the
+    item's title. "" when titles.json does not name the PDF."""
+    own = titles.get(rel, "")
+    if not own:
+        return ""
+    parts = rel.split("/")[:-1]
+    book = next((titles[k] for k in ("/".join(parts[:n]) for n in range(len(parts), 0, -1)) if titles.get(k)),
+                item_title)
+    return f"{own} · {book}" if book and book.lower() != own.lower() else own
 
 
 def fallback_title(item, rel):
@@ -389,9 +418,10 @@ def index_profile(content, folders, items, work, hasher, found, log, force=False
             continue
         digests = [hasher(content / rel) for rel in pdfs]
         embedded = bool(embed) and category not in NAME_ONLY
+        titles = drive_titles(content, folder)
         stamp = hashlib.sha256(json.dumps([CACHE_VERSION, STAMP_VERSION, category in NAME_ONLY,
                                            bool(found.get("tesseract")), embedded,
-                                           list(zip(pdfs, digests))]).encode()).hexdigest()
+                                           list(zip(pdfs, digests)), sorted(titles.items())]).encode()).hexdigest()
         stamp_file = work / "pdf-index" / f"{content.parent.name}-{category}.stamp"
         info = {"pdfs": len(pdfs), "pages": 0, "ocr": 0, "no_text": 0, "zim": out, "built": False,
                 "embedded": embedded}
@@ -407,14 +437,16 @@ def index_profile(content, folders, items, work, hasher, found, log, force=False
         for rel, digest in zip(pdfs, digests):
             it = item_for(rel, items, content)
             item = it["name"] if it else ""
+            named = page_title(rel, titles, str(it.get("title") or "") if it else "")
             if category in NAME_ONLY:
-                docs.append({"rel": rel, "item": item, "title": fallback_title(item, rel), "pages": None, "ocr": []})
+                docs.append({"rel": rel, "item": item, "title": named or fallback_title(item, rel), "pages": None,
+                             "ocr": []})
                 continue
             got = got_text.get(digest)
             if isinstance(got, Exception):
                 log(f"    WARNING: could not read {rel}: {got}")
                 continue
-            docs.append({"rel": rel, "item": item, "title": got["title"] or fallback_title(item, rel),
+            docs.append({"rel": rel, "item": item, "title": named or got["title"] or fallback_title(item, rel),
                          "pages": got["pages"], "ocr": got["ocr"]})
             info["pages"] += len(got["pages"])
             info["ocr"] += len(got["ocr"])

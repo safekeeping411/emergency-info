@@ -406,22 +406,29 @@ var g1={hidden:false,querySelector:function(){return r1.hidden?null:r1}},
     g2={hidden:false,querySelector:function(){return [r2,r3].filter(function(r){return !r.hidden})[0]||null}};
 var box={value:'',handlers:{},addEventListener:function(e,f){this.handlers[e]=f}};
 var none={hidden:true};
+var fold={open:false,attrs:{},getAttribute:function(n){return this.attrs[n]},setAttribute:function(n,v){this.attrs[n]=v},
+  removeAttribute:function(n){delete this.attrs[n]},querySelector:g2.querySelector},
+    mine={open:true,attrs:{},getAttribute:fold.getAttribute,setAttribute:fold.setAttribute,
+  removeAttribute:fold.removeAttribute,querySelector:function(){return null}};
 var pAll=new El('x',''),pBook=new El('x',''),pPdf=new El('x','');
 pAll.attrs['data-show']='all';pBook.attrs['data-show']='book';pPdf.attrs['data-show']='pdf';
 global.document={getElementById:function(id){return id==='filter'?box:id==='nomatch'?none:null},
-  querySelectorAll:function(q){return q==='[data-kind]'?[r1,r2,r3]:q==='.fgroup'?[g1,g2]:[pAll,pBook,pPdf]}};
+  querySelectorAll:function(q){return q==='[data-kind]'?[r1,r2,r3]:q==='.fgroup'?[g1,g2]:q==='details.fold'?[fold,mine]:[pAll,pBook,pPdf]}};
 """ + script + r"""
 var out=[];
 box.value='canning';box.handlers.input();out.push([r1.hidden,r2.hidden,r3.hidden,g1.hidden,g2.hidden,none.hidden]);
+out.push([fold.open,mine.open]);
 box.value='zzz';box.handlers.input();out.push([g1.hidden,g2.hidden,none.hidden]);
-box.value='';pPdf.handlers.click.call(pPdf);out.push([r1.hidden,r2.hidden,r3.hidden,g1.hidden,pPdf.attrs['aria-pressed']]);
+box.value='';box.handlers.input();out.push([fold.open,mine.open]);pPdf.handlers.click.call(pPdf);out.push([r1.hidden,r2.hidden,r3.hidden,g1.hidden,pPdf.attrs['aria-pressed']]);
 console.log(JSON.stringify(out));
 """
         result = subprocess.run([node, "-e", harness], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), [
             [True, False, True, True, False, True],      # the row in the canning folder; the book group hides
+            [True, True],                                # its folded list opens (DEV A1 2026-12-19, Q2)
             [True, True, False],                         # nothing matches: the "Nothing here matches" line
+            [False, True],                               # cleared: folded again; one a person opened stays open
             [True, False, False, True, "true"]])         # PDF guides only
 
     def test_other_pages_get_the_new_head(self):
@@ -478,6 +485,40 @@ console.log(JSON.stringify(out));
             self.assertIn('unlisted_file.pdf">unlisted file</a>', page)
         page = self.read("medical.html")
         self.assertLess(page.index(">Psychological First Aid<"), page.index(">unlisted file<"))   # by name
+
+    def test_pdf_folders_in_book_order_with_covers_and_folded(self):
+        # DEV A1 2026-12-19: chapters in the page's order ("n"), a first-page picture beside the folder heading
+        # and each row ("covers"), and a folder of 3 or more PDFs folded under its heading (Q2, Q3, Q5).
+        book = "01-medical/pdf/midw"
+        for name in ("en_midw_fm.pdf", "en_midw_01.pdf", "en_midw_02.pdf"):
+            self.make(f"{book}/{name}")
+        self.make("01-medical/pdf/two/a.pdf")
+        self.make("01-medical/pdf/two/b.pdf")
+        self.make("01-medical/covers/fm.jpg", b"\xff\xd8jpeg")
+        self.make("01-medical/covers/c2.jpg", b"\xff\xd8jpeg")
+        self.make("01-medical/titles.json", json.dumps({"titles": {
+            book: {"title": "A Book for Midwives", "about": "Pregnancy and birth."},
+            f"{book}/en_midw_fm.pdf": {"title": "Front matter", "about": "", "n": 0},
+            f"{book}/en_midw_01.pdf": {"title": "Chapter 1: Words to midwives", "about": "", "n": 1},
+            f"{book}/en_midw_02.pdf": {"title": "Chapter 2: Treating health problems", "about": "", "n": 2},
+        }, "covers": {f"{book}/en_midw_fm.pdf": "01-medical/covers/fm.jpg",
+                      f"{book}/en_midw_02.pdf": "01-medical/covers/c2.jpg",
+                      f"{book}/en_midw_01.pdf": "01-medical/covers/missing.jpg"}}).encode())
+        self.build()
+        for name in ("medical.html", "pdfs.html"):
+            page = self.read(name)
+            order = [page.index(f">{t}<") for t in ("Front matter", "Chapter 1: Words to midwives",
+                                                     "Chapter 2: Treating health problems")]
+            self.assertEqual(order, sorted(order), name)                   # the book's order, not A to Z
+            self.assertIn('<div class="ghead"><span class="fi cover"><img src="/files/01-medical/covers/fm.jpg" '
+                          'alt="" loading="lazy"></span><div><h3 id="f-pdf-midw">A Book for Midwives</h3>'
+                          '<p class="groupabout">Pregnancy and birth.</p></div></div>', page)
+            self.assertIn('<span class="fi cover"><img src="/files/01-medical/covers/c2.jpg"', page)
+            self.assertEqual(page.count('covers/missing.jpg'), 0)        # a picture not on the drive: plain icon
+            self.assertIn('<details class="fold"><summary><span class="sh">Show</span><span class="hd">Hide</span> '
+                          'the 3 PDFs</summary><ul class="list">', page)
+            self.assertEqual(page.count('<details class="fold">'), 1)     # the folder of two stays open
+            self.assertIn('<h3 id="f-pdf-two">two</h3>', page)
 
     def test_bad_titles_list_is_ignored(self):
         self.make("01-medical/pdf/a_b.pdf")

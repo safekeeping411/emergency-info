@@ -254,6 +254,15 @@ only for the final good run. The tests below that write a real stick say so in t
          still keeps 20% free.
       3. Open `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf`: every section
          (safety, health, getting help) should be there, not just the first page.
+- [ ] **PDF titles, covers and folded lists** (DEV A1 2026-12-19). `download` re-reads the Hesperian and gov.uk
+      pages for the chapter names (nothing is downloaded again); `link` draws the first-page pictures, once per PDF
+      (a few minutes the first time **[GUESS]**); `index` rebuilds the PDF search with the new names.
+      ```
+      python3 content/stage.py download --profile usb512 && python3 content/stage.py index --profile usb512
+      ```
+      Then on the Medical page: "A Book for Midwives" shows "Chapter 1: Words to midwives" and so on in book
+      order, folded under its heading; "More Hesperian health books / Disabled Village Children" instead of
+      "en dvc 2025"; each row has a small cover. Send back any PDF still shown by its file name.
 
 ## DEV: tests on a laptop booted from the stick
 

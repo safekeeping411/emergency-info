@@ -1679,13 +1679,21 @@ items:
       type: fetch
       files:
         - get: https://nchfp.uga.edu/papers/guide/INTRO_HomeCanrev0715.pdf
+          title: "Introduction and contents"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE01_HomeCan_rev0715.pdf
+          title: "Guide 1: Principles of home canning"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE02_HomeCan_rev0715.pdf
+          title: "Guide 2: Fruit and fruit products"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE03_HomeCan_rev0715.pdf
+          title: "Guide 3: Tomatoes and tomato products"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE04_HomeCan_rev0715.pdf
+          title: "Guide 4: Vegetables and vegetable products"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE05_HomeCan_rev0715.pdf
+          title: "Guide 5: Poultry, red meats and seafoods"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE06_HomeCan_rev0715.pdf
+          title: "Guide 6: Fermented foods and pickled vegetables"
         - get: https://nchfp.uga.edu/papers/guide/GUIDE07_HomeCan_rev0715.pdf
+          title: "Guide 7: Jams and jellies"
     license: US government, public domain
     license_status: free
     size_mb: 14.2

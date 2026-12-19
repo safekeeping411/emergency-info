@@ -52,6 +52,7 @@ If that is refused too, the item fails and `stage.py guide` walks a person throu
 """
 import contextlib
 import csv
+import html as htmllib
 import io
 import json
 import os
@@ -140,6 +141,9 @@ class Job:
         self.entry = None           # the manifest entry it came from (for a hand step if it fails)
         self.watch = None           # a folder make() fills before the file appears (progress shows its size)
         self.stale = None           # folder jobs: stale(stored folder) -> why it must be built again, or ""
+        self.title = ""             # a person-readable name for the file: the manifest entry's `title`, or the
+        self.title_from = ""        # link's text on a `crawl` page ("manifest" / "link"; DEV A1 2026-12-19)
+        self.group = ""             # `crawl` with folders: the heading above the link (the book's name)
 
     @property
     def pdf(self):
@@ -165,6 +169,36 @@ def safe_name(name):
 
 def url_name(url):
     return safe_name(Path(urlparse(url).path).name)
+
+
+def link_labels(page, base):
+    """{absolute href: (link text, heading above it)} for every link on a page, in page order. A link that is on
+    the page twice (a picture link, then a text link) keeps the first text that has letters. The heading is the
+    nearest <h1>-<h4> before the link (Hesperian's PDF page heads each book's list with the book's name)."""
+    out = {}
+    heading = ""
+    anchor = r'<a\b[^>]*?href\s*=\s*["\']([^"\'#]+)["\'][^>]*>(.*?)</a>'
+
+    def add(href, text, above):
+        url = urljoin(base, href.replace("&amp;", "&").strip()).replace(" ", "%20")
+        text = clean_text(text)
+        if url not in out or (not re.search(r"[A-Za-z]", out[url][0]) and re.search(r"[A-Za-z]", text)):
+            out[url] = (text, above)
+    for m in re.finditer(r'<h[1-4][^>]*>(.*?)</h[1-4]>|' + anchor, page, re.I | re.S):
+        if m.group(1) is None:
+            add(m.group(2), m.group(3), heading)
+            continue
+        inside = list(re.finditer(anchor, m.group(1), re.I | re.S))
+        for a in inside:                          # a linked heading (gov.uk names each attachment so)
+            add(a.group(1), a.group(2), heading)
+        if not inside:
+            heading = clean_text(m.group(1))
+    return out
+
+
+def clean_text(fragment):
+    """Plain text of an HTML fragment: tags dropped, entities read, spaces squeezed."""
+    return " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", fragment)).split())
 
 
 def links(html, base):
@@ -937,7 +971,9 @@ def crawl_jobs(net, entry):
     rx = re.compile(entry["pattern"])
     excludes = [re.compile(x) for x in entry.get("exclude") or []]
     jobs, names = [], set()
-    for link in links(net.text(url), url):
+    page = net.text(url)
+    labels = link_labels(page, url)
+    for link in links(page, url):
         if not rx.search(link) or any(x.search(link) for x in excludes):
             continue
         name = url_name(link)
@@ -950,6 +986,11 @@ def crawl_jobs(net, entry):
         names.add(name)
         job = Job(name, dl(net, link, listed=True), url=link)
         job.listed = True
+        text, heading = labels.get(link, ("", ""))
+        if text:
+            job.title, job.title_from = text, "link"
+        if entry.get("folders"):
+            job.group = heading
         jobs.append(job)
     if not jobs:
         raise RuntimeError(f"no link on {url} matches {entry['pattern']} (has the page changed?)")
@@ -1273,11 +1314,12 @@ def entry_kind(entry):
 
 def entry_jobs(entry, net, store_folder):
     kind = entry_kind(entry)
-    if kind == "get":
-        return [url_job(net, entry["get"], entry.get("save_as") or url_name(entry["get"]),
-                        entry.get("sha256") or None)]
-    if kind == "print":
-        return [print_job(entry["print"], entry["save_as"])]
+    if kind in ("get", "print"):
+        job = (url_job(net, entry["get"], entry.get("save_as") or url_name(entry["get"]), entry.get("sha256") or None)
+               if kind == "get" else print_job(entry["print"], entry["save_as"]))
+        if entry.get("title"):                    # the file's own name on the pages (DEV A1 2026-12-19)
+            job.title, job.title_from = str(entry["title"]), "manifest"
+        return [job]
     if kind == "organicmaps":
         return organicmaps_jobs(net, entry, store_folder)
     return {"page": page_jobs, "crawl": crawl_jobs, "npm": npm_jobs, "zip": zip_jobs,
