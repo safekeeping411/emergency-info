@@ -135,6 +135,7 @@ ITEMS=(
     "vm|file|/usr/share/OVMF/OVMF_CODE_4M.fd|ovmf|vm-test.sh UEFI firmware"
     "vm|cmd|mount.exfat-fuse|exfat-fuse|vm-test.sh copies sample content; make-stick.py when the kernel has no exFAT"
     "vm|cmd|pnmtopng|netpbm|vm-test.sh screenshots as PNG (else PPM)"
+    "vm|cmd|remote-viewer|virt-viewer|vm-test.sh --interactive: SPICE window with copy and paste between the VM and your desktop"
     "container|cmd|podman|podman|phase2/test-container.sh page tests"
     "rootless|cmd|podman|podman|make-stick.py --container runs the build in the builder image"
     "rootless|cmd|newuidmap|uidmap|rootless podman: user namespaces with many user ids"

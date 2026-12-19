@@ -35,11 +35,20 @@ if [ "$*" = "-display help" ]; then
     exit 0
 fi
 printf '%s\n' "$@" >"$CALLS"
+# A SPICE boot: make the socket file, then run until killed (the viewer closing ends the VM).
+for a in "$@"; do
+    case "$a" in unix=on,addr=*) s=${a#unix=on,addr=}; : >"${s%%,*}"; exec sleep "${FAKE_RUN:-30}" ;; esac
+done
 # FAKE_MENU_AT=FILE@@OFFSET: keep the boot menu as the VM saw it (--wifi tests).
 [ -z "${FAKE_MENU_AT:-}" ] || MTOOLS_SKIP_CHECK=1 mtype -i "$FAKE_MENU_AT" ::/boot/grub/grub.cfg >"$CALLS.menu"
 FAKE
 chmod +x "$BIN/qemu-system-x86_64"
 : >"$TMP/OVMF_CODE.fd"; : >"$TMP/OVMF_VARS.fd"
+# Fake remote-viewer (only on PATH in the SPICE tests): records its arguments and "closes the window".
+VBIN="$TMP/vbin"
+mkdir -p "$VBIN"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"$CALLS.viewer"\nexec sleep "${FAKE_VIEW:-0}"\n' >"$VBIN/remote-viewer"
+chmod +x "$VBIN/remote-viewer"
 IMG="$TMP/practice-usb64.img"
 truncate -s 1M "$IMG"
 
@@ -48,11 +57,12 @@ run() {
     local envs=()
     while [ "$1" != -- ]; do envs+=("$1"); shift; done
     shift
-    rm -f "$CALLS"
+    rm -f "$CALLS" "$CALLS.viewer"
     OUT=$(env -u DISPLAY -u WAYLAND_DISPLAY PATH="$BIN:$PATH" CALLS="$CALLS" OVMF_CODE="$TMP/OVMF_CODE.fd" \
           OVMF_VARS="$TMP/OVMF_VARS.fd" TMPDIR="$TMP" "${envs[@]}" bash "$SCRIPT" "$@" 2>&1)
     RC=$?
     ARGS=$(cat "$CALLS" 2>/dev/null)
+    VIEW=$(cat "$CALLS.viewer" 2>/dev/null)
 }
 has() { grep -qxF -- "$1" <<<"$ARGS"; }
 
@@ -71,6 +81,37 @@ check "temp VM folder removed afterwards" '[ -z "$(ls -d "$TMP"/emergency-info-v
 run DISPLAY=:9 -- --image "$IMG" --interactive --firmware bios
 check "desktop: GTK window" '[ "$RC" -eq 0 ] && has gtk,zoom-to-fit=on && ! has -vnc' "$OUT$ARGS"
 check "--firmware bios: SeaBIOS (no pflash)" '! grep -q pflash <<<"$ARGS"' "$ARGS"
+
+# SPICE window: shared clipboard (DEV A1 2026-12-19).
+run DISPLAY=:9 FAKE_DISPLAYS="spice-app gtk sdl" REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive
+check "desktop with SPICE and remote-viewer: SPICE window by default" \
+    '[ "$RC" -eq 0 ] && has -spice && ! has gtk,zoom-to-fit=on && ! has -vnc' "$OUT$ARGS"
+check "SPICE on a unix socket only, no network port, no password prompt" \
+    'grep -qx "unix=on,addr=.*/spice-uefi.sock,disable-ticketing=on" <<<"$ARGS" && ! grep -q "port=" <<<"$ARGS"' "$ARGS"
+check "SPICE: clipboard channel for spice-vdagent" \
+    'has virtio-serial-pci && has spicevmc,id=vdagent,name=vdagent && has virtserialport,chardev=vdagent,name=com.redhat.spice.0' "$ARGS"
+check "SPICE: remote-viewer opens the same socket" \
+    'grep -qx "spice+unix://.*/spice-uefi.sock" <<<"$VIEW" && grep -q "copy and paste work" <<<"$OUT"' "$VIEW$OUT"
+start=$SECONDS
+run DISPLAY=:9 FAKE_DISPLAYS="spice-app gtk" FAKE_RUN=60 REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive
+check "SPICE: closing the window turns the VM off" '[ "$RC" -eq 0 ] && [ $((SECONDS - start)) -lt 20 ] && grep -q "The VM was closed" <<<"$OUT"' "$OUT"
+start=$SECONDS
+run DISPLAY=:9 FAKE_DISPLAYS="spice-app gtk" FAKE_RUN=1 FAKE_VIEW=60 REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive
+check "SPICE: Shut down in the VM closes the window" '[ "$RC" -eq 0 ] && [ $((SECONDS - start)) -lt 20 ]' "$OUT"
+
+run DISPLAY=:9 FAKE_DISPLAYS="spice-app gtk" REMOTE_VIEWER="$TMP/none/remote-viewer" -- --image "$IMG" --interactive
+check "no remote-viewer: GTK window and says how to get the clipboard" \
+    '[ "$RC" -eq 0 ] && has gtk,zoom-to-fit=on && ! has -spice && grep -q "apt install virt-viewer" <<<"$OUT"' "$OUT$ARGS"
+run DISPLAY=:9 REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive
+check "QEMU without SPICE: GTK window and says so" \
+    '[ "$RC" -eq 0 ] && has gtk,zoom-to-fit=on && grep -q "no SPICE" <<<"$OUT"' "$OUT$ARGS"
+run DISPLAY=:9 FAKE_DISPLAYS="spice-app gtk" REMOTE_VIEWER="$TMP/none/remote-viewer" -- --image "$IMG" --interactive --display spice
+check "--display spice without remote-viewer is refused" '[ "$RC" -ne 0 ] && grep -q "apt install virt-viewer" <<<"$OUT" && [ -z "$ARGS" ]' "$OUT"
+run DISPLAY=:9 REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive --display spice
+check "--display spice with a QEMU without SPICE is refused" '[ "$RC" -ne 0 ] && grep -q "no SPICE" <<<"$OUT"' "$OUT"
+run FAKE_DISPLAYS="spice-app gtk" REMOTE_VIEWER="$VBIN/remote-viewer" -- --image "$IMG" --interactive
+check "no desktop: VNC even with SPICE there" '[ "$RC" -eq 0 ] && has -vnc && ! has -spice' "$OUT$ARGS"
+check "spice-vdagent is in the build (packages-add.txt)" 'grep -q "^spice-vdagent " "$REPO/phase2/packages-add.txt"'
 
 run DISPLAY=:9 FAKE_DISPLAYS=sdl -- --image "$IMG" --interactive
 check "desktop, QEMU without GTK: SDL window" '[ "$RC" -eq 0 ] && has sdl' "$OUT$ARGS"

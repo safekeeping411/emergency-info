@@ -6,11 +6,13 @@
 # (partitions 2, 3 and 4 from <root>/phase2/out/, and the legacy BIOS start-up code). Then starts it in QEMU
 # as a USB stick, with UEFI firmware (OVMF) and with a legacy BIOS (SeaBIOS), and saves screenshots.
 # --interactive opens the virtual machine in a window instead (or a VNC screen on a computer without a
-# desktop), to look at and use the laptop's screen as on a real laptop. --image boots an image that is
+# desktop), to look at and use the laptop's screen as on a real laptop. The window is a SPICE window
+# (remote-viewer) where that is installed, so copy and paste work between the VM and your desktop. --image boots an image that is
 # already a finished stick (make-stick.py --practice --boot uses it); that needs no root.
 #
 # Needs root (loop device), and:
 #   sudo apt install qemu-system-x86 ovmf gdisk exfatprogs dosfstools e2fsprogs mtools rsync
+# and for copy and paste with --interactive: sudo apt install virt-viewer
 # Much faster where /dev/kvm exists (a normal Linux workstation); without it a boot takes many minutes.
 # Run "vm-test.sh --help".
 
@@ -36,7 +38,7 @@ EARLY_STEP=5
 BOOT=1
 DEBUG=0
 INTERACTIVE=0         # --interactive: a window or VNC screen you can use, until the VM is closed
-DISPLAY_MODE=auto     # --display: auto, gtk, sdl or vnc
+DISPLAY_MODE=auto     # --display: auto, spice, gtk, sdl or vnc
 WIFI=0                # --wifi: a pretend WiFi chip in the VM, so the hotspot and phone strip come up
 REMOVE_WIFI=0         # --remove-wifi: only take the pretend WiFi chip out of --image's boot menu
 IMAGE=""              # --image: boot this finished stick image instead of making one
@@ -44,6 +46,7 @@ VNC_HOST=127.0.0.1
 MEM_MB=4096
 OVMF_CODE=${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}   # environment: tests only
 OVMF_VARS=${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS_4M.fd}
+REMOTE_VIEWER=${REMOTE_VIEWER:-remote-viewer}   # the SPICE window (apt virt-viewer); environment: tests only
 
 usage() {
     cat <<'EOF'
@@ -77,7 +80,13 @@ Options:
                    real laptop, until you close it (Shut down on its desktop, or close the window).
                    No screenshots. Opens a window where there is a desktop, else a VNC screen.
   --display D      With --interactive: auto (default: a window when DISPLAY or WAYLAND_DISPLAY is
-                   set, else VNC), gtk, sdl or vnc. VNC listens on this computer only (127.0.0.1,
+                   set, else VNC), spice, gtk, sdl or vnc. auto picks spice when remote-viewer
+                   (sudo apt install virt-viewer) and a QEMU with SPICE are there, else gtk, else
+                   sdl. Only spice shares the clipboard: copy text (or a picture) in the VM and
+                   paste it on your desktop, or the other way; a file dragged onto the window goes
+                   into the VM's Downloads folder (DEV A1 2026-12-19). Needs spice-vdagent in the
+                   build (phase2/packages-add.txt). Closing the SPICE window turns the VM off.
+                   VNC listens on this computer only (127.0.0.1,
                    port 5900 or the next free one); from another computer use an SSH tunnel.
   --wifi           Give the VM a pretend WiFi chip (Linux's mac80211_hwsim), so the Phase 3 hotspot
                    starts and the home page shows the phone strip, as on a laptop with WiFi. No
@@ -121,7 +130,7 @@ while [ $# -gt 0 ]; do
         *) usage >&2; die "unknown argument: $1" ;;
     esac
 done
-case "$DISPLAY_MODE" in auto|gtk|sdl|vnc) ;; *) die "--display must be auto, gtk, sdl or vnc" ;; esac
+case "$DISPLAY_MODE" in auto|spice|gtk|sdl|vnc) ;; *) die "--display must be auto, spice, gtk, sdl or vnc" ;; esac
 [ "$DISPLAY_MODE" = auto ] || [ "$INTERACTIVE" -eq 1 ] || die "--display goes with --interactive"
 [ "$REMOVE_WIFI" -eq 0 ] || [ -n "$IMAGE" ] || die "--remove-wifi goes with --image FILE"
 [ "$REMOVE_WIFI" -eq 0 ] || [ "$WIFI" -eq 0 ] || die "--remove-wifi and --wifi do not go together"
@@ -145,14 +154,25 @@ case "$FIRMWARE" in uefi|bios|both) ;; *) die "--firmware must be uefi, bios or 
 [ "$BOOT" -eq 0 ] || [ "$REMOVE_WIFI" -eq 1 ] || command -v qemu-system-x86_64 >/dev/null || die "missing qemu-system-x86_64 (apt install qemu-system-x86)"
 [ "$BOOT" -eq 0 ] || [ "$REMOVE_WIFI" -eq 1 ] || [ "$FIRMWARE" = bios ] || [ -f "$OVMF_CODE" ] || die "missing UEFI firmware $OVMF_CODE (apt install ovmf)"
 
-# The window or VNC screen for --interactive. Without a desktop (DISPLAY, WAYLAND_DISPLAY), or with a
-# QEMU built without GTK/SDL, it is VNC. Prints what it chose.
+# The window or VNC screen for --interactive. With a desktop: a SPICE window (shared clipboard) when
+# this QEMU has SPICE (it lists the spice-app display) and remote-viewer is installed, else GTK, else
+# SDL. Without a desktop (DISPLAY, WAYLAND_DISPLAY), or with a QEMU built without any window, it is
+# VNC. Prints what it chose.
 pick_display() {
-    local have
+    local have spice=0
     have=$(qemu-system-x86_64 -display help 2>/dev/null || true)
+    grep -qx spice-app <<<"$have" && command -v "$REMOTE_VIEWER" >/dev/null && spice=1
     if [ "$DISPLAY_MODE" = auto ]; then
         if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-            if grep -qx gtk <<<"$have"; then DISPLAY_MODE=gtk
+            if [ "$spice" -eq 0 ]; then
+                if grep -qx spice-app <<<"$have"; then
+                    note "    (no remote-viewer, so no shared clipboard: sudo apt install virt-viewer)"
+                else
+                    note "    (this QEMU has no SPICE, so no shared clipboard)"
+                fi
+            fi
+            if [ "$spice" -eq 1 ]; then DISPLAY_MODE=spice
+            elif grep -qx gtk <<<"$have"; then DISPLAY_MODE=gtk
             elif grep -qx sdl <<<"$have"; then DISPLAY_MODE=sdl
             else note "    (this QEMU has no GTK or SDL window; using VNC)"; DISPLAY_MODE=vnc
             fi
@@ -160,6 +180,10 @@ pick_display() {
             note "    (no desktop here: DISPLAY and WAYLAND_DISPLAY are not set; using VNC)"
             DISPLAY_MODE=vnc
         fi
+    elif [ "$DISPLAY_MODE" = spice ]; then
+        grep -qx spice-app <<<"$have" || die "this QEMU has no SPICE; try --display gtk"
+        command -v "$REMOTE_VIEWER" >/dev/null || die "missing remote-viewer (sudo apt install virt-viewer)"
+        [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || die "no desktop here (DISPLAY is not set); try --display vnc"
     elif [ "$DISPLAY_MODE" != vnc ]; then
         grep -qx "$DISPLAY_MODE" <<<"$have" || die "this QEMU cannot open a $DISPLAY_MODE window; try --display vnc"
         [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || die "no desktop here (DISPLAY is not set); try --display vnc"
@@ -308,7 +332,7 @@ fi   # [ -z "$IMAGE" ]
 # ---- boot --------------------------------------------------------------------------------------
 
 boot_vm() {  # boot_vm uefi|bios: boot the image once, screenshots shot-<firmware>-*.png
-    local fw="$1" firmware=() accel mon qemu_pid step_s i t elapsed times shot display=() n
+    local fw="$1" firmware=() accel mon qemu_pid viewer_pid step_s i t elapsed times shot display=() n spice
     if [ "$fw" = uefi ]; then
         note "==> Booting in QEMU with UEFI (OVMF), as a USB stick$([ "$INTERACTIVE" -eq 1 ] || echo "; screenshots in $VM/")"
         cp "$OVMF_VARS" "$VM/OVMF_VARS.fd"
@@ -327,6 +351,15 @@ boot_vm() {  # boot_vm uefi|bios: boot the image once, screenshots shot-<firmwar
     display=(-display none)
     if [ "$INTERACTIVE" -eq 1 ]; then
         case "$DISPLAY_MODE" in
+            spice)
+                # SPICE on a socket only this user can open (no network port), plus the channel that
+                # spice-vdagent in the VM uses for the clipboard and for files dragged onto the window.
+                spice="$VM/spice-$fw.sock"; rm -f "$spice"
+                display=(-display none -spice "unix=on,addr=$spice,disable-ticketing=on"
+                         -device virtio-serial-pci -chardev "spicevmc,id=vdagent,name=vdagent"
+                         -device "virtserialport,chardev=vdagent,name=com.redhat.spice.0")
+                note "    SPICE window (remote-viewer): copy and paste work between the VM and your desktop;"
+                note "    drag a file onto the window to put it in the VM's Downloads folder." ;;
             gtk) display=(-display "gtk,zoom-to-fit=on") ;;
             sdl) display=(-display sdl) ;;
             vnc) n=$(free_vnc); display=(-display none -vnc "$VNC_HOST:$n")
@@ -346,6 +379,23 @@ boot_vm() {  # boot_vm uefi|bios: boot the image once, screenshots shot-<firmwar
         -vga std "${display[@]}" -serial file:"$VM/serial-$fw.log" \
         -monitor unix:"$mon",server,nowait -no-reboot &
     qemu_pid=$!
+    if [ "$INTERACTIVE" -eq 1 ] && [ "$DISPLAY_MODE" = spice ]; then
+        for ((i = 0; i < 300; i++)); do   # up to 30 s for QEMU to open the socket
+            [ -e "$spice" ] || ! kill -0 "$qemu_pid" 2>/dev/null && break
+            sleep 0.1
+        done
+        if [ -e "$spice" ]; then
+            "$REMOTE_VIEWER" --title "Emergency info VM ($fw)" "spice+unix://$spice" &
+            viewer_pid=$!
+            # Whichever ends first ends the other: closing the window turns the VM off (as the GTK
+            # window does), and Shut down in the VM closes the window.
+            while kill -0 "$qemu_pid" 2>/dev/null && kill -0 "$viewer_pid" 2>/dev/null; do sleep 1; done
+            kill "$qemu_pid" "$viewer_pid" 2>/dev/null || true
+            wait "$viewer_pid" 2>/dev/null || true
+        else
+            note "    QEMU did not open the SPICE socket $spice"
+        fi
+    fi
     if [ "$INTERACTIVE" -eq 1 ]; then
         wait "$qemu_pid" || true
         note "    The VM was closed."

@@ -1039,7 +1039,7 @@ SYNOPSIS
     sudo phase2/vm-test.sh --root DIR [--out DIR] [--size GB] [--firmware uefi|bios|both]
                            [--no-bios] [--content DIR] [--wait S] [--menu-wait S]
                            [--early S] [--no-boot] [--debug] [--wifi]
-                           [--interactive [--display auto|gtk|sdl|vnc]]
+                           [--interactive [--display auto|spice|gtk|sdl|vnc]]
     phase2/vm-test.sh --image FILE --interactive [--firmware uefi|bios] [--display D]
                       [--wifi]
     phase2/vm-test.sh --image FILE --remove-wifi
@@ -1065,7 +1065,12 @@ OPTIONS
     --interactive    Open the VM to use with mouse and keyboard until you close it (Shut
                      down on its desktop). No screenshots.
     --display D      With --interactive: auto (a window when DISPLAY or WAYLAND_DISPLAY is
-                     set, else VNC), gtk, sdl or vnc. VNC listens on 127.0.0.1 only, port
+                     set, else VNC), spice, gtk, sdl or vnc. auto picks spice when
+                     remote-viewer (apt virt-viewer) and a QEMU with SPICE are there. Only
+                     spice shares the clipboard with your desktop (copy a bug's text out of
+                     the VM) and takes files dragged onto the window (into the VM's
+                     Downloads folder); it needs spice-vdagent in the build. Closing the
+                     SPICE window turns the VM off. VNC listens on 127.0.0.1 only, port
                      5900 or the next free one.
     --wifi           A pretend WiFi chip (mac80211_hwsim), so the hotspot starts and the
                      home page shows the phone strip. With --image it changes FILE's boot
@@ -1078,6 +1083,7 @@ OPTIONS
 ENVIRONMENT
     INFO_PREPPER_ROOT, INFO_PREPPER_OUT   as for build-mint.sh.
     DISPLAY, WAYLAND_DISPLAY              pick a window over VNC with --display auto.
+    REMOTE_VIEWER                         tests only: the SPICE viewer to run.
 
 FILES
     <out>/phase2/vm/drive.img, shot-*.png, serial-*.log
