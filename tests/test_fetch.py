@@ -452,6 +452,36 @@ class FetchTest(unittest.TestCase):
         self.assertIn("0 problems, 1 dead links on source sites", text)
         self.assertRegex(text, r"t-midw \| en_midw_2026_bm\.pdf \| http")
 
+    def test_failed_lookup_uses_last_files_of_an_into_folder(self):
+        """DEV 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 from home and stopped make-stick at
+        step 3, though APPA_Map.pdf from the last download was in the store. An `into:` entry whose files are in
+        the item's last set is a NOTE and stays linked; an entry that never got its files still fails."""
+        self.put("a/index.html", '<a href="/a/one.pdf">1</a>')
+        self.put("a/one.pdf", PDF)
+        self.put("b/index.html", '<a href="/b/two.pdf">2</a>')
+        self.put("b/two.pdf", PDF)
+        self.item("t-np", [{"crawl": f"{self.base}/a/", "pattern": r"one\.pdf$", "into": "aa"},
+                           {"crawl": f"{self.base}/b/", "pattern": r"two\.pdf$", "into": "bb"}],
+                  dest="02-maps/parks/")
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        (self.www / "b" / "index.html").unlink()          # the site's page is gone for a while
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("FAIL t-np", out)
+        self.assertIn("NOTE t-np:", out)
+        self.assertIn("using the 1 file(s) of bb/ from the last download", out)
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(self.content("02-maps/parks/bb/two.pdf").is_symlink())
+        self.assertTrue(self.content("02-maps/parks/aa/one.pdf").is_symlink())
+        # a new entry whose page fails never had files: still a failure
+        self.item("t-np2", [{"crawl": f"{self.base}/gone/", "pattern": r"x\.pdf$", "into": "cc"}],
+                  dest="02-maps/parks2/")
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL t-np2", out)
+
     def test_crawl_folders_exclude_and_new_edition(self):
         for name in ("en_wtnd_2025/en_wtnd_2025_01.pdf", "en_wtnd_2025/en_wtnd_2025_02.pdf",
                      "en_dvc_2025/en_dvc_2025_01.pdf", "en_cgeh_2012/en_cgeh_2012_01.pdf"):
