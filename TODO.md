@@ -123,10 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **Portugal travel advice PDF is complete** (a minute). The Portugal items are downloaded and their real
-      sizes are in the manifest (2026-12-20). Still to check: open
-      `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf` (408 KB); every section
-      (safety, health, getting help) should be there, not just the first page. Say if any is missing.
 - [ ] **PDF titles, covers and folded lists** (DEV A1 2026-12-19). `download` re-reads the Hesperian and gov.uk
       pages for the chapter names (nothing is downloaded again); `link` draws the first-page pictures, once per PDF
       (a few minutes the first time **[GUESS]**); `index` rebuilds the PDF search with the new names.
