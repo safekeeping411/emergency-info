@@ -64,13 +64,36 @@ only for the final good run. The tests below that write a real stick say so in t
          how much differed; write down its time.
       4. Send back the notes and `"$INFO_PREPPER_ROOT"/work/make-stick/progress.log` (every step's time is in
          it, which also gives the real copy, build and write times the docs still guess).
-- [ ] **Rootless build, real stick** (long). `--practice --container` worked (DEV, 2026-12-15); the real stick is
-      still to do. When it passes, a session makes `--container` the default (see Build work).
-      1. Plug in the stick and check that you may write it without sudo: `getfacl /dev/sdX` should list your
-         user name (find sdX with `lsblk -d -o NAME,SIZE,MODEL,TRAN`). If not: log out and back in once.
-      2. `./make-stick.py --profile usb64 --container` (no password should be asked).
-      3. Send back `tail -n 60 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`, and say whether the screen
-         was locked during step 10 (the write may need you logged in at the desktop **[GUESS]**).
+- [ ] **Rootless build, real stick** (long: hours; it erases the stick). `--practice --container` worked
+      (DEV, 2026-12-15) and an overnight practice run with the screen locked worked too, but a practice run never
+      writes a stick. This test proves the three things only a real stick shows: you may write the stick without
+      sudo, no password is asked anywhere, and step 10 (the write) still finishes with the screen locked. When it
+      passes, a session makes `--container` the default (see Build work). Any stick and profile will do; a 64 GB
+      stick with `usb64` is the quickest. (To clear "Practice image to real stick" below in the same sitting, use
+      the usb512 stick and its practice image there instead, adding `--container` to its step 3.)
+      1. With the stick unplugged, then plugged in, list the drives; the new line is the stick (sdX):
+         ```
+         lsblk -d -o NAME,SIZE,TRAN,MODEL,SERIAL
+         ```
+      2. Check that you may write it without sudo. Your user name must be on a `user:` line:
+         ```
+         getfacl /dev/sdX
+         ```
+         Not there: run `bash setup-dev.sh --install --with rootless` once (it adds the udev rule), log out and back
+         in, then try again.
+      3. Run the build as yourself, with no sudo in front:
+         ```
+         ./make-stick.py --profile usb64 --container
+         ```
+         Answer its questions (pick the stick from step 1). Write down whether it asked for a password: it should
+         not.
+      4. When the screen shows `=== Step 10 of 11: Write the image to the drive ===` (the progress log, which you
+         can follow with `tail -f "$INFO_PREPPER_ROOT"/work/make-stick/progress.log` in a second terminal, shows
+         `=== step 10 of 11 (Write the image to the drive)`), lock the screen and walk away. The write may need you to be the active desktop user **[GUESS]**; this finds out.
+      5. When it ends, send back whether a password was asked, that you locked the screen during step 10, and:
+         ```
+         tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log
+         ```
 - [ ] **Practice image to real stick** (long: one practice run, then the write to the stick). A practice
       image made at the stick's exact size is the one the real run writes, so the real run copies only what
       changed since the practice run (PR "write the practice image to the stick").
