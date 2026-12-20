@@ -123,34 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **Archive a drive image and restore it to a stick** (DEV 2026-12-15; about 4-6 hours, mostly unattended).
-      Needs zstd (`sudo apt install zstd`), an archive folder with room (a usb512 image packs to roughly its
-      content size, about 350 GB [GUESS]) and a spare stick of the same class. Do not start it while a
-      make-stick run is going: pack refuses then.
-      Use the usb512 practice image you already have, after its make-stick run passed (a stick-size image fits
-      only sticks at least that big, and pack says so; `./make-stick.py --profile usb512 --practice --size
-      standard` makes one that fits any "512 GB" stick, but it replaces the kept practice image).
-      1. Pack it (about 1-2 hours on a hard disk [GUESS]); put your archive folder in place of the path:
-         ```
-         mkdir -p /media/$USER/ARCHIVE/emergency-info
-         python3 usb/archive_image.py pack "$OUT"/work/make-stick/practice-usb512.img --to /media/$USER/ARCHIVE/emergency-info
-         ```
-         Write down the time, the number of chunks and the size on the "Done" line.
-      2. Check the archive as a later reader would (about 30-60 minutes):
-         ```
-         A=$(ls -d /media/$USER/ARCHIVE/emergency-info/usb512-* | tail -n 1); echo "$A"
-         python3 "$A"/restore.py verify --full
-         ```
-         Write down whether it ends with "unpack to the image (SHA-256 matches)".
-      3. Write the stick straight from the chunks, with no .img file in between (about 2-3 hours; it erases the
-         stick). Run the lsblk once with the stick unplugged and once plugged in; the new line is the stick:
-         ```
-         lsblk -d -o NAME,SIZE,TRAN,MODEL,SERIAL
-         sudo python3 "$A"/restore.py restore --write /dev/sdX
-         ```
-         Write down the stick's size, the time and whether it ended with "The stick holds exactly the image".
-      4. Boot a laptop from that stick and check the home page, a map and a Wikipedia page open. Send back the
-         notes from steps 1-4.
 - [ ] **Browse Wikisource, first real download** (about 15 minutes: 320 MB of Wikimedia dumps, then about
       10 minutes reading them). The progress log shows each pass (`fetch: Wikisource category lists: ...`).
       1. Download, then index one profile:
