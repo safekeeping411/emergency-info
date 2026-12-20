@@ -63,8 +63,7 @@ only for the final good run. The tests below that write a real stick say so in t
       writes a stick. This test proves the three things only a real stick shows: you may write the stick without
       sudo, no password is asked anywhere, and step 10 (the write) still finishes with the screen locked. When it
       passes, a session makes `--container` the default (see Build work). Any stick and profile will do; a 64 GB
-      stick with `usb64` is the quickest. (To clear "Practice image to real stick" below in the same sitting, use
-      the usb512 stick and its practice image there instead, adding `--container` to its step 3.)
+      stick with `usb64` is the quickest.
       1. With the stick unplugged, then plugged in, list the drives; the new line is the stick (sdX):
          ```
          lsblk -d -o NAME,SIZE,TRAN,MODEL,SERIAL
@@ -87,28 +86,6 @@ only for the final good run. The tests below that write a real stick say so in t
       5. When it ends, send back whether a password was asked, that you locked the screen during step 10, and:
          ```
          tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log
-         ```
-- [ ] **Practice image to real stick** (long: one practice run, then the write to the stick). A practice
-      image made at the stick's exact size is the one the real run writes, so the real run copies only what
-      changed since the practice run (PR "write the practice image to the stick").
-      1. Plug in the stick you will use. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
-      2. Practice at its exact size (it only reads the stick's size; nothing is written to it):
-         ```
-         ./make-stick.py --profile usb512 --practice --size /dev/sdX --container
-         ```
-         Step 6 should say "exactly the size of sdX (... bytes; nothing is written to it)". Write down the
-         time of step 7. Later practice runs keep that size without `--size`.
-      3. When you are happy with it, the real run on the same stick:
-         ```
-         ./make-stick.py --profile usb512 --container
-         ```
-         Step 6 should say "It is your practice image", step 7 should copy almost nothing, and step 10 writes the
-         stick. Write down the times of steps 7, 9 and 10.
-      4. Send back the notes, `tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`, and the copy
-         speed lines from step 2's practice run (the index now gives way to the copy on a hard disk; it ran at
-         10.7 MB/s before):
-         ```
-         grep -E "MB/s of new data|computer: load" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 40
          ```
 - [ ] **Fake-drive check on a real stick** (about 1 minute; new in the fake-stick PR). It writes about 30 spots
       of 1 MiB and puts back what was there, so the stick's content is unchanged.
