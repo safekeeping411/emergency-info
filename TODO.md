@@ -90,16 +90,22 @@ only for the final good run. The tests below that write a real stick say so in t
 - [ ] **Fake-drive check on a real stick** (about 1 minute; new in the fake-stick PR). It writes about 30 spots
       of 1 MiB and puts back what was there, so the stick's content is unchanged.
       1. Plug in a stick you can spare. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
-      2. Run the check by itself (type `/dev/sdX` when it asks):
+      2. The desktop mounts its partitions by itself. Unmount them all, but do not Eject in the file manager:
+         that powers the stick off and /dev/sdX disappears until you plug it in again (DEV, 2026-12-20). A "not
+         mounted" message for some partitions is fine:
+         ```
+         for p in /dev/sdX?*; do udisksctl unmount -b "$p"; done
+         ```
+      3. Run the check by itself (type `/dev/sdX` when it asks):
          ```
          cd ~/emergency-info && sudo venv/bin/python usb/probe_drive.py --yes /dev/sdX
          ```
          It should end with `OK: /dev/sdX kept all NN test spots`. Write down how many seconds it took.
-      3. If the stick had files on it, check they still open.
-      4. On the next real run (`./make-stick.py --profile <profile> --container`), right after you type the
+      4. If the stick had files on it, check they still open.
+      5. On the next real run (`./make-stick.py --profile <profile> --container`), right after you type the
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
-      5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
-         step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
+      6. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
+         step 3 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
 
 ## DEV: tests on a laptop booted from the stick
 

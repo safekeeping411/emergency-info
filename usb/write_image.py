@@ -180,8 +180,9 @@ def check_device(dev, allow_loop):
             base = os.path.basename(src)
             if src.startswith("/dev/") and (base == name or (base.startswith(name) and
                                                               base[len(name):].lstrip("p").isdigit())):
-                raise Refused(f"{src} is mounted at {line.split()[1]}. Unmount it (or eject it in the file "
-                              "manager without unplugging) and try again.")
+                raise Refused(f"{src} is mounted at {line.split()[1]}. Unmount it without ejecting the stick "
+                              f"(Eject powers it off, and it is gone until you plug it in again): "
+                              f"udisksctl unmount -b {src}, then try again.")
     return name
 
 

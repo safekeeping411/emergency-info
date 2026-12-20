@@ -226,6 +226,28 @@ class Command(unittest.TestCase):
         self.assertIn("is not a drive (block device)", out)
         self.assertEqual(target.read_bytes(), bytes(MIB))
 
+    def test_mounted_message_says_unmount_not_eject(self):
+        """DEV 2026-12-20: "eject it in the file manager" powered the stick off, so /dev/sdf was gone. The refusal
+        names the udisksctl unmount command for the mounted partition and warns that Eject removes the stick."""
+        from unittest import mock
+        real_open = open
+        fake_stat = os.stat_result((0o060660, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+
+        def fake_open(path, *a, **k):
+            if path == "/proc/self/mounts":
+                return io.StringIO("/dev/loop7p3 /media/u/prepper_live ext4 rw 0 0\n")
+            return real_open(path, *a, **k)
+        with mock.patch.object(wi.os, "stat", return_value=fake_stat), \
+                mock.patch.object(wi.os.path, "realpath", side_effect=lambda p: p), \
+                mock.patch.object(wi.os.path, "exists", return_value=False), \
+                mock.patch("builtins.open", side_effect=fake_open):
+            with self.assertRaises(wi.Refused) as cm:
+                wi.check_device("/dev/loop7", allow_loop=True)
+        msg = str(cm.exception)
+        self.assertIn("udisksctl unmount -b /dev/loop7p3", msg)
+        self.assertIn("without ejecting", msg)
+        self.assertNotIn("eject it in the file manager", msg)
+
     def test_partition_and_internal_disk_rules(self):
         """check_device refuses partitions and internal disks (of whatever this machine has)."""
         checked = 0
