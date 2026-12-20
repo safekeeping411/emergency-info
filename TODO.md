@@ -123,26 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **House numbers for CT, DE, MD, MA, NH and VT, first build** (about 20 minutes: 0.28 GB to download, then
-      a rebuild of all ten states, about 12 minutes **[GUESS]**). The house-number folder already in your store
-      is built again by itself, because its list of sources changed.
-      1. Download and build (leave it running):
-         ```
-         python3 content/stage.py download --profile all --only map-house-numbers 2>&1 | tee ~/house-numbers.log
-         ```
-      2. Check the log. The first line for the item should say `in store, build again (new sources: ...)`, and
-         every source should have a count of addresses. There should be no `WARNING` line (a WARNING means
-         OpenAddresses' newest run of that source has no house numbers, as Delaware's statewide file does now):
-         ```
-         grep -E "build again|addresses|WARNING" ~/house-numbers.log
-         ```
-      3. Write down the size and the states:
-         ```
-         du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/
-         python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['states'], d['count'])" "$INFO_PREPPER_ROOT"/downloads/map-house-numbers/house-numbers/index.json
-         ```
-      4. Send back the output of steps 2 and 3. A session puts the real size in the manifest (guessed at 385 MB)
-         and re-checks usb512's 20% free (1.7 GB above the line with the guess).
 - [ ] **Archive a drive image and restore it to a stick** (DEV 2026-12-15; about 4-6 hours, mostly unattended).
       Needs zstd (`sudo apt install zstd`), an archive folder with room (a usb512 image packs to roughly its
       content size, about 350 GB [GUESS]) and a spare stick of the same class. Do not start it while a

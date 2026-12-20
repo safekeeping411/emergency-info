@@ -1021,9 +1021,8 @@ items:
     license_status: ambiguous
     permission: "Public address lists from the state and county GIS offices, gathered by OpenAddresses (openaddresses.io); fine for a household copy, ask the state or county GIS office before sharing it."
     guess: [licence of the sources that state none]
-    # 251 MB measured on DEV's workstation 2026-12-15 for NJ PA NY ME (16.0 M addresses, about 15.7 bytes
-    # each); the six new states add 8.5 M addresses, about 135 MB at the same rate [GUESS until rebuilt];
-    # Portugal about 3.8 M addresses, about 60 MB [GUESS].
+    # 251 MB measured on DEV's workstation 2026-12-15 for NJ PA NY ME (16.0 M addresses). Rebuilt with all ten
+    # states and Portugal (index.json, DEV 2026-12-20): 28,638,058 addresses, about 14.4 bytes each.
     size_mb: 414   # measured on DEV's workstation 2026-12-20 (5090 files, 413,767,429 bytes)
     size_guess: false
     dest: 02-maps/
