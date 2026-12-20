@@ -189,8 +189,8 @@ buffered about 1 km for counties and NJ and 5 km for the Northeast, then simplif
   program once: download the Linux x86_64 file from https://github.com/protomaps/go-pmtiles/releases,
   unpack it and put `pmtiles` in `~/.local/bin`. Without it, the map items fail with that instruction.
 - **Being a good guest:** every request first uses the honest User-Agent `offline-library-builder/1.0 (personal
-  use)` (everyspec.com refuses curl's default one). A site that refuses it (403, 429 or 503) is asked once
-  more the way a browser asks (DEV, 2026-12-07): only if its robots.txt allows the page, after a 5-second
+  use)` (everyspec.com refuses curl's default one). A site that refuses it (403, 429 or 503; 500 too since
+  DEV A1 2026-12-20, nps.gov) is asked once more the way a browser asks (DEV, 2026-12-07): only if its robots.txt allows the page, after a 5-second
   pause, within the per-site limit, with a browser User-Agent (still ending in our name), Accept and
   Referer headers and cookies; a JavaScript check page ("Just a moment...") is read with headless Chrome.
   Nothing logs in, fills a form, answers a CAPTCHA or gets past a paywall. Still refused: that file becomes

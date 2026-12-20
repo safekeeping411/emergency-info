@@ -44,7 +44,7 @@ Entry kinds (one key names the kind; see content/README.md, "Scripted fetchers")
                                  NAME, default house-numbers). Source files wait in <root>/work/openaddresses/.
 
 Every fetcher only reads public pages and files; none logs in, fills forms or solves a CAPTCHA. Requests
-first use the honest User-Agent. A site that refuses it (403, 429, 503) gets one site-friendly retry,
+first use the honest User-Agent. A site that refuses it (403, 429, 500, 503) gets one site-friendly retry,
 as a browser would ask (DEV, 2026-12-07; see `polite_text`/`polite_download`): only where robots.txt
 allows it, after a pause, within the per-site limit, with a browser User-Agent, Accept and Referer
 headers and a cookie jar; a page that answers with a JavaScript check is read once with headless Chrome.
@@ -101,7 +101,7 @@ KOLIBRI_IMAGE = ("ghcr.io/openzim/kolibri:1.2.1@sha256:"
 # The browser string still ends with our own name, so a site owner can see who is asking.
 BROWSER_USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                       "Chrome/131.0.0.0 Safari/537.36 offline-library-builder/1.0")
-REFUSED_STATUS = (403, 429, 503)       # answers worth one polite retry
+REFUSED_STATUS = (403, 429, 500, 503)  # answers worth one polite retry (500: DEV A1 2026-12-20, nps.gov)
 POLITE_WAIT = 5                        # seconds to wait before that retry
 PRINTERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge")
 # Headless Chrome on a Linux desktop asks the desktop's keyring for a password store, which can pop up an
@@ -681,7 +681,7 @@ def describe_reply(status, ctype, body):
 
 def tnm_query(url, save_to=None):
     """One page of The National Map API. Retries with growing waits (TNM_RETRY_WAITS); a refusal
-    (403/429/503) gets the one site-friendly retry. Raises with what the API actually sent, and saves the
+    (403/429/500/503) gets the one site-friendly retry. Raises with what the API actually sent, and saves the
     last reply in the folder save_to (if given)."""
     err, status, headers, body = None, None, "", ""
     for n in range(len(TNM_RETRY_WAITS) + 1):

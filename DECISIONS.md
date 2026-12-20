@@ -258,6 +258,11 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Content (manifest)
 
+- **[DEV]** 2026-12-20 (Q1, A1): an HTTP 500 gets the same one site-friendly, browser-like retry as 403, 429 and
+  503 (`fetch.REFUSED_STATUS`). Reason: nps.gov's Appalachian Trail maps page answered 500 to this program at
+  DEV's home but opened in a browser, and stopped make-stick at step 3 twice. Same PR: a failed look-up of an
+  `into:` entry whose files from the last download are still in the store is a NOTE, not a stop. Rejected:
+  leaving 500 as a plain failure. PR: #32.
 - **[DEV]** 2026-12-16: the FDA medicine labels book (`med-fda-drug-labels`) is 28 MB in the manifest, as the
   booted usb512 practice image showed, not the 300 MB guess (every profile 0.27 GB smaller). Whether 28 MB is the
   whole book is a TODO check. PR: this thread's VM-check polish PR.

@@ -59,6 +59,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # "jscheck" sites answer every program with a JavaScript check page (only headless Chrome gets past).
         if ("picky" in path.parts or "private" in path.parts) and "Mozilla" not in self.headers.get("User-Agent", ""):
             return self.send_error(403)
+        # "fussy" sites answer 500 to programs but serve a browser (nps.gov at DEV's home, 2026-12-20)
+        if "fussy" in path.parts and "Mozilla" not in self.headers.get("User-Agent", ""):
+            return self.send_error(500)
         if "jscheck" in path.parts:
             body = b"<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>"
             self.send_response(403)
@@ -1004,6 +1007,18 @@ class FetchTest(unittest.TestCase):
         self.assertIn("asking once more the way a browser does", out)
         self.assertIn("browser-like retry: robots.txt asks programs not to fetch it", out)
         self.assertFalse(self.store("t-picky", "x.pdf").exists())
+
+    def test_server_error_500_gets_the_browser_like_retry_too(self):
+        """DEV A1 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 to this program at DEV's home but
+        opened in a browser; a 500 gets the same one site-friendly retry as 403, 429 and 503."""
+        self.put("fussy/maps.htm", '<a href="/upload/APPA_Map.pdf">Map</a>')
+        self.put("upload/APPA_Map.pdf", PDF)       # the file itself is served (curl retries a 500 for a minute)
+        self.item("t-fussy", [{"crawl": f"{self.base}/fussy/maps.htm", "pattern": r"/APPA_Map\.pdf$",
+                               "into": "appa"}], dest="02-maps/parks/")
+        with mock.patch.object(fetch, "POLITE_WAIT", 0):
+            rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.store("t-fussy", "appa", "APPA_Map.pdf").read_bytes(), PDF)
 
     def test_javascript_check_page_is_read_with_headless_chrome(self):
         self.put("jscheck/index.html", "never served")
