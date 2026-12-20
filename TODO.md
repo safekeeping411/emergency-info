@@ -123,16 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **PDF titles, covers and folded lists** (DEV A1 2026-12-19). `download` re-reads the Hesperian and gov.uk
-      pages for the chapter names (nothing is downloaded again); `link` draws the first-page pictures, once per PDF
-      (a few minutes the first time **[GUESS]**); `index` rebuilds the PDF search with the new names.
-      ```
-      python3 content/stage.py download --profile usb512 && python3 content/stage.py index --profile usb512
-      ```
-      Then on the Medical page: "A Book for Midwives" shows "Chapter 1: Words to midwives" and so on in book
-      order, folded under its heading; "More Hesperian health books / Disabled Village Children" instead of
-      "en dvc 2025"; each row has a small cover. Send back any PDF still shown by its file name.
-
 ## DEV: tests on a laptop booted from the stick
 
 Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi hotspot (`Emergency-Info`).
