@@ -2946,9 +2946,9 @@ items:
             - "Economics/Economics & Personal Finance (VA)"
     license: CC BY-NC-SA 3.0 US (videos); exercises under Khan Academy's permission for Kolibri
     license_status: free
-    guess: [size, license]
-    size_mb: 19600
-    size_guess: true
+    guess: [license]
+    size_mb: 19190   # measured on DEV's workstation 2026-12-20 (du of downloads/wiki-kids-khan-household: 18301 MiB)
+    size_guess: false
     dest: 05-wikipedia/
     viewer: kiwix
     sha256: ""
@@ -2974,8 +2974,8 @@ items:
       Frozen at March 2023. Biggest usb512 addition; first to drop if usb512 runs short of space.
       Re-checked 2026-12-15 (DEV A10): still no current build (the Kiwix catalog lists no wikiHow), the
       archive file is still there at 51,256,446,526 bytes, and usb512 keeps 89.4 GB of 438 GB free (20%)
-      with the real map sizes. The fit is at the 20% line, so a bigger Khan Academy pick (19.6 GB, a guess)
-      would push WikiHow off.
+      with the real map sizes. The real Khan Academy pick (19.2 GB, measured 2026-12-20) came in under the
+      19.6 GB guess, so WikiHow stays.
 
 # ---------------------------------------------------------------------------------------------
 # 7. USB1TB ADDITIONS  (DEV A1, 2026-12-06: the thread's pick in research/usb1tb-sources.md: the rest of

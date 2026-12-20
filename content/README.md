@@ -585,10 +585,10 @@ on usb256, plus full English Wiktionary (14.8 GB), Wikiquote and Wikispecies wit
 (6.7 GB), 9 Project Gutenberg classes (agriculture, technology, medicine, science, military, naval,
 geography and recreation, education, children's fiction; 50.4 GB), 12 more Stack Exchange sites (6.2 GB),
 a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; TED-Ed and Book Dash moved to
-usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.6 GB **[GUESS]**, see
+usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.2 GB, measured 2026-12-20, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.4 GB, 88.6 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.0 GB, 89.0 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16, real Khan Academy size 2026-12-20).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
@@ -618,6 +618,9 @@ Output of `totals.py` (GB):
 
 Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
 Portugal's.
+
+(Updated 2026-12-20, DEV: the Khan Academy household pick is 19.2 GB on DEV's workstation (18,301 MiB), not
+the 19.6 GB guessed: -0.4 GB on usb512, now 349.0 GB (20% free), so WikiHow stays. Other profiles unchanged.)
 
 (Updated 2026-12-16, DEV: the medicine labels book is 28 MB on DEV's first real build, not the 300 MB guessed:
 -0.27 GB on every profile. usb64 is now 43.2 GB (20% free), usb128 73.0 GB (21%), usb256 190.1 GB (13%), usb512
