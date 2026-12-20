@@ -143,18 +143,6 @@ only for the final good run. The tests below that write a real stick say so in t
          ```
       4. Send back the output of steps 2 and 3. A session puts the real size in the manifest (guessed at 385 MB)
          and re-checks usb512's 20% free (1.7 GB above the line with the guess).
-- [ ] **Kids page on your usb512 staging folder** (about 5 minutes, no stick needed). The home page has a new
-      Kids card (usb512 and usb1tb) that opens one page with the children's books.
-      1. Start the test container on the staged content:
-         ```
-         bash phase2/test-container.sh --content "$INFO_PREPPER_ROOT"/staging/usb512/info_partition
-         ```
-      2. Open the address it prints (http://127.0.0.1:8088/). The Kids card should be last in "By topic" and say
-         "6 books" on usb512 (Vikidia, Prunelle, Khan Academy household pick, TED kids, PhET, K-12 LibreTexts;
-         usb1tb adds Book Dash and TED-Ed) **[GUESS: the count is from the manifest, not a real build]**.
-      3. Open it. Write down any book you want added (for example Project Gutenberg "Fiction and children's
-         books", left out because it is mostly grown-up fiction) or taken off, and any wording to change.
-      4. Stop the container: `bash phase2/test-container.sh --stop`.
 - [ ] **Archive a drive image and restore it to a stick** (DEV 2026-12-15; about 4-6 hours, mostly unattended).
       Needs zstd (`sudo apt install zstd`), an archive folder with room (a usb512 image packs to roughly its
       content size, about 350 GB [GUESS]) and a spare stick of the same class. Do not start it while a
@@ -321,6 +309,10 @@ Work a session can do without new decisions from DEV.
       name the old path.
 - [ ] `make-stick.py --practice --size standard` replaces the kept stick-size practice image (one practice image
       per profile). If DEV archives often, keep the standard one as its own file (`practice-<profile>-standard.img`).
+- [ ] ePub books download instead of opening in the browser (DEV, Kids page test on usb512, 2026-12-20; PDFs open
+      fine). Firefox has no ePub viewer, so a book in ePub needs an offline reader page served by nginx (for
+      example foliate-js or epub.js copied in, no CDN) that the links open instead **[GUESS: which books on the
+      Kids page offer ePub is not known yet]**.
 
 ## Ideas and later
 
