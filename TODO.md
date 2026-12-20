@@ -123,6 +123,7 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
+
 ## DEV: tests on a laptop booted from the stick
 
 Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi hotspot (`Emergency-Info`).
