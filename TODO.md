@@ -37,12 +37,6 @@ only for the final good run. The tests below that write a real stick say so in t
          `~/totals-real.txt`. A session then fixes `PDF_TEXT_RATIO` in content/totals.py and replaces the
          [GUESS]es in content/README.md and docs/search-recommendation.md. If usb1tb (every US street) takes
          too long, it drops to Northeast + Southeast + Midwest.
-- [ ] **Old sticks with an extra "writable" partition** (minutes per stick). Sticks booted before the
-      `nopersistent` fix (2026-12-13) got a partition at the end that saved changes between boots.
-      1. Plug in the stick and find its name (the size tells you which): `lsblk -d -o NAME,SIZE,MODEL,TRAN`
-      2. `sudo sgdisk -p /dev/sdX` (your stick's name for sdX). Only partitions 1-4 listed: nothing to do.
-      3. A partition 5 (4 with `--no-bios`): `sudo phase2/write-tail.sh --yes --replace /dev/sdX` removes it.
-      4. Boot it twice, then run step 2 again: it should still list only 1-4.
 - [ ] **Bigger sticks, real stick** (long: hours per stick). 512 GB worked completely (DEV, 2026-12-15). Still
       to do: the 1 TB stick, which had trouble, and 128 GB and 256 GB sticks when you have them.
       1. Plug in the stick and run (pick the profile for its size: `usb128`, `usb256` or `usb1tb`):

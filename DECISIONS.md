@@ -127,6 +127,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   SPICE also takes files dragged in. `spice-vdagent` goes into `phase2/packages-add.txt`, so every build has it
   (Q2, A1 - A); it is idle on a laptop. [GUESS: about 0.2 MB, and it does nothing without the VM's SPICE channel.]
   Rejected: clipboard on VNC only (B), SPICE plus VNC clipboard (C), spice-vdagent only in VM test builds. PR: this one.
+- **[DEV]** 2026-12-20: no clean-up of the extra "writable" partition on sticks booted before the `nopersistent`
+  fix (2026-12-13). Reason: every stick handed out is rewritten with the current build, and a make-stick write
+  replaces the whole partition table. Rejected: checking and fixing each old stick with `write-tail.sh --replace`.
+  PR: #32.
 
 ## Look (boot splash, home page, browser)
 
