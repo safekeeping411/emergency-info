@@ -588,13 +588,13 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.2 GB, measured 2026-12-20, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.1 GB, 89.9 GB (21%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16, real Khan Academy and NJ topo sizes 2026-12-20).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **347.9 GB, 90.1 GB (21%) free** for growth (real map sizes 2026-12-15; real Khan Academy, NJ topo, Portugal and small-item sizes 2026-12-20).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
-Learning Self-Reliance video (4.0 GB). 181 items, **700.9 GB, 216.1 GB (24%) free** (real map sizes 2026-12-15, Portugal estimated 2026-12-16). Research: project files
+Learning Self-Reliance video (4.0 GB). 181 items, **699.8 GB, 217.2 GB (24%) free** (real map sizes 2026-12-15; real Portugal and other sizes 2026-12-20). Research: project files
 `research/usb1tb-sources.md`.
 
 usb64 is usb128 without the English top 1 million Wikipedia: every medical, map, repair and food item
@@ -616,8 +616,14 @@ Output of `totals.py` (GB):
 | **Total** | **43.5** | 44.9 | 27.6 | **73.3** | 141.3 | 48.3 | **190.4** |
 | **Free of usable** | **10.5 (19%)** | | | **19.7 (21%)** | | | **28.6 (13%)** |
 
-Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
-Portugal's.
+Map sizes are real since 2026-12-15 (measured in DEV's build folder; Portugal's since 2026-12-20), except the
+Southeast street map.
+
+(Updated 2026-12-20, DEV's workstation: the real store sizes of 30 items that were guesses (Hesperian books,
+Portugal street map 588 MB and terrain 252 MB, house numbers 414 MB, phrasebooks, UMaine prints, police
+checklists and the other small PDFs) are in the manifest. Still guessed: the Southeast street map (not downloaded)
+and Wikisource browse (its browse files are made by `index`). usb64 is now 43.1 GB (20% free), usb128 72.9 GB
+(22%), usb256 189.0 GB (14%), usb512 347.9 GB (21%), usb1tb 699.8 GB (24%).)
 
 (Updated 2026-12-20, DEV's workstation: the Khan Academy household pick is 19.2 GB (18,301 MiB), not the
 19.6 GB guessed (-0.4 GB on usb512, so WikiHow stays). The New Jersey topo folder held 26 older quad editions

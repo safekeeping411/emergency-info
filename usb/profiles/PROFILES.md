@@ -28,14 +28,14 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 | Number of items | 107 | 109 | 107 | 140 | 181 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
 | Medical help (`01-medical`) | 6.2 | 6.2 | 6.2 | 8.0 | 8.0 |
-| Maps (`02-maps`) | 9.8 | 14.7 | 26.7 | 26.7 | 26.7 |
+| Maps (`02-maps`) | 9.7 | 14.7 | 26.7 | 26.7 | 26.7 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
-| Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.7 |
+| Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.6 |
 | Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 215.6 | 555.3 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **43.2** | **73.0** | **189.1** | **348.1** | **699.9** |
-| **Free** | **10.8 (20%)** | **20.0 (21%)** | **29.9 (14%)** | **89.9 (21%)** | **217.1 (24%)** |
+| **Used** | **43.1** | **72.9** | **189.0** | **347.9** | **699.8** |
+| **Free** | **10.9 (20%)** | **20.1 (22%)** | **30.0 (14%)** | **90.1 (21%)** | **217.2 (24%)** |
 
 </div>
 
@@ -47,7 +47,7 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 
 |Drive|Adds|Takes out (replaced by a bigger version)|Change|
 |:-----------|:-----------------------------------------------|:-------------------------|---------:|
-| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search (~445 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
+| **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search (414 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
 | **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (17.3 GB); USGS US Topo GeoPDFs, all of New Jersey (177 quads with the edges of DE, NY and PA; replaces the two-county set) (6.9 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (3.8 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (2.4 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (1.4 GB) | 3 in, 5 out, +116.1 GB |
 | **512 GB** over 256 GB | WikiHow (maxi, last build March 2023) (51.3 GB); Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB); English Wiktionary (no pictures) (14.8 GB); Project Gutenberg: Fiction and children's books (14.5 GB); Project Gutenberg: Science (12.9 GB); Project Gutenberg: Technology (building, engineering, crafts, cooking) (9.6 GB); Project Gutenberg: Geography, anthropology, recreation (6.3 GB); S2 Underground (video: communications and field radio) (5.5 GB); Electronics Q&A (4.3 GB); TED kids (videos) (4.0 GB); Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide) (3.5 GB); Project Gutenberg: Agriculture (3.4 GB); Urban Prepper (video) (2.2 GB); Project Gutenberg: Medicine (historical; follow modern medical guides first) (1.5 GB); Wikiquote (maxi): quotations (999 MB); Project Gutenberg: Military science (field skills) (906 MB); Project Gutenberg: Naval science (boats, seamanship) (812 MB); Project Gutenberg: Education (451 MB); Biology Q&A (425 MB); Chemistry Q&A (420 MB); Prunelle interactive books for children (376 MB); K-12 Education LibreTexts (school textbooks) (370 MB); Raspberry Pi Q&A (299 MB); Personal Finance & Money Q&A (254 MB); Earth Science Q&A (weather, floods, earthquakes) (133 MB); PhET interactive science and math simulations (115 MB); Pets Q&A (87 MB); Physical Fitness Q&A (80 MB); Vikidia (encyclopedia for children, maxi) (78 MB); Parenting Q&A (60 MB); Arts & Crafts Q&A (59 MB); Lifehacks Q&A (49 MB); Homebrewing Q&A (fermentation, sanitizing) (37 MB) | nothing | 33 in, 0 out, +158.9 GB |
 | **1 TB** over 512 GB | Khan Academy (English, US curriculum: videos and exercises) (180.0 GB); Project Gutenberg: History (46.9 GB); Crash Course (video lessons for teens) (24.8 GB); Project Gutenberg: Fine arts (16.7 GB); Project Gutenberg: English literature (13.0 GB); Book Dash picture books (read-aloud for young children) (11.7 GB); Project Gutenberg: American literature (11.6 GB); Project Gutenberg: General works (9.7 GB); Army Publishing Directorate (scrape of armypubs.army.mil) (8.2 GB); TED-Ed lessons (animated short lessons, video) (6.4 GB); Project Gutenberg: Philosophy, psychology, religion (5.4 GB); Wikibooks (maxi, includes the Cookbook) (4.7 GB); Project Gutenberg: Social sciences (4.1 GB); Learning Self-Reliance (video: gardening, beekeeping, homesteading) (4.0 GB); Project Gutenberg: Music and books on music (3.7 GB); Project Gutenberg: Literature (general) (3.1 GB); Project Gutenberg: French, Italian, Spanish, Portuguese literature (2.8 GB); Project Gutenberg: Bibliography, library science (2.5 GB); LibreTexts: Biology (college textbooks) (2.2 GB); LibreTexts: Chemistry (college textbooks) (2.2 GB); LibreTexts: Geology and Earth science (college textbooks) (1.2 GB); LibreTexts: Mathematics (college textbooks) (831 MB); LibreTexts: Engineering (college textbooks) (678 MB); Project Gutenberg: Germanic and Scandinavian literature (647 MB); Project Gutenberg: English language (620 MB); LibreTexts: Physics (college textbooks) (560 MB); LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) (514 MB); Project Gutenberg: Greek and Latin language and literature (503 MB); Project Gutenberg: Political science (478 MB); Project Gutenberg: Slavic, Baltic and Albanian languages (223 MB); Project Gutenberg: Law (218 MB); LibreTexts: Statistics (college textbooks) (216 MB); Project Gutenberg: Oriental languages and literatures (211 MB); Project Gutenberg: Romance languages (125 MB); Project Gutenberg: Eastern Asia, Africa, Oceania languages (100 MB); Project Gutenberg: Indo-Iranian languages and literatures (78 MB); Project Gutenberg: Modern and Celtic languages (62 MB); Project Gutenberg: Uralic and Basque languages (50 MB); Project Gutenberg: Hyperborean, Indian, and artificial languages (46 MB); Project Gutenberg: Language and literature (41 MB); Project Gutenberg: Germanic and Scandinavian languages (21 MB); Project Gutenberg: West Germanic languages (21 MB) | Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB) | 42 in, 1 out, +351.9 GB |
@@ -76,11 +76,11 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | American Red Cross First Aid/CPR/AED Participant's Manual (2016 edition, 2015 guidelines) | PDF | 13 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | CDC Travelers' Health (Yellow Book site) | ZIM | 178 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-2057 CERT Basic Training Participant Manual (Aug 2019): disaster first aid, triage, small fires, light search and rescue | PDF | 6 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: A Book for Midwives | PDF | ~29 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: Promoting Community Mental Health | PDF | ~23 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: Where There Is No Dentist | PDF | ~6 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: Where There Is No Doctor | PDF | ~14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: Where Women Have No Doctor | PDF | ~14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: A Book for Midwives | PDF | 29 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: Promoting Community Mental Health | PDF | 23 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: Where There Is No Dentist | PDF | 6 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: Where There Is No Doctor | PDF | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: Where Women Have No Doctor | PDF | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | LibrePathology (pathology reference for identifying diseases) | ZIM | 79 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Library (zimgit-medicine, field and emergency medicine books) | ZIM | 70 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Medical Sciences Stack Exchange | ZIM | 61 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -89,8 +89,8 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | MedlinePlus (US National Library of Medicine) | ZIM | 1.9 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Military Medicine (FAS mirror of US Army medical manuals) | ZIM | 65 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | NHS Medicines A to Z | ZIM | 15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Other Hesperian books (New WTND draft chapters, Health Actions for Women, Helping Health Workers Learn, disability, HIV, etc.) | PDF | ~230 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Psychological First Aid Field Operations Guide, 2nd ed. (NCTSN / National Center for PTSD) | PDF | ~3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Other Hesperian books (New WTND draft chapters, Health Actions for Women, Helping Health Workers Learn, disability, HIV, etc.) | PDF | 202 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Psychological First Aid Field Operations Guide, 2nd ed. (NCTSN / National Center for PTSD) | PDF | 3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | TED pregnancy videos | ZIM | 237 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | TED women's health videos | ZIM | 42 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | The Ship Captain's Medical Guide (UK Maritime and Coastguard Agency, 15 chapter PDFs) | PDF | 12 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -99,7 +99,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | WHO-ICRC Basic Emergency Care: approach to the acutely ill and injured, participant workbook (2018) | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WikiMed Medical Encyclopedia (Wikipedia medicine, maxi) | ZIM | 1.9 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WikiVet (pets and livestock) | ZIM | 57 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Wikivoyage phrasebooks printed to PDF: Spanish, Portuguese, Mandarin Chinese (DEV A1, 2026-12-06) | PDF | ~3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Wikivoyage phrasebooks printed to PDF: Spanish, Portuguese, Mandarin Chinese (DEV A1, 2026-12-06) | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Parenting Q&A | ZIM | 60 MB |  |  |  | ✓ | ✓ |
 | Pets Q&A | ZIM | 87 MB |  |  |  | ✓ | ✓ |
 | Physical Fitness Q&A | ZIM | 80 MB |  |  |  | ✓ | ✓ |
@@ -112,17 +112,17 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
 | NPS park maps for nearby units (Delaware Water Gap, Gateway, Statue of Liberty/Ellis Island, Morristown, Fire Island, Appalachian Trail, Gettysburg, Valley Forge, Assateague, Cape Cod, Acadia) | PDF | 117 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Offline map viewer files (MapLibre GL JS, pmtiles.js, Protomaps style, fonts and icons from protomaps/basemaps-assets) | HTML/JS | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Street map, Portugal (mainland, Madeira and the Azores), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~600 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Terrain shading for Portugal, mainland, Madeira and the Azores (Mapterhorn elevation tiles) | PMTiles | ~250 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Street map, Portugal (mainland, Madeira and the Azores), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | 588 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Terrain shading for Portugal, mainland, Madeira and the Azores (Mapterhorn elevation tiles) | PMTiles | 252 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Terrain shading for the Northeast (Mapterhorn elevation tiles) | PMTiles | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | 2.4 GB | ✓ | ✓ |  |  |  |
 | Street map, whole US, zoom 0-13 (town and highway level) | PMTiles | 3.8 GB | ✓ | ✓ |  |  |  |
 | USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) | PDF | 1.4 GB | ✓ | ✓ |  |  |  |
-| House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | ~445 MB |  | ✓ | ✓ | ✓ | ✓ |
+| House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search | PMTiles + address lookup files | 414 MB |  | ✓ | ✓ | ✓ | ✓ |
 | Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) | PMTiles | ~4.5 GB |  | ✓ |  |  |  |
 | Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) | PMTiles | 17.3 GB |  |  | ✓ | ✓ | ✓ |
 | USGS US Topo GeoPDFs, all of New Jersey (177 quads with the edges of DE, NY and PA; replaces the two-county set) | PDF | 6.9 GB |  |  | ✓ | ✓ | ✓ |
-| **Total** |  |  | **9.8** | **14.7** | **26.7** | **26.7** | **26.7** |
+| **Total** |  |  | **9.7** | **14.7** | **26.7** | **26.7** | **26.7** |
 
 ### Repair and skills (`03-repair`)
 
@@ -140,28 +140,28 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | energypedia (maxi) | ZIM | 762 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Engineering Q&A | ZIM | 246 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FCC rules 47 CFR Part 97 (amateur radio) and Part 95 (FRS, GMRS, CB, MURS), newest CFR edition | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| FEMA "Are You Ready?" (P-2064) | PDF | ~20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| FEMA "Are You Ready?" (P-2064) | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-234 Repairing Your Flooded Home (with American Red Cross) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FEMA P-320 Taking Shelter from the Storm: building a safe room for your home (5th ed., March 2021) | PDF | 15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hesperian: A Community Guide to Environmental Health | PDF | ~8 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Hesperian: A Community Guide to Environmental Health | PDF | 29 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Home Improvement Q&A (diy.stackexchange) | ZIM | 2.0 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Hundred Rabbits (100r.co): a decade of low-tech, off-grid living notes: solar power, water, food, repair | ZIM | 178 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | iFixit in English | ZIM | 3.4 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Knots by Wikipedia (maxi) | ZIM | 13 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Low-tech Magazine (solar edition) | ZIM | 668 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Motor Vehicle Mechanics Q&A | ZIM | 325 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Police burglary-prevention checklists: Montgomery Township Police (NJ) and Ross Police Department (CA) | PDF | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Police burglary-prevention checklists: Montgomery Township Police (NJ) and Ross Police Department (CA) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Post Disaster Resource Library (zimgit) | ZIM | 645 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Ready.gov (full DHS preparedness site) | ZIM | 2.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sustainable Living Q&A | ZIM | 28 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | The Great Outdoors Q&A | ZIM | 142 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| UK government travel advice for Portugal, all pages printed to PDF (DEV A1 2026-12-16: Portugal region, English sources only) | PDF | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| UK government travel advice for Portugal, all pages printed to PDF (DEV A1 2026-12-16: Portugal region, English sources only) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Air Force AFH 10-644 SERE Operations (27 Mar 2017): signaling, rescue, navigation, food and trapping, shelter, fire, water | PDF | 47 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| US Army ATP 3-50.21 Survival (2018) | PDF | ~20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| US Army ATP 3-50.21 Survival (2018) | PDF | 24 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Army FM 3-05.70 Survival (May 2002), with the illustrated edible, medicinal and poisonous plants appendices | PDF | 21 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| US Army FM 5-424 Theater of Operations Electrical Systems | PDF | ~15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| US Army FM 5-424 Theater of Operations Electrical Systems | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | US Army TM 3-34.47 / FM 5-426 Carpentry | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| US Army TM 9-8000 Principles of Automotive Vehicles | PDF | ~30 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| US Army TM 9-8000 Principles of Automotive Vehicles | PDF | 18 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WikiCiv | ZIM | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Woodworking Q&A | ZIM | 101 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Arts & Crafts Q&A | ZIM | 59 MB |  |  |  | ✓ | ✓ |
@@ -184,11 +184,11 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
 | based.cooking recipes | ZIM | 23 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Canadian Prepper: Prepping Food (video) | ZIM | 2.2 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| CDC infant feeding in emergencies (How to Prepare and Store Powdered Infant Formula During an Emergency, Dec 2024; Feeding Your Child Safely During a Disaster) | PDF | ~3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| CDC infant feeding in emergencies (How to Prepare and Store Powdered Infant Formula During an Emergency, Dec 2024; Feeding Your Child Safely During a Disaster) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Cooking Q&A (Seasoned Advice) | ZIM | 238 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Dietary Guidelines for Americans 2025-2030 | PDF | ~5 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Emergency food-safety sheets (USDA FSIS A Consumer's Guide to Food Safety - Severe Storms, Hurricanes, Power Outages; FDA Food and Water Safety During Power Outages and Floods; CDC Keep Food Safe After a Disaster) | PDF | ~5 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| EPA Emergency Disinfection of Drinking Water (816-F-15-003) + CDC How to Make Water Safe in an Emergency | PDF | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Dietary Guidelines for Americans 2025-2030 | PDF | 3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Emergency food-safety sheets (USDA FSIS A Consumer's Guide to Food Safety - Severe Storms, Hurricanes, Power Outages; FDA Food and Water Safety During Power Outages and Floods; CDC Keep Food Safe After a Disaster) | PDF | 2 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| EPA Emergency Disinfection of Drinking Water (816-F-15-003) + CDC How to Make Water Safe in an Emergency | PDF | 2 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FAO Small-scale poultry production: technical guide (2004) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | FAO The rabbit: husbandry, health and production (revised 1997) | PDF | 15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Food for Preppers (zimgit-food-preparation) | ZIM | 98 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -196,22 +196,22 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | Gardening & Landscaping Q&A | ZIM | 933 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Gardenology | ZIM | 112 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | GrimGrains (vegan / plant-based recipes) | ZIM | 27 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Infant and Young Child Feeding in Emergencies, Operational Guidance v3.0 (IFE Core Group / ENN, 2017) | PDF | ~2 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| MAIN gardening guide - Rutgers Cooperative Extension (New Jersey): FS129 Planning a Vegetable Garden, FS681 Varieties for NJ Home Vegetable Gardeners, FS787 Starting Vegetable Seeds Indoors, plus the vegetable, fruit, nut, soil and compost fact sheets from the Rutgers Growing Guides and Community Gardening pages | PDF | ~15 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Northeast neighbor-state planting charts (UMass, UNH, UVM, UDel, UConn, UMD) | PDF | ~4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Infant and Young Child Feeding in Emergencies, Operational Guidance v3.0 (IFE Core Group / ENN, 2017) | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MAIN gardening guide - Rutgers Cooperative Extension (New Jersey): FS129 Planning a Vegetable Garden, FS681 Varieties for NJ Home Vegetable Gardeners, FS787 Starting Vegetable Seeds Indoors, plus the vegetable, fruit, nut, soil and compost fact sheets from the Rutgers Growing Guides and Community Gardening pages | PDF | 13 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Northeast neighbor-state planting charts (UMass, UNH, UVM, UDel, UConn, UMD) | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Public Domain Recipes | ZIM | 17 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| SECONDARY gardening guide - University of Maine Cooperative Extension, Franklin County area: Plant from Spring to Fall + Vegetable growing chart; Planting Chart for the Home Vegetable Garden; #2078, #2190, #2751, #2752, #2286, #1143, #2750 | PDF | ~8 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| SECONDARY gardening guide - University of Maine Cooperative Extension, Franklin County area: Plant from Spring to Fall + Vegetable growing chart; Planting Chart for the Home Vegetable Garden; #2078, #2190, #2751, #2752, #2286, #1143, #2750 | PDF | 3 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | True Prepper (website) | ZIM | 1.4 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| UMaine Extension backyard poultry and meat-rabbit bulletins (#2104, #2219, #2221, #2222, #2220, #2072, #2113, #2227, #2235, #2223, #12, #1044, #1117) | PDF | ~7 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| UMaine Extension foraging bulletins: #4198 Facts on Fiddleheads, #4060 Edible Wild Greens in Maine, #2540 Ostrich Fern Fiddleheads | PDF | ~2 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| UMaine Extension backyard poultry and meat-rabbit bulletins (#2104, #2219, #2221, #2222, #2220, #2072, #2113, #2227, #2235, #2223, #12, #1044, #1117) | PDF | 4 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| UMaine Extension foraging bulletins: #4198 Facts on Fiddleheads, #4060 Edible Wild Greens in Maine, #2540 Ostrich Fern Fiddleheads | PDF | 1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | USDA APHIS Defend the Flock biosecurity checklist (GPO copy) | PDF | 2 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | USDA Complete Guide to Home Canning, 2015 rev. (8 PDFs, NCHFP) | PDF | 14 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | USDA Guide to Home Canning (Kiwix) | ZIM | 20 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Utah State University Extension Guide to Food Storage for Emergencies + Food Storage in the Home (FN 502) | PDF | ~17 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Utah State University Extension Guide to Food Storage for Emergencies + Food Storage in the Home (FN 502) | PDF | 16 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Homebrewing Q&A (fermentation, sanitizing) | ZIM | 37 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Agriculture | ZIM | 3.4 GB |  |  |  | ✓ | ✓ |
 | Learning Self-Reliance (video: gardening, beekeeping, homesteading) | ZIM | 4.0 GB |  |  |  |  | ✓ |
-| **Total** |  |  | **5.2** | **5.2** | **5.2** | **8.7** | **12.7** |
+| **Total** |  |  | **5.2** | **5.2** | **5.2** | **8.7** | **12.6** |
 
 ### Wikipedia, books and lessons (`05-wikipedia`)
 
@@ -289,7 +289,7 @@ Made from the PDFs when the drive is built, so the PDFs can be searched by their
 
 | Topic | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|-----:|:--:|:--:|:--:|:--:|:--:|
-| Food and water | ~125 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Food and water | ~102 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Maps | ~1 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Medical help | ~463 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Repair and skills | ~246 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Medical help | ~430 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Repair and skills | ~227 MB | ✓ | ✓ | ✓ | ✓ | ✓ |

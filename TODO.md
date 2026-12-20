@@ -37,18 +37,6 @@ only for the final good run. The tests below that write a real stick say so in t
          `~/totals-real.txt`. A session then fixes `PDF_TEXT_RATIO` in content/totals.py and replaces the
          [GUESS]es in content/README.md and docs/search-recommendation.md. If usb1tb (every US street) takes
          too long, it drops to Northeast + Southeast + Midwest.
-- [ ] **Real sizes of the guessed small items** (seconds). The manifest still guesses the size of 31 items
-      (phrasebooks, UMaine prints, police checklists, Hesperian books and more). This prints the real size of each
-      one's current files in your store (it reads only file sizes):
-      ```
-      python3 -c '
-      import sys,os; sys.path.insert(0,"content"); import stage
-      d=stage.load_manifest("content/manifest.yaml"); lay=stage.Layout(os.environ["INFO_PREPPER_ROOT"]); st=stage.State(lay)
-      for it in d["items"]:
-        if it.get("size_guess"):
-          f=stage.item_store_files(it, lay.store, st); print(it["id"], len(f), sum(p.stat().st_size for _,p in f))'
-      ```
-      Send back the output. A session then puts the real sizes in the manifest.
 - [ ] **Old sticks with an extra "writable" partition** (minutes per stick). Sticks booted before the
       `nopersistent` fix (2026-12-13) got a partition at the end that saved changes between boots.
       1. Plug in the stick and find its name (the size tells you which): `lsblk -d -o NAME,SIZE,MODEL,TRAN`
@@ -216,20 +204,10 @@ only for the final good run. The tests below that write a real stick say so in t
       4. Send back the `real` times, those lines and
          `du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/staging/usb64/info_partition/05-wikipedia/wikisource-browse/`.
          A session then puts the real size in the manifest (85 MB guessed).
-- [ ] **Portugal, first real download** (DEV A1 2026-12-16; about 20-40 minutes **[GUESS]**, mostly the two
-      map extracts; needs `pmtiles`).
-      1. Download the four items (the house numbers are built again because Portugal joins their list):
-         ```
-         time python3 content/stage.py download --profile usb128 --only map-streets-portugal-z15,map-terrain-portugal,rep-portugal-safety,map-house-numbers 2>&1 | tee ~/portugal.log
-         ```
-      2. Send back the `real` time, the line `pt/countrywide: ... addresses` from the log, and the sizes:
-         ```
-         du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/downloads/map-streets-portugal-z15 "$INFO_PREPPER_ROOT"/downloads/map-terrain-portugal "$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety "$INFO_PREPPER_ROOT"/downloads/map-house-numbers
-         ```
-         A session then puts the real sizes in the manifest (600, 250, 1 and 445 MB guessed) and checks usb512
-         still keeps 20% free.
-      3. Open `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf`: every section
-         (safety, health, getting help) should be there, not just the first page.
+- [ ] **Portugal travel advice PDF is complete** (a minute). The Portugal items are downloaded and their real
+      sizes are in the manifest (2026-12-20). Still to check: open
+      `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf` (408 KB); every section
+      (safety, health, getting help) should be there, not just the first page. Say if any is missing.
 - [ ] **PDF titles, covers and folded lists** (DEV A1 2026-12-19). `download` re-reads the Hesperian and gov.uk
       pages for the chapter names (nothing is downloaded again); `link` draws the first-page pictures, once per PDF
       (a few minutes the first time **[GUESS]**); `index` rebuilds the PDF search with the new names.

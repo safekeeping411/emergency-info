@@ -316,8 +316,8 @@ items:
     license: Hesperian Open Copyright (non-commercial copying with credit; digital distribution needs permission)
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 14
-    size_guess: true
+    size_mb: 14   # measured on DEV's workstation 2026-12-20 (32 files, 14,030,592 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-where-there-is-no-doctor/
     viewer: pdf-shelf
     start_here: 1
@@ -342,8 +342,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 14
-    size_guess: true
+    size_mb: 14   # measured on DEV's workstation 2026-12-20 (38 files, 14,168,452 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-where-women-have-no-doctor/
     viewer: pdf-shelf
     sha256: ""
@@ -367,8 +367,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 29
-    size_guess: true
+    size_mb: 29   # measured on DEV's workstation 2026-12-20 (31 files, 29,399,795 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-book-for-midwives/
     viewer: pdf-shelf
     sha256: ""
@@ -392,8 +392,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 6
-    size_guess: true
+    size_mb: 6.0   # measured on DEV's workstation 2026-12-20 (14 files, 6,039,924 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-where-there-is-no-dentist/
     viewer: pdf-shelf
     sha256: ""
@@ -417,8 +417,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 23
-    size_guess: true
+    size_mb: 23   # measured on DEV's workstation 2026-12-20 (15 files, 23,074,495 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-community-mental-health/
     viewer: pdf-shelf
     sha256: ""
@@ -440,9 +440,9 @@ items:
           pdf: 'field_operations_guide[^/]*\.pdf$'
     license: US government-funded, free to copy
     license_status: free
-    guess: [license, size]
-    size_mb: 3
-    size_guess: true
+    guess: [license]
+    size_mb: 3.4   # measured on DEV's workstation 2026-12-20 (1 files, 3,439,195 bytes)
+    size_guess: false
     dest: 01-medical/pdf/
     viewer: pdf-shelf
     sha256: ""
@@ -531,8 +531,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 230
-    size_guess: true
+    size_mb: 202   # measured on DEV's workstation 2026-12-20 (273 files, 201,713,749 bytes)
+    size_guess: false
     dest: 01-medical/pdf/hesperian-other/
     viewer: pdf-shelf
     sha256: ""
@@ -954,11 +954,10 @@ items:
           save_as: portugal-z15.pmtiles
     license: ODbL (OpenStreetMap attribution required)
     license_status: free
-    guess: [size]
     # [GUESS] scaled by area from the Northeast file (2.42 GB for about 470,000 km2); Portugal with its
     # islands and the 5 km coastal band is about 110,000 km2. Measure with `pmtiles extract --dry-run`.
-    size_mb: 600
-    size_guess: true
+    size_mb: 588   # measured on DEV's workstation 2026-12-20 (1 files, 588,213,661 bytes)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -981,9 +980,9 @@ items:
           save_as: portugal-terrain.pmtiles
     license: Open, mixed sources (check per region)
     license_status: ambiguous
-    guess: [license, size]
-    size_mb: 250   # [GUESS] scaled by area from map-terrain-northeast (1.08 GB)
-    size_guess: true
+    guess: [license]
+    size_mb: 252   # measured on DEV's workstation 2026-12-20 (1 files, 252,004,361 bytes)
+    size_guess: false
     dest: 02-maps/streets/
     viewer: map-page
     sha256: ""
@@ -1025,8 +1024,8 @@ items:
     # 251 MB measured on DEV's workstation 2026-12-15 for NJ PA NY ME (16.0 M addresses, about 15.7 bytes
     # each); the six new states add 8.5 M addresses, about 135 MB at the same rate [GUESS until rebuilt];
     # Portugal about 3.8 M addresses, about 60 MB [GUESS].
-    size_mb: 445
-    size_guess: true
+    size_mb: 414   # measured on DEV's workstation 2026-12-20 (5090 files, 413,767,429 bytes)
+    size_guess: false
     dest: 02-maps/
     viewer: map-page
     sha256: ""
@@ -1201,8 +1200,8 @@ items:
     latest_rule: {type: fixed, how: "official link redirected on the header check; use the NJ OEM mirror if it still fails"}
     license: US government, public domain
     license_status: free
-    size_mb: 20
-    size_guess: true
+    size_mb: 4.2   # measured on DEV's workstation 2026-12-20 (1 files, 4,233,522 bytes)
+    size_guess: false
     dest: 03-repair/pdf/
     viewer: pdf-shelf
     start_here: 1
@@ -1225,8 +1224,8 @@ items:
           save_as: portugal-travel-advice.pdf
     license: Open Government Licence v3.0 (Crown copyright)
     license_status: free
-    size_mb: 1
-    size_guess: true
+    size_mb: 0.4   # measured on DEV's workstation 2026-12-20 (1 files, 407,665 bytes)
+    size_guess: false
     dest: 03-repair/pdf/portugal/
     viewer: pdf-shelf
     sha256: ""
@@ -1290,8 +1289,8 @@ items:
     latest_rule: {type: fixed, how: "or the newest edition on armypubs.army.mil"}
     license: Approved for public release, distribution unlimited
     license_status: free
-    size_mb: 20
-    size_guess: true
+    size_mb: 24   # measured on DEV's workstation 2026-12-20 (1 files, 23,749,774 bytes)
+    size_guess: false
     dest: 03-repair/pdf/
     viewer: pdf-shelf
     sha256: ""
@@ -1338,9 +1337,9 @@ items:
           do: "Click PDF under DOWNLOAD OPTIONS and save it as TM_9-8000.pdf (or get the 1988 edition from everyspec.com/ARMY/TM-Tech-Manual/TM_9-8000_CHG-1_48512/)."
     license: US government
     license_status: free
-    guess: [public release, size]
-    size_mb: 30
-    size_guess: true
+    guess: [public release]
+    size_mb: 18   # measured on DEV's workstation 2026-12-20 (1 files, 18,049,630 bytes)
+    size_guess: false
     dest: 03-repair/pdf/
     viewer: pdf-shelf
     sha256: ""
@@ -1364,8 +1363,8 @@ items:
     license: Hesperian Open Copyright
     license_status: ambiguous
     permission: "Hesperian Health Guides, permissions@hesperian.org (a household copy is fine; sharing digital copies needs their permission)."
-    size_mb: 8
-    size_guess: true
+    size_mb: 29   # measured on DEV's workstation 2026-12-20 (29 files, 28,536,369 bytes)
+    size_guess: false
     dest: 03-repair/pdf/hesperian-environmental-health/
     viewer: pdf-shelf
     sha256: ""
@@ -1582,8 +1581,8 @@ items:
         - get: https://archive.org/download/ost-military-doctrine-fm5_424/fm5_424.pdf
     license: US government
     license_status: free
-    size_mb: 15
-    size_guess: true
+    size_mb: 3.6   # measured on DEV's workstation 2026-12-20 (1 files, 3,643,259 bytes)
+    size_guess: false
     dest: 03-repair/pdf/
     viewer: pdf-shelf
     sha256: ""
@@ -1784,8 +1783,8 @@ items:
           save_as: cdc-keep-food-safe-after-emergency.pdf
     license: US government, public domain
     license_status: free
-    size_mb: 5
-    size_guess: true
+    size_mb: 2.0   # measured on DEV's workstation 2026-12-20 (3 files, 2,015,716 bytes)
+    size_guess: false
     dest: 04-food/pdf/food-safety/
     viewer: pdf-shelf
     start_here: 2
@@ -1813,8 +1812,8 @@ items:
           save_as: cdc-water-emergency.pdf
     license: US government, public domain
     license_status: free
-    size_mb: 1
-    size_guess: true
+    size_mb: 1.8   # measured on DEV's workstation 2026-12-20 (2 files, 1,781,151 bytes)
+    size_guess: false
     dest: 04-food/pdf/water/
     viewer: pdf-shelf
     start_here: 1
@@ -1843,8 +1842,8 @@ items:
           save_as: cdc-feeding-your-child-safely-during-a-disaster.pdf
     license: US government, public domain
     license_status: free
-    size_mb: 3
-    size_guess: true
+    size_mb: 0.9   # measured on DEV's workstation 2026-12-20 (2 files, 923,015 bytes)
+    size_guess: false
     dest: 04-food/pdf/infants/
     viewer: pdf-shelf
     sha256: ""
@@ -1866,9 +1865,9 @@ items:
           pdf: 'ops-guidance-on-ife_v3_english\.pdf$'
     license: Free to copy with credit
     license_status: free
-    guess: [license, size]
-    size_mb: 2
-    size_guess: true
+    guess: [license]
+    size_mb: 0.6   # measured on DEV's workstation 2026-12-20 (1 files, 599,847 bytes)
+    size_guess: false
     dest: 04-food/pdf/infants/
     viewer: pdf-shelf
     sha256: ""
@@ -1897,9 +1896,9 @@ items:
           do: "Click Download on the DigitalCommons page and save the PDF as usu-guide-to-food-storage-for-emergencies.pdf."
     license: Extension publication, free to download; redistribution terms not stated
     license_status: ambiguous
-    guess: [fine for household copy, size]
-    size_mb: 17
-    size_guess: true
+    guess: [fine for household copy]
+    size_mb: 16   # measured on DEV's workstation 2026-12-20 (2 files, 15,654,785 bytes)
+    size_guess: false
     dest: 04-food/pdf/storage/
     viewer: pdf-shelf
     sha256: ""
@@ -1975,8 +1974,8 @@ items:
     license: Rutgers extension publication, free to read; redistribution terms not stated
     license_status: ambiguous
     guess: [fine for household copy, size of the 8 printed pages]
-    size_mb: 15
-    size_guess: true
+    size_mb: 13   # measured on DEV's workstation 2026-12-20 (21 files, 13,168,470 bytes)
+    size_guess: false
     dest: 04-food/pdf/gardening/new-jersey/
     viewer: pdf-shelf
     start_here: 4
@@ -2028,9 +2027,9 @@ items:
           save_as: umaine-2750-seed-saving.pdf
     license: UMaine extension publications, free to read; redistribution terms not stated
     license_status: ambiguous
-    guess: [fine for household copy, size]
-    size_mb: 8
-    size_guess: true
+    guess: [fine for household copy]
+    size_mb: 3.0   # measured on DEV's workstation 2026-12-20 (9 files, 2,973,220 bytes)
+    size_guess: false
     dest: 04-food/pdf/gardening/maine-franklin-county/
     viewer: pdf-shelf
     sha256: ""
@@ -2069,9 +2068,9 @@ items:
           save_as: md-planting.pdf
     license: Extension publications, free to read
     license_status: ambiguous
-    guess: [redistribution, size]
-    size_mb: 4
-    size_guess: true
+    guess: [redistribution]
+    size_mb: 4.4   # measured on DEV's workstation 2026-12-20 (6 files, 4,395,771 bytes)
+    size_guess: false
     dest: 04-food/pdf/gardening/northeast/
     viewer: pdf-shelf
     sha256: ""
@@ -2096,8 +2095,8 @@ items:
           save_as: dietary-guidelines-for-americans.pdf
     license: US government, public domain
     license_status: free
-    size_mb: 5
-    size_guess: true
+    size_mb: 3.4   # measured on DEV's workstation 2026-12-20 (1 files, 3,422,452 bytes)
+    size_guess: false
     dest: 04-food/pdf/
     viewer: pdf-shelf
     sha256: ""
@@ -2948,7 +2947,7 @@ items:
     license: CC BY-NC-SA 3.0 US (videos); exercises under Khan Academy's permission for Kolibri
     license_status: free
     guess: [license]
-    size_mb: 19190   # measured on DEV's workstation 2026-12-20 (du of downloads/wiki-kids-khan-household: 18301 MiB)
+    size_mb: 19189   # measured on DEV's workstation 2026-12-20 (1 files, 19,189,275,372 bytes)
     size_guess: false
     dest: 05-wikipedia/
     viewer: kiwix
@@ -3785,8 +3784,8 @@ items:
           save_as: phrasebook-chinese.pdf
     license: CC BY-SA 4.0
     license_status: free
-    size_mb: 3
-    size_guess: true
+    size_mb: 4.2   # measured on DEV's workstation 2026-12-20 (3 files, 4,208,375 bytes)
+    size_guess: false
     dest: 01-medical/pdf/phrases/
     viewer: pdf-shelf
     sha256: ""
@@ -4034,8 +4033,8 @@ items:
     license: Local police department pages; no licence or copyright statement
     license_status: ambiguous
     permission: "Ask Montgomery Township Police (Somerset County, NJ) and the Ross Police Department (Marin County, CA) through their web pages."
-    size_mb: 0.5
-    size_guess: true
+    size_mb: 0.4   # measured on DEV's workstation 2026-12-20 (2 files, 431,669 bytes)
+    size_guess: false
     dest: 03-repair/pdf/home-security/
     viewer: pdf-shelf
     sha256: ""
@@ -4135,8 +4134,8 @@ items:
           save_as: umaine-2540-ostrich-fern-fiddleheads.pdf
     license: UMaine extension publications, free to read; redistribution terms not stated
     license_status: ambiguous
-    size_mb: 1.5
-    size_guess: true
+    size_mb: 0.9   # measured on DEV's workstation 2026-12-20 (3 files, 905,056 bytes)
+    size_guess: false
     dest: 04-food/pdf/foraging/
     viewer: pdf-shelf
     sha256: ""
@@ -4172,8 +4171,8 @@ items:
         - {page: "https://extension.umaine.edu/publications/1117e/", pdf: '/1117-[^/]*\.pdf$', save_as: umaine-1117-rabbit-skills-checklist.pdf}
     license: UMaine extension publications, free to read; redistribution terms not stated
     license_status: ambiguous
-    size_mb: 7
-    size_guess: true
+    size_mb: 4.2   # measured on DEV's workstation 2026-12-20 (13 files, 4,176,476 bytes)
+    size_guess: false
     dest: 04-food/pdf/livestock/
     viewer: pdf-shelf
     sha256: ""
