@@ -793,7 +793,7 @@ items:
 
   - id: map-topo-nj-all
     category: maps
-    name: USGS US Topo GeoPDFs, all of New Jersey (about 170-180 quads; replaces the two-county set)
+    name: USGS US Topo GeoPDFs, all of New Jersey (177 quads with the edges of DE, NY and PA; replaces the two-county set)
     title: "Topographic maps: New Jersey"
     about: "Printable USGS maps of the whole state with roads, streams, woods and hills."
     tier: nice
@@ -808,7 +808,8 @@ items:
         - usgs: new-jersey.geojson
     license: Public domain
     license_status: free
-    size_mb: 7855   # measured on DEV's workstation 2026-12-15 (du of downloads/map-topo-nj-all: 7491 MiB)
+    size_mb: 6904   # measured on DEV's workstation 2026-12-20: 7855 MB in downloads/map-topo-nj-all less 951 MB of
+                    # 26 older editions that `stage.py cleanup` lists; 177 current quads, about 39 MB each
     size_guess: false
     dest: 02-maps/topo/
     viewer: pdf-shelf

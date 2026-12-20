@@ -22,18 +22,6 @@ only for the final good run. The tests below that write a real stick say so in t
 
 ## DEV: tests on the workstation
 
-- [ ] **Khan Academy pick and topo map sizes** (seconds). The map and house-number sizes are real since
-      2026-12-15, but the Khan Academy pick was not in that list, and the two USGS topo sets came out about twice
-      the size the USGS list gave (Camden-Burlington 1,363 MiB against 688 MB, all of New Jersey 7,491 MiB
-      against 3,200 MB). Send back the output of:
-      ```
-      ls "$INFO_PREPPER_ROOT"/downloads/ | grep -i -E "khan|kolibri"
-      du -s --apparent-size --block-size=1M "$INFO_PREPPER_ROOT"/downloads/*khan*
-      ls "$INFO_PREPPER_ROOT"/downloads/map-topo-nj-all | wc -l
-      ls "$INFO_PREPPER_ROOT"/downloads/map-topo-nj-all | head -5
-      ```
-      A session then puts the Khan size in the manifest (guessed at 19.6 GB) and finds out whether the topo
-      folders hold extra files (then `stage.py cleanup` removes them) or the quads really are that big.
 - [ ] **Boot partition sizes** (seconds). The docs guess about 1 GB for the EFI partition and 6.5 GB for Linux;
       they must stay within the 8 GB usb64 tail. Send back the partition table of your newest drive image:
       ```

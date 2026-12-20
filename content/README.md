@@ -170,7 +170,7 @@ Items with `latest_rule: {type: fetch, files: [...]}` are fetched by [fetch.py](
 | `crawl: URL`, `pattern`, `exclude`, `folders`, `into` | Downloads every link on a listing page that matches `pattern` (minus `exclude`). `folders: true` keeps the link's folder as a sub-folder; `into: FOLDER` puts the files in that sub-folder. A linked file the server does not have (404) is skipped with a note, not a failure or `guide` step (Hesperian's page links `en_midw_2026_bm.pdf` and `en_hcwd_2026_bm.pdf`, which do not exist, 2026-12-03). Each link's text, and with `folders` the heading above it, is kept in `work/store.json` (`labels`) and names the PDF and its folder on the pages, in the page's order (DEV A1 2026-12-19). | All Hesperian books (one page lists every chapter PDF); NPS park maps (one folder per park) |
 | `npm: NAME@VERSION`, `keep`, `into` | Downloads a pinned npm package, checks it against the registry's published sha512, and unpacks only the `keep` paths. | MapLibre GL JS, pmtiles.js, the Protomaps style |
 | `zip: URL`, `strip`, `keep`, `into`, `content_sha256` | Downloads a zip and unpacks it (never outside its folder). `content_sha256` checks the unpacked files (`fetch.tree_sha256`: the sha256 of `find . -type f -printf '%P\n' \| LC_ALL=C sort \| xargs -d '\n' sha256sum` run inside the folder), so an upstream change fails the download instead of changing the maps. Pin GitHub zips to a commit (`archive/<commit>.zip`), never a branch; `tests/test_fetch.py` checks this for the real manifest. | basemaps-assets fonts and sprites (commit 028c18f) |
-| `usgs: REGION.geojson` | Asks The National Map's public API for US Topo GeoPDFs, keeps the newest edition of each quad that touches the region. If the API keeps failing (4 tries, once per run), uses USGS's daily list of current quads (`ustopo_current.zip`) instead; the API's reply is saved in `work/usgs/api-reply.txt`. | Camden + Burlington topo quads (34 on 2026-12-03, 0.69 GB), all of NJ (3.2 GB) |
+| `usgs: REGION.geojson` | Asks The National Map's public API for US Topo GeoPDFs, keeps the newest edition of each quad that touches the region. If the API keeps failing (4 tries, once per run), uses USGS's daily list of current quads (`ustopo_current.zip`) instead; the API's reply is saved in `work/usgs/api-reply.txt`. | Camden + Burlington topo quads (1.4 GB), all of NJ (177 quads, 6.9 GB; measured 2026-12-20) |
 | `pmtiles: protomaps` or URL, `region`, `maxzoom`, `save_as` | Runs `pmtiles extract` from the newest daily Protomaps build (or a fixed .pmtiles URL such as Mapterhorn terrain). | Northeast z15, US z13/z15, Northeast terrain |
 | `organicmaps: [REGEX, ...]` | Downloads the F-Droid Organic Maps APK, reads its map list, and downloads the matching `.mwm` files for the map version that APK expects. | 11 states (23 map files, 2.25 GB on 2026-12-03) |
 | `openfda: drug/label`, `save_as` (with `{date}`), `extras` | Reads openFDA's `download.json`, downloads every part of that data set into `work/openfda/<export date>/` (resumes; older exports are deleted after a build), and builds one ZIM with [drug_reference.py](drug_reference.py) (needs `zimwriterfs`). `extras` are pinned JSON files (`url` + `sha256`) for the situation pages. A new export date gives a new ZIM name, so `download` builds it again. | FDA medicine labels (14 parts, 1.8 GB to download on 2026-12-08) |
@@ -577,7 +577,7 @@ rounding **[GUESS]**.
 | Street map, full detail | Northeast zoom 15 (~3 GB) | Northeast + Southeast zoom 15 (~3 + ~4.5 GB) | in the whole-US file |
 | Portugal (mainland, Madeira, Azores) | zoom 15 + terrain (~0.85 GB) | zoom 15 + terrain + house numbers | zoom 15 + terrain + house numbers |
 | Every street searchable | Northeast, Portugal | Northeast, Southeast, Portugal | Northeast, Southeast, Portugal |
-| Topo PDFs | Camden + Burlington counties (0.69 GB) | Camden + Burlington counties (0.69 GB) | All of New Jersey (3.2 GB) |
+| Topo PDFs | Camden + Burlington counties (1.4 GB) | Camden + Burlington counties (1.4 GB) | All of New Jersey (6.9 GB) |
 | Full English Wiktionary | no | no | no (dropped for headroom, DEV 2026-12-02) |
 
 **usb512** (512 GB stick, DEV 2026-12-06): 64 GB tail, 448 GB info_partition, about 438 GB usable. Everything
@@ -588,7 +588,7 @@ a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; T
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.2 GB, measured 2026-12-20, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **349.0 GB, 89.0 GB (20%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16, real Khan Academy size 2026-12-20).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **348.1 GB, 89.9 GB (21%) free** for growth (real map sizes 2026-12-15, Portugal estimated 2026-12-16, real Khan Academy and NJ topo sizes 2026-12-20).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
 usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
@@ -619,8 +619,11 @@ Output of `totals.py` (GB):
 Map sizes are real since 2026-12-15 (measured in DEV's build folder), except the Southeast street map and
 Portugal's.
 
-(Updated 2026-12-20, DEV: the Khan Academy household pick is 19.2 GB on DEV's workstation (18,301 MiB), not
-the 19.6 GB guessed: -0.4 GB on usb512, now 349.0 GB (20% free), so WikiHow stays. Other profiles unchanged.)
+(Updated 2026-12-20, DEV's workstation: the Khan Academy household pick is 19.2 GB (18,301 MiB), not the
+19.6 GB guessed (-0.4 GB on usb512, so WikiHow stays). The New Jersey topo folder held 26 older quad editions
+(0.95 GB) that are never copied to a drive; the 177 current quads are 6.9 GB, not 7.9 GB (-1.0 GB on usb256 and
+up). The quads really are about twice USGS's listed size (39 MB each on average). usb256 is now 189.1 GB (14%
+free), usb512 348.1 GB (21%), usb1tb 699.9 GB (24%); usb64 and usb128 unchanged.)
 
 (Updated 2026-12-16, DEV: the medicine labels book is 28 MB on DEV's first real build, not the 300 MB guessed:
 -0.27 GB on every profile. usb64 is now 43.2 GB (20% free), usb128 73.0 GB (21%), usb256 190.1 GB (13%), usb512
