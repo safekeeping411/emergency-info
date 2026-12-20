@@ -37,15 +37,18 @@ only for the final good run. The tests below that write a real stick say so in t
          `~/totals-real.txt`. A session then fixes `PDF_TEXT_RATIO` in content/totals.py and replaces the
          [GUESS]es in content/README.md and docs/search-recommendation.md. If usb1tb (every US street) takes
          too long, it drops to Northeast + Southeast + Midwest.
-- [ ] **Link check from home** (minutes). The cloud got 403 from fema.gov, cisa.gov, aphis.usda.gov and
-      static.e-publishing.af.mil (copies from archive.org and others are used today); the UC Irvine CERT copy and
-      the Texas FEMA P-320 copy may move. It also times the check with all cores (it took about 5 min one at a
-      time):
+- [ ] **Real sizes of the guessed small items** (seconds). The manifest still guesses the size of 31 items
+      (phrasebooks, UMaine prints, police checklists, Hesperian books and more). This prints the real size of each
+      one's current files in your store (it reads only file sizes):
       ```
-      time python3 content/stage.py check --profile all
+      python3 -c '
+      import sys,os; sys.path.insert(0,"content"); import stage
+      d=stage.load_manifest("content/manifest.yaml"); lay=stage.Layout(os.environ["INFO_PREPPER_ROOT"]); st=stage.State(lay)
+      for it in d["items"]:
+        if it.get("size_guess"):
+          f=stage.item_store_files(it, lay.store, st); print(it["id"], len(f), sum(p.stat().st_size for _,p in f))'
       ```
-      Send back the `real` time and the report it names at the end (`$INFO_PREPPER_ROOT/work/check-all.md`).
-      A session then also replaces the `size_guess` sizes (phrasebooks, UMaine prints, police checklists).
+      Send back the output. A session then puts the real sizes in the manifest.
 - [ ] **Old sticks with an extra "writable" partition** (minutes per stick). Sticks booted before the
       `nopersistent` fix (2026-12-13) got a partition at the end that saved changes between boots.
       1. Plug in the stick and find its name (the size tells you which): `lsblk -d -o NAME,SIZE,MODEL,TRAN`
