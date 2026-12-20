@@ -311,8 +311,8 @@ Work a session can do without new decisions from DEV.
       per profile). If DEV archives often, keep the standard one as its own file (`practice-<profile>-standard.img`).
 - [ ] ePub books download instead of opening in the browser (DEV, Kids page test on usb512, 2026-12-20; PDFs open
       fine). Firefox has no ePub viewer, so a book in ePub needs an offline reader page served by nginx (for
-      example foliate-js or epub.js copied in, no CDN) that the links open instead **[GUESS: which books on the
-      Kids page offer ePub is not known yet]**.
+      example foliate-js or epub.js copied in, no CDN) that the links open instead. DEV A1 2026-12-20: every
+      Prunelle book (`wiki-kids-prunelle`, ePubs inside its ZIM) does it; start there.
 
 ## Ideas and later
 
