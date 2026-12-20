@@ -632,6 +632,24 @@ def candidates(drives, need_bytes, protected):
     return good, skipped
 
 
+def mounted_parts(dev, mounts="/proc/self/mounts"):
+    """The partitions of dev (/dev/sdb1, /dev/nvme0n1p2, ...) that are mounted now. The desktop mounts a
+    plugged-in stick's partitions by itself (DEV 2026-12-20: step 6 stopped on /dev/sdf3)."""
+    name = os.path.basename(dev)
+    found = []
+    try:
+        with open(mounts) as f:
+            for line in f:
+                src = line.split()[0]
+                base = os.path.basename(src)
+                if src.startswith("/dev/") and base != name and base.startswith(name) \
+                        and base[len(name):].lstrip("p").isdigit() and src not in found:
+                    found.append(src)
+    except OSError:
+        pass
+    return found
+
+
 def describe(d):
     tag = "  ** already an EMERGENCY drive **" if is_emergency(d) else ""
     return f"{d['name']:<8} {d['size'] / GB:>6.0f} GB  {d['model'] or 'unknown model'}{tag}"
@@ -1077,6 +1095,20 @@ class Build:
         return [sys.executable, str(REPO / "usb" / "probe_drive.py"), "--yes",
                 *(["--allow-loop"] if self.test_loop_drive() else []), dev]
 
+    def release_drive(self, dev):
+        """Unmount the partitions of the picked drive that the desktop mounted (without ejecting it: Eject powers
+        a stick off). The drive was picked and confirmed; nothing on it is changed."""
+        for part in mounted_parts(dev):
+            print(f"  {part} is mounted (the desktop does that when a stick is plugged in); unmounting it.")
+            if self.container:
+                rc, _ = self.run.call(["udisksctl", "unmount", "-b", part], host=True)
+            else:
+                rc, _ = self.run.call(["umount", part], root=True)
+            if rc != 0:
+                raise Failed(f"could not unmount {part} (exit code {rc}). Close any window showing the stick, "
+                             f"then run: udisksctl unmount -b {part}   (not Eject, which powers the stick off), "
+                             "and run me again.")
+
     def probe_drive(self):
         """Step 6, right after the drive is picked (DEV A33 2026-12-13): usb/probe_drive.py tests about 30 spots
         of 1 MiB from the drive's start to its end and puts their old data back, so a fake drive (smaller than
@@ -1084,6 +1116,7 @@ class Build:
         if self.stick_done("written"):
             return
         dev = self.drive["dev"]
+        self.release_drive(dev)
         print(f"Checking that {dev} really holds {self.drive['size'] / GB:.0f} GB (a few seconds; "
               "what is on it now is put back):")
         cmd = self.probe_cmd(dev)
@@ -1771,6 +1804,7 @@ class Build:
             print("This image was written to this drive before (same serial number), so only the pieces that")
             print("changed are written: each piece is read from the drive first (DEV A1 2026-12-11).")
         self.detach_image()
+        self.release_drive(dev)
         if self.container:
             # As you, on this computer, not in the container: write_image.py's refusals (USB or removable
             # only, whole drive, not mounted anywhere, same size as the image) read this computer's own

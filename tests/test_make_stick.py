@@ -457,6 +457,39 @@ class Flow(Base):
             rc, out = self.build(["--profile", "usb128"], r, answers=answers)
         return rc, out, r
 
+    def test_desktop_mounted_partitions_are_unmounted_before_probe_and_write(self):
+        """DEV 2026-12-20: the desktop had mounted the stick's partitions and step 6 stopped ("could not test
+        /dev/sdf"). The picked drive's mounted partitions are unmounted first (umount as root; never Eject)."""
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1", "/dev/sdb3"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.run_to_end()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("/dev/sdb3 is mounted (the desktop does that", out)
+        probe = next(i for i, c in enumerate(r.cmds) if "probe_drive.py" in c)
+        write = next(i for i, c in enumerate(r.cmds) if "write_image.py" in c)
+        um = [i for i, c in enumerate(r.cmds) if c in ("sudo umount /dev/sdb1", "sudo umount /dev/sdb3")]
+        self.assertEqual(len(um), 4, r.cmds)                  # before the probe and again before the write
+        self.assertLess(um[1], probe)
+        self.assertLess(um[3], write)
+        self.assertLess(probe, um[2])
+
+    def test_mounted_parts_reads_the_mount_table(self):
+        mounts = Path(self.root) / "mounts"
+        mounts.parent.mkdir(parents=True, exist_ok=True)
+        mounts.write_text("/dev/sdb1 /media/u/EMERGENCY exfat rw 0 0\n/dev/sdb3 /media/u/prepper_live ext4 rw 0 0\n"
+                          "/dev/sdb10 /x ext4 rw 0 0\n/dev/sdbb1 /y ext4 rw 0 0\n/dev/sda1 / ext4 rw 0 0\n"
+                          "/dev/sdb /z ext4 rw 0 0\n/dev/nvme0n1p2 /n ext4 rw 0 0\n")
+        self.assertEqual(ms.mounted_parts("/dev/sdb", str(mounts)), ["/dev/sdb1", "/dev/sdb3", "/dev/sdb10"])
+        self.assertEqual(ms.mounted_parts("/dev/nvme0n1", str(mounts)), ["/dev/nvme0n1p2"])
+        self.assertEqual(ms.mounted_parts("/dev/sdb", str(mounts) + ".missing"), [])
+
+    def test_unmount_failure_stops_with_the_command_to_run(self):
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.run_to_end(fail={r"umount /dev/sdb1": 32})
+        self.assertNotEqual(rc, 0)
+        self.assertIn("could not unmount /dev/sdb1", out)
+        self.assertIn("udisksctl unmount -b /dev/sdb1", out)
+        self.assertFalse(any("probe_drive.py" in c for c in r.cmds), r.cmds)
+
     def test_whole_drive_flow_and_pass(self):
         """DEV A1 2026-12-11: the image (exactly the drive's size) is made and checked first; the drive is
         written once, from the image, and then checked."""
@@ -1643,6 +1676,14 @@ class Container(Base):
             rc, out = self.build(["--profile", "usb128", "--container", "--root", str(self.root)], r,
                                  answers="sdb\n")
         return rc, out, r
+
+    def test_real_drive_rootless_unmounts_with_udisksctl(self):
+        """DEV 2026-12-20, rootless: the desktop's mounts are undone as you with udisksctl, not sudo."""
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.real_drive()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(r.cmds.count("HOST: udisksctl unmount -b /dev/sdb1"), 2, r.cmds)
+        self.assertNotIn("sudo", "\n".join(r.cmds))
 
     def test_real_drive_rootless(self):
         """Step 5b (DEV A1 2026-12-13): no sudo anywhere; write_image.py writes the stick as you on the host
