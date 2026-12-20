@@ -141,13 +141,14 @@ Design approved by DEV, 2026-12-03. Build script and tail write script (`phase2/
 | Partition | Size | Format | Purpose |
 |---|---|---|---|
 | 1 `info_partition` | rest of drive | exFAT | Content (Phase 1). Never written by Phase 2. |
-| 2 EFI system partition | ~1 GB **[GUESS]** | FAT32 | GRUB at the removable path `EFI/BOOT/BOOTX64.EFI`, kernel and initrd. |
-| 3 Linux system | ~6.5 GB **[GUESS]** | ext4 | The customized Mint live image (squashfs). |
+| 2 EFI system partition | 1 GB (`ESP_MB`) | FAT32 | GRUB at the removable path `EFI/BOOT/BOOTX64.EFI`, kernel and initrd. |
+| 3 Linux system | 6.5 GB (`LIVE_MB`) | ext4 | The customized Mint live image (squashfs). |
 | 4 BIOS boot `prepper_bios` | 1 MiB | none (type EF02) | GRUB's legacy BIOS core image (2026-12-06). The first sector's code area points at it. |
-| unallocated | ~24 GB on 128/256 GB sticks, ~0.5 GB on 64 GB | none | Left empty for persistence (TODO.md) and growth. |
+| unallocated | ~24 GB on 128/256 GB sticks, ~0.5 GB on 64 GB, ~56.5 GB on 512 GB and up | none | Left empty for persistence (TODO.md) and growth. |
 
-Partitions 2 and 3 total about 7.5 GB, so they fit the 8 GB `usb64` tail. Sizes are estimates until the
-first real build; the script reports actual usage.
+Partitions 2 to 4 total 7.5 GB (7,501,512,704 bytes), so they fit the 8 GB `usb64` tail. The sizes are fixed in
+`phase2/write-tail.sh` and `build-mint.sh`, which refuse a build that fills more than 90% of either partition;
+confirmed on DEV's usb512 practice image with `sgdisk -p` (2026-12-20).
 
 ### Phase 2 write script (workstation)
 

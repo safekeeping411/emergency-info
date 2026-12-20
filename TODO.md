@@ -22,12 +22,6 @@ only for the final good run. The tests below that write a real stick say so in t
 
 ## DEV: tests on the workstation
 
-- [ ] **Boot partition sizes** (seconds). The docs guess about 1 GB for the EFI partition and 6.5 GB for Linux;
-      they must stay within the 8 GB usb64 tail. Send back the partition table of your newest drive image:
-      ```
-      ls "$OUT"/images/ "$OUT"/work/make-stick/
-      sgdisk -p "$OUT"/work/make-stick/practice-usb64.img      # or one of the images/*.img files listed
-      ```
 - [ ] **PDF search index, first real run** (long: hours with OCR **[GUESS]**). Covers three open numbers: each
       PDF text ZIM's size (today a guess of a quarter of the PDFs, plus the PDFs inside), the scanned-page count,
       and the street map search size and time per profile.
