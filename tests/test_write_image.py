@@ -248,6 +248,39 @@ class Command(unittest.TestCase):
         self.assertIn("without ejecting", msg)
         self.assertNotIn("eject it in the file manager", msg)
 
+    @unittest.skipUnless(shutil.which("sgdisk"), "needs sgdisk (gdisk)")
+    def test_drive_stays_held_exclusively_through_the_read_back(self):
+        """DEV 2026-12-20: the drive was closed after the write, the desktop mounted the fresh prepper_live and
+        ext4 wrote its mount time into the superblock, so the read-back failed. The O_EXCL write handle (which
+        stops any mount of the drive's partitions) must still be open while the read-back runs."""
+        from unittest import mock
+        img, drive = self.tmp / "a.img", self.tmp / "drive.bin"
+        make_image(img)
+        garbage_drive(drive)
+        held, seen = {}, []
+        real_open, real_close = os.open, os.close
+
+        def fake_open(path, flags, *a):
+            fd = real_open(path, flags, *a)
+            if str(path) == str(drive) and flags & os.O_EXCL:
+                held[fd] = True
+            return fd
+
+        def fake_close(fd):
+            held.pop(fd, None)
+            return real_close(fd)
+
+        def fake_verify(path, *a, **k):
+            seen.append(bool(held))
+        with mock.patch.object(wi, "check_device", return_value="test drive"), \
+                mock.patch.object(wi, "verify_ranges", side_effect=fake_verify), \
+                mock.patch.object(wi.os, "open", side_effect=fake_open), \
+                mock.patch.object(wi.os, "close", side_effect=fake_close):
+            rc, out = self.run_main("--yes", str(img), str(drive), stdin=f"{drive}\n")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(seen, [True])
+        self.assertEqual(held, {})                       # and it is let go afterwards
+
     def test_partition_and_internal_disk_rules(self):
         """check_device refuses partitions and internal disks (of whatever this machine has)."""
         checked = 0

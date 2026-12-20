@@ -397,11 +397,14 @@ def main(argv=None):
                 digests = write_ranges(src, dst, copy, zero, total,
                                        compare=args.device if args.compare else None)
                 drop_cache(dst)
+                # Keep the O_EXCL hold through the read-back: the desktop cannot mount a partition while it
+                # is held (DEV 2026-12-20: it mounted the fresh prepper_live, ext4 wrote its mount time into
+                # the superblock, and the read-back failed on 23 bytes at the start of that partition).
+                verify_ranges(args.device, copy, zero, digests)
             finally:
                 os.close(dst)
         finally:
             os.close(src)
-        verify_ranges(args.device, copy, zero, digests)
         try:
             fd = os.open(args.device, os.O_RDONLY)
             try:
