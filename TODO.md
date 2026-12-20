@@ -123,12 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **Clean up replaced files now and then** (seconds). Refreshed downloads move the old copy to
-      `work/replaced/`, and nothing deletes it yet. After you have checked a refreshed file:
-      ```
-      du -sh "$INFO_PREPPER_ROOT"/work/replaced/ && ls "$INFO_PREPPER_ROOT"/work/replaced/
-      rm -r "$INFO_PREPPER_ROOT"/work/replaced/
-      ```
 - [ ] **House numbers for CT, DE, MD, MA, NH and VT, first build** (about 20 minutes: 0.28 GB to download, then
       a rebuild of all ten states, about 12 minutes **[GUESS]**). The house-number folder already in your store
       is built again by itself, because its list of sources changed.
