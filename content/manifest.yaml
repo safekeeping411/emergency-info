@@ -3519,14 +3519,14 @@ items:
     license: CC BY-SA 4.0 (Wikisource category lists)
     license_status: free
     # Measured in the cloud on the 2026-12-01 dumps: 12,054 categories, 313,095 authors and works, 849,657 list
-    # entries; categories.json.gz 14 MB, the same lists as plain JSON 72 MB. [GUESS: browse.json plus its 64
-    # files hold a bit less (only what is in the ZIM), so about 14 + 70 MB.]
-    size_mb: 85
-    size_guess: true
+    # entries; categories.json.gz 14 MB, the same lists as plain JSON 72 MB. DEV's workstation 2026-12-20 (usb64,
+    # wikisource_en_all_nopic_2026-09.zim): 11,337 of 12,054 categories and 311,098 of 313,095 authors and works
+    # are in the ZIM, so the ZIM names pages by title as expected; the folder is 83,580 KiB with browse.json.
+    size_mb: 86
+    size_guess: false
     dest: 05-wikipedia/
     viewer: kiwix
     sha256: ""
-    guess: [size after keeping only what is in the ZIM, the Kiwix ZIM names pages by title (Author:Mark_Twain)]
     notes: "From the Wikimedia SQL dumps (dumps.wikimedia.org, about 320 MB, kept in work/wikisource-dumps/<date>/), read in about 10 minutes (cloud, 2026-12-16; 0.6 GB memory). The stored lists are built again when 30 days old (max_age_days). The API crawl (1 request/s, honest User-Agent, no browser-like retry since robots.txt keeps crawlers off /w/) stays as a fallback."
 
   # LibreTexts college textbooks (DEV A1 (b), 2026-12-10, in place of Wikiversity). Content-Length 2026-12-10.

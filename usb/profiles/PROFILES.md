@@ -217,7 +217,7 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 
 | Item | Kind | Size | 64 GB | 128 GB | 256 GB | 512 GB | 1 TB |
 |:--------------------------------------------------------|:----|-----:|:--:|:--:|:--:|:--:|:--:|
-| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | ~85 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Browse Wikisource (authors and works by era, genre, nationality, subject and type) | JSON (category lists for the Browse Wikisource page) | 86 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wiktionary | ZIM | 31 MB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Wikivoyage (maxi) | ZIM | 1.1 GB | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Simple English Wikipedia, with pictures | ZIM | 3.1 GB | ✓ |  |  |  |  |

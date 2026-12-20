@@ -621,8 +621,8 @@ Southeast street map.
 
 (Updated 2026-12-20, DEV's workstation: the real store sizes of 30 items that were guesses (Hesperian books,
 Portugal street map 588 MB and terrain 252 MB, house numbers 414 MB, phrasebooks, UMaine prints, police
-checklists and the other small PDFs) are in the manifest. Still guessed: the Southeast street map (not downloaded)
-and Wikisource browse (its browse files are made by `index`). usb64 is now 43.1 GB (20% free), usb128 72.9 GB
+checklists and the other small PDFs) are in the manifest. Wikisource browse is 86 MB with its browse files. Still
+guessed: the Southeast street map (not downloaded). usb64 is now 43.1 GB (20% free), usb128 72.9 GB
 (22%), usb256 189.0 GB (14%), usb512 347.9 GB (21%), usb1tb 699.8 GB (24%).)
 
 (Updated 2026-12-20, DEV's workstation: the Khan Academy household pick is 19.2 GB (18,301 MiB), not the

@@ -123,21 +123,6 @@ only for the final good run. The tests below that write a real stick say so in t
          drive's name, it should print "Checking that /dev/sdX really holds ... GB" and go on to the downloads.
       5. Send back the times and anything that looked wrong. (If you ever buy a suspiciously cheap big stick,
          step 2 on it should end with `FAIL: ... it wraps around` or `... was not kept`.)
-- [ ] **Browse Wikisource, first real download** (about 15 minutes: 320 MB of Wikimedia dumps, then about
-      10 minutes reading them). The progress log shows each pass (`fetch: Wikisource category lists: ...`).
-      1. Download, then index one profile:
-         ```
-         time python3 content/stage.py download --profile usb64 --only wiki-wikisource-browse 2>&1 | tee ~/wikisource.log
-         python3 content/stage.py index --profile usb64 --no-ocr --no-maps 2>&1 | grep -i wikisource
-         ```
-      2. The download log should end with `... categories, ... authors and works`; the index line says how many
-         of them are in your Wikisource book (`... of ... authors and works are in wikisource_en_all_nopic_...`).
-         A small first number (say under half) means the Kiwix book names its pages differently **[GUESS]**.
-      3. Run the download line again: it should say the item is already in the store (the lists are kept for
-         30 days) and finish in seconds.
-      4. Send back the `real` times, those lines and
-         `du -sL --apparent-size --block-size=1K "$INFO_PREPPER_ROOT"/staging/usb64/info_partition/05-wikipedia/wikisource-browse/`.
-         A session then puts the real size in the manifest (85 MB guessed).
 - [ ] **Portugal travel advice PDF is complete** (a minute). The Portugal items are downloaded and their real
       sizes are in the manifest (2026-12-20). Still to check: open
       `"$INFO_PREPPER_ROOT"/downloads/rep-portugal-safety/portugal-travel-advice.pdf` (408 KB); every section
