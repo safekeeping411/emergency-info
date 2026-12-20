@@ -116,23 +116,6 @@ only for the final good run. The tests below that write a real stick say so in t
          ```
          grep -E "MB/s of new data|computer: load" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 40
          ```
-- [ ] **Checksum check progress lines** (long: reads every file of the profile once). The checksum check
-      (make-stick step 9 on a new image, `stage.py verify`) now prints a line every 30 seconds with files and
-      GB done of the total, the percent, the speed now, the time so far and the time left (PR "whole-job
-      progress for the checksum check").
-      1. Check the staging folder the same way step 9 checks the image (reads every file; nothing is written):
-         ```
-         cd ~/emergency-info && . venv/bin/activate
-         python3 content/stage.py --root "$INFO_PREPPER_ROOT" verify --profile usb512
-         ```
-      2. Every 30 seconds a line like `progress: 37 of 1204 files, 41.20 GB of 380.00 GB (11%), 85.3 MB/s now,
-         9:12 so far, about 1:06:00 left` should appear. Write down the first "about ... left" and the real
-         time it took (the last line says "took ...").
-      3. The same lines are in the progress log while a make-stick run is checking:
-         ```
-         grep "checksums progress" "$INFO_PREPPER_ROOT"/work/make-stick/progress.log | tail -n 5
-         ```
-      4. Send back the notes from step 2 (they replace the old 30-100 MB/s guess).
 - [ ] **Fake-drive check on a real stick** (about 1 minute; new in the fake-stick PR). It writes about 30 spots
       of 1 MiB and puts back what was there, so the stick's content is unchanged.
       1. Plug in a stick you can spare. Find its name (sdX): `lsblk -d -o NAME,SIZE,TRAN,MODEL`
