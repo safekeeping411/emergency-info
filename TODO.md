@@ -58,39 +58,6 @@ only for the final good run. The tests below that write a real stick say so in t
          how much differed; write down its time.
       4. Send back the notes and `"$INFO_PREPPER_ROOT"/work/make-stick/progress.log` (every step's time is in
          it, which also gives the real copy, build and write times the docs still guess).
-- [ ] **Rootless build, real stick** (long: hours; it erases the stick). `--practice --container` worked
-      (DEV, 2026-12-15) and an overnight practice run with the screen locked worked too, but a practice run never
-      writes a stick. This test proves the three things only a real stick shows: you may write the stick without
-      sudo, no password is asked anywhere, and step 10 (the write) still finishes with the screen locked. When it
-      passes, a session makes `--container` the default (see Build work). Any stick and profile will do; a 64 GB
-      stick with `usb64` is the quickest.
-      1. With the stick unplugged, then plugged in, list the drives; the new line is the stick (sdX):
-         ```
-         lsblk -d -o NAME,SIZE,TRAN,MODEL,SERIAL
-         ```
-      2. Check that you may write it without sudo. Your user name must be on a `user:` line:
-         ```
-         getfacl /dev/sdX
-         ```
-         Not there: run `bash setup-dev.sh --install --with rootless` once (it adds the udev rule), log out and back
-         in, then try again.
-      3. Run the build as yourself, with no sudo in front:
-         ```
-         ./make-stick.py --profile usb64 --container
-         ```
-         Answer its questions (pick the stick from step 1). Write down whether it asked for a password: it should
-         not.
-      4. When the screen shows `=== Step 10 of 11: Write the image to the drive ===` (the progress log, which you
-         can follow with `tail -f "$INFO_PREPPER_ROOT"/work/make-stick/progress.log` in a second terminal, shows
-         `=== step 10 of 11 (Write the image to the drive)`), lock the screen and walk away. The write may need you to be the active desktop user **[GUESS]**; this finds out.
-      5. When it ends, send back whether a password was asked, that you locked the screen during step 10, and:
-         ```
-         tail -n 80 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log
-         ```
-- [ ] **Fake-drive check inside a real run** (no extra time). `probe_drive.py` by itself passed on a 62.1 GB stick
-      (23 spots, DEV 2026-12-20). Still to see: on the next real run (`./make-stick.py --profile <profile>
-      --container`, for example the rootless test above), right after you type the drive's name it should print
-      "Checking that /dev/sdX really holds ... GB" and go on. Say if it did.
 
 ## DEV: tests on a laptop booted from the stick
 
@@ -194,7 +161,7 @@ Work a session can do without new decisions from DEV.
 
 - [ ] Ask a question, stage C "meaning search" (docs/ai-assistant.md; DEV A1 2026-12-08): waits on the first real `stage.py index --profile all` run, whose text sizes decide how big the passage vectors get (now 0.3-0.6 GB per profile, [GUESS]). Then: cut the medical, repair and food PDFs (and the medicine labels) into passages on the workstation, store one vector per passage with the same bge-small model, ship them read-only, search them on the laptop. Stages D and E are not planned (DEV: "Stop there")
 - [ ] After DEV's phone and tablet test: add the phone section to START-HERE.pdf (draft in docs/mobile-direct.md section 7, DEV A3 2026-12-09), including the list of hotspot-only features (section 5a, DEV A2 2026-12-09), and replace the [GUESS] items in docs/mobile-direct.md with the test results (DEV A15 2026-12-13: the phone test settles them)
-- [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; do it once DEV's real-stick `--container` test (workstation tests above) passes
+- [ ] Rootless build: make `--container` the default and remove the sudo ticket keeper (docs/rootless-build.md item 7). Approved by DEV 2026-12-15; DEV's real-stick `--container` test passed 2026-12-21 (usb64, 62 GB Kingston), so this is ready
 - [ ] Practice image name (DEV A1 2026-12-16, option A; after the usb512 VM checks): `<out>/images/<profile>.img`
       instead of `<out>/work/make-stick/practice-<profile>.img`; real-stick images stay `images/<profile>-<bytes>.img`;
       move an existing practice image to the new name on the next run (nothing copied again); update the docs that
