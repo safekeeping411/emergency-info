@@ -432,7 +432,7 @@ def polite_download(url, part, quiet, referer=None):
     progress = ["-sS"] if quiet else ["--progress-bar"]
     with LIMITS.host(url):
         return subprocess.run(["curl", "-fL", *browser_args(url, referer), "--retry", "3", "--retry-delay", "10",
-                               "--connect-timeout", "30", "-C", "-", "-o", str(part), *progress, url],
+                               "--connect-timeout", "30", "--speed-limit", "1", "--speed-time", "300", "-C", "-", "-o", str(part), *progress, url],
                               check=False).returncode
 
 
@@ -889,7 +889,8 @@ class RangeFile(io.RawIOBase):
             return 0
         end = min(self.pos + len(b), self.size) - 1
         with LIMITS.host(self.url):
-            r = subprocess.run(["curl", "-fsSL", "-A", USER_AGENT, "--retry", "3", "-r", f"{self.pos}-{end}",
+            r = subprocess.run(["curl", "-fsSL", "-A", USER_AGENT, "--retry", "3", "--connect-timeout", "30",
+                                "--max-time", "300", "-r", f"{self.pos}-{end}",
                                 self.url], capture_output=True, check=False)
         if r.returncode != 0:
             raise OSError(f"range read of {self.url} failed (curl exit {r.returncode})")

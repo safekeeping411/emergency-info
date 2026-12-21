@@ -62,6 +62,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # "fussy" sites answer 500 to programs but serve a browser (nps.gov at DEV's home, 2026-12-20)
         if "fussy" in path.parts and "Mozilla" not in self.headers.get("User-Agent", ""):
             return self.send_error(500)
+        # "silent" sites take the connection but answer only much later (extension.umaine.edu at DEV's home,
+        # 2026-12-21: `plan` waited 3 hours)
+        if "silent" in path.parts:
+            time.sleep(8)
         if "jscheck" in path.parts:
             body = b"<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>"
             self.send_response(403)
@@ -1019,6 +1023,23 @@ class FetchTest(unittest.TestCase):
             rc, out = self.run_stage("download", "--quiet")
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.store("t-fussy", "appa", "APPA_Map.pdf").read_bytes(), PDF)
+
+    def test_a_page_that_never_answers_fails_in_time(self):
+        """DEV 2026-12-21: two extension.umaine.edu pages never answered and `plan` (make-stick step 3) waited 3
+        hours in silence. A look-up now gives up after stage.PAGE_TIMEOUT and the item is reported."""
+        self.put("silent/pubs.htm", '<a href="/docs/a.pdf">A</a>')
+        self.put("docs/a.pdf", PDF)
+        self.item("t-silent", [{"page": f"{self.base}/silent/pubs.htm", "pdf": r"a\.pdf$", "save_as": "a.pdf"}])
+        log = self.tmp / "progress.log"
+        start = time.monotonic()
+        with mock.patch.object(stage, "PAGE_TIMEOUT", 1), \
+                mock.patch.dict(os.environ, {"INFO_PREPPER_PROGRESS_LOG": str(log)}):
+            rc, out = self.run_stage("plan")
+        self.assertLess(time.monotonic() - start, 7, out)
+        self.assertIn("look-up t-silent", log.read_text())     # tail -f shows which item is being looked up
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL t-silent", out)
+        self.assertIn("did not answer in time", out)
 
     def test_javascript_check_page_is_read_with_headless_chrome(self):
         self.put("jscheck/index.html", "never served")
