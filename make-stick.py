@@ -1617,9 +1617,8 @@ class Build:
 
     def wait_for_drive_access(self, dev, poll=15):
         """--container, steps 10 and 11: the desktop's access to the drive (udev uaccess) is taken away while
-        the session is not the active one, which a locked screen can cause on some desktops [GUESS: Mint's
-        light-locker, which switches to the login screen] (DEV 2026-12-20: "Permission denied: '/dev/sdf'"
-        after a long write). It was checked when the drive was picked, so here wait until it comes back
+        the session is not the active one, which a locked screen causes on DEV's desktop (DEV 2026-12-20:
+        "Permission denied: '/dev/sdf'" after a long write; 2026-12-21: step 11 waited until the unlock). It was checked when the drive was picked, so here wait until it comes back
         rather than stop an overnight run."""
         if not self.container or self.args.dry_run or os.access(dev, os.R_OK | os.W_OK):
             return
