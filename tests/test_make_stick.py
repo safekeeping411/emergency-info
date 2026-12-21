@@ -1685,6 +1685,37 @@ class Container(Base):
         self.assertEqual(r.cmds.count("HOST: udisksctl unmount -b /dev/sdb1"), 2, r.cmds)
         self.assertNotIn("sudo", "\n".join(r.cmds))
 
+    def test_real_drive_rootless_waits_for_a_locked_screen(self):
+        """DEV 2026-12-20: after hours of building, the drive could no longer be opened as you (Permission
+        denied; the desktop takes the access away while the screen is locked). Steps 10 and 11 wait until it
+        is back instead of failing."""
+        self.staging()
+        self.mark_done("download:{p}", "stage:{p}", "build")
+        r = FakeContainerRunner(drives=[disk("sdb", 128)])
+        real_access, real_exists = os.access, os.path.exists
+        state = {"locked": False, "naps": 0}
+
+        def access(p, m):
+            if p != "/dev/sdb":
+                return real_access(p, m)
+            if any("probe_drive.py" in c for c in r.cmds) and state["naps"] == 0:
+                state["locked"] = True                # locked from after the drive check on
+            return not state["locked"]
+
+        def nap(_s):
+            state["naps"] += 1
+            state["locked"] = False                   # unlocked during the wait
+        with mock.patch.object(ms.os, "access", access), \
+                mock.patch.object(ms.os.path, "exists", lambda p: True if p == "/dev/sdb" else real_exists(p)), \
+                mock.patch.object(ms.time, "sleep", nap):
+            rc, out = self.build(["--profile", "usb128", "--container", "--root", str(self.root)], r,
+                                 answers="sdb\n")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Unlock the screen and the run carries on by itself", out)
+        self.assertIn("/dev/sdb can be reached again", out)
+        self.assertEqual(state["naps"], 1)
+        self.assertTrue(any("write_image.py" in c for c in r.cmds))
+
     def test_real_drive_rootless(self):
         """Step 5b (DEV A1 2026-12-13): no sudo anywhere; write_image.py writes the stick as you on the host
         (its refusals see the host's /sys and mounts); step 11 checks it read-only in a container that sees

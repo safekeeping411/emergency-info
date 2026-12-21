@@ -1605,10 +1605,37 @@ class Build:
         Checked when the drive is picked, so an overnight run cannot stop at step 10 for this."""
         if not self.container or self.args.dry_run:
             return
-        if not os.access(d["dev"], os.R_OK | os.W_OK):
-            raise Failed(f"you cannot write {d['dev']} as yourself, which --container needs (no sudo). Install the "
-                         "USB rule once with:\n  bash setup-dev.sh --install --with rootless\nthen unplug the drive, "
-                         "plug it in again (log in at the desktop, not over SSH) and run again. Nothing was changed.")
+        if os.access(d["dev"], os.R_OK | os.W_OK):
+            self.had_access = True
+            return
+        if getattr(self, "had_access", False):        # it worked earlier in this run: a locked screen
+            self.wait_for_drive_access(d["dev"])
+            return
+        raise Failed(f"you cannot write {d['dev']} as yourself, which --container needs (no sudo). Install the "
+                     "USB rule once with:\n  bash setup-dev.sh --install --with rootless\nthen unplug the drive, "
+                     "plug it in again (log in at the desktop, not over SSH) and run again. Nothing was changed.")
+
+    def wait_for_drive_access(self, dev, poll=15):
+        """--container, steps 10 and 11: the desktop's access to the drive (udev uaccess) is taken away while
+        the session is not the active one, which a locked screen can cause on some desktops [GUESS: Mint's
+        light-locker, which switches to the login screen] (DEV 2026-12-20: "Permission denied: '/dev/sdf'"
+        after a long write). It was checked when the drive was picked, so here wait until it comes back
+        rather than stop an overnight run."""
+        if not self.container or self.args.dry_run or os.access(dev, os.R_OK | os.W_OK):
+            return
+        msg = (f"  You cannot reach {dev} right now (a locked screen can take the access away). Unlock the "
+               "screen and the run carries on by itself; waiting.")
+        print(msg, flush=True)
+        progress_log.log("make-stick", msg.strip())
+        start = time.monotonic()
+        while not os.access(dev, os.R_OK | os.W_OK):
+            if not os.path.exists(dev):
+                raise Failed(f"{dev} is gone (unplugged?). Plug it in again and run again; finished steps are "
+                             "skipped.")
+            time.sleep(poll)
+        took = progress_log.elapsed(time.monotonic() - start)
+        print(f"  {dev} can be reached again (waited {took}); carrying on.", flush=True)
+        progress_log.log("make-stick", f"  {dev} reachable again after {took}")
 
     def mount_p1(self, dev, readonly=False):
         p1 = part_path(dev, 1)
@@ -1847,6 +1874,7 @@ class Build:
         if self.container:
             # In the builder container, which sees this one drive only; read-only: partition 1 through the
             # patched exfat-fuse at its offset, the boot partitions copied out (write-tail.sh --check --image).
+            self.drive_access(self.drive)
             self.run.devices = [dev]
             try:
                 return self.checks(dev, "<drive mount>", quick=True)

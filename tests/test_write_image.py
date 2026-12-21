@@ -281,6 +281,35 @@ class Command(unittest.TestCase):
         self.assertEqual(seen, [True])
         self.assertEqual(held, {})                       # and it is let go afterwards
 
+    @unittest.skipUnless(shutil.which("sgdisk"), "needs sgdisk (gdisk)")
+    def test_read_back_needs_no_new_open_after_the_write(self):
+        """DEV 2026-12-20: after 137.7 min of writing, the read-back's own open failed with "Permission
+        denied: '/dev/sdf'" (make-stick.py --container: the desktop session's access to the drive had gone
+        meanwhile). Everything the read-back needs is opened before the write starts."""
+        from unittest import mock
+        img, drive = self.tmp / "a.img", self.tmp / "drive.bin"
+        make_image(img)
+        garbage_drive(drive)
+        denied = []
+        real_open, real_write = os.open, wi.write_ranges
+
+        def fake_open(path, flags, *a):
+            if denied and str(path) == str(drive):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_open(path, flags, *a)
+
+        def fake_write(*a, **k):
+            denied.append(True)                       # from here on the drive cannot be opened again
+            return real_write(*a, **k)
+        with mock.patch.object(wi, "check_device", return_value="test drive"), \
+                mock.patch.object(wi, "write_ranges", side_effect=fake_write), \
+                mock.patch.object(wi.os, "open", side_effect=fake_open):
+            rc, out = self.run_main("--yes", str(img), str(drive), stdin=f"{drive}\n")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("Permission denied", out)
+        img_b, got = img.read_bytes(), drive.read_bytes()
+        self.assertEqual(got[P2[0]:P2[1]], img_b[P2[0]:P2[1]])
+
     def test_partition_and_internal_disk_rules(self):
         """check_device refuses partitions and internal disks (of whatever this machine has)."""
         checked = 0
