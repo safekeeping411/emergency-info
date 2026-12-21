@@ -884,6 +884,17 @@ def item_store_files(item, store, state=None):
     return out
 
 
+def kept_into_files(lay, state, it, entry):
+    """For a fetch entry with `into:` whose look-up failed: the files of that folder in the item's last complete
+    set (store.json "sets") that are still in the store, so a site that is down for a while does not stop a
+    build that already has them. [] for an entry that never got its files (a new one still fails)."""
+    into = str(entry.get("into") or "").strip("/")
+    if not into:
+        return []
+    names = state.data.get("sets", {}).get(it["id"]) or []
+    return [n for n in names if n.startswith(into + "/") and (lay.store / it["id"] / n).is_file()]
+
+
 def in_names(rel, names):
     """Is rel one of names, or inside one of them (a folder job's name)?"""
     return any(rel == n or rel.startswith(n + "/") for n in names)
@@ -1479,6 +1490,11 @@ def cmd_download(args, dry_run):
             kept = entry.get("save_as") and (lay.store / it["id"] / entry["save_as"]).is_file()
             if kept:                             # fetched earlier, or saved there by hand with `guide`
                 print(f"  NOTE {it['id']}: {err}; using {entry['save_as']} already in the store")
+                continue
+            last = kept_into_files(lay, state, it, entry)
+            if last:                             # DEV 2026-12-20: nps.gov answered 500 from home, two runs running
+                print(f"  NOTE {it['id']}: {err}; using the {len(last)} file(s) of {entry['into']}/ from the last "
+                      f"download, already in the store")
                 continue
             failures.append((it["id"], err))
             hand.setdefault(it["id"], []).append(fetch.hand_step(entry, err))

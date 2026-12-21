@@ -226,6 +226,90 @@ class Command(unittest.TestCase):
         self.assertIn("is not a drive (block device)", out)
         self.assertEqual(target.read_bytes(), bytes(MIB))
 
+    def test_mounted_message_says_unmount_not_eject(self):
+        """DEV 2026-12-20: "eject it in the file manager" powered the stick off, so /dev/sdf was gone. The refusal
+        names the udisksctl unmount command for the mounted partition and warns that Eject removes the stick."""
+        from unittest import mock
+        real_open = open
+        fake_stat = os.stat_result((0o060660, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+
+        def fake_open(path, *a, **k):
+            if path == "/proc/self/mounts":
+                return io.StringIO("/dev/loop7p3 /media/u/prepper_live ext4 rw 0 0\n")
+            return real_open(path, *a, **k)
+        with mock.patch.object(wi.os, "stat", return_value=fake_stat), \
+                mock.patch.object(wi.os.path, "realpath", side_effect=lambda p: p), \
+                mock.patch.object(wi.os.path, "exists", return_value=False), \
+                mock.patch("builtins.open", side_effect=fake_open):
+            with self.assertRaises(wi.Refused) as cm:
+                wi.check_device("/dev/loop7", allow_loop=True)
+        msg = str(cm.exception)
+        self.assertIn("udisksctl unmount -b /dev/loop7p3", msg)
+        self.assertIn("without ejecting", msg)
+        self.assertNotIn("eject it in the file manager", msg)
+
+    @unittest.skipUnless(shutil.which("sgdisk"), "needs sgdisk (gdisk)")
+    def test_drive_stays_held_exclusively_through_the_read_back(self):
+        """DEV 2026-12-20: the drive was closed after the write, the desktop mounted the fresh prepper_live and
+        ext4 wrote its mount time into the superblock, so the read-back failed. The O_EXCL write handle (which
+        stops any mount of the drive's partitions) must still be open while the read-back runs."""
+        from unittest import mock
+        img, drive = self.tmp / "a.img", self.tmp / "drive.bin"
+        make_image(img)
+        garbage_drive(drive)
+        held, seen = {}, []
+        real_open, real_close = os.open, os.close
+
+        def fake_open(path, flags, *a):
+            fd = real_open(path, flags, *a)
+            if str(path) == str(drive) and flags & os.O_EXCL:
+                held[fd] = True
+            return fd
+
+        def fake_close(fd):
+            held.pop(fd, None)
+            return real_close(fd)
+
+        def fake_verify(path, *a, **k):
+            seen.append(bool(held))
+        with mock.patch.object(wi, "check_device", return_value="test drive"), \
+                mock.patch.object(wi, "verify_ranges", side_effect=fake_verify), \
+                mock.patch.object(wi.os, "open", side_effect=fake_open), \
+                mock.patch.object(wi.os, "close", side_effect=fake_close):
+            rc, out = self.run_main("--yes", str(img), str(drive), stdin=f"{drive}\n")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(seen, [True])
+        self.assertEqual(held, {})                       # and it is let go afterwards
+
+    @unittest.skipUnless(shutil.which("sgdisk"), "needs sgdisk (gdisk)")
+    def test_read_back_needs_no_new_open_after_the_write(self):
+        """DEV 2026-12-20: after 137.7 min of writing, the read-back's own open failed with "Permission
+        denied: '/dev/sdf'" (make-stick.py --container: the desktop session's access to the drive had gone
+        meanwhile). Everything the read-back needs is opened before the write starts."""
+        from unittest import mock
+        img, drive = self.tmp / "a.img", self.tmp / "drive.bin"
+        make_image(img)
+        garbage_drive(drive)
+        denied = []
+        real_open, real_write = os.open, wi.write_ranges
+
+        def fake_open(path, flags, *a):
+            if denied and str(path) == str(drive):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_open(path, flags, *a)
+
+        def fake_write(*a, **k):
+            denied.append(True)                       # from here on the drive cannot be opened again
+            return real_write(*a, **k)
+        with mock.patch.object(wi, "check_device", return_value="test drive"), \
+                mock.patch.object(wi, "write_ranges", side_effect=fake_write), \
+                mock.patch.object(wi.os, "open", side_effect=fake_open):
+            rc, out = self.run_main("--yes", str(img), str(drive), stdin=f"{drive}\n")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("Permission denied", out)
+        img_b, got = img.read_bytes(), drive.read_bytes()
+        self.assertEqual(got[P2[0]:P2[1]], img_b[P2[0]:P2[1]])
+
     def test_partition_and_internal_disk_rules(self):
         """check_device refuses partitions and internal disks (of whatever this machine has)."""
         checked = 0

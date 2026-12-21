@@ -729,6 +729,8 @@ DESCRIPTION
     README.txt (the restore by hand). It then reads every chunk back and
     checks it. The folder is <name>.partial until it is finished. Nothing is uploaded: copy or
     sync the folder yourself (DEV 2026-12-15).
+    The archive takes about as much room as the image's content: DEV's usb512 practice image packed
+    to 307 GiB (330 GB) on 2026-12-19, and a stick restored from it booted and served phones.
 
     An image fits only sticks at least its size. Make the image to archive with
         ./make-stick.py --profile PROFILE --practice --size standard

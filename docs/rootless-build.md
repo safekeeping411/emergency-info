@@ -220,7 +220,7 @@ check, plus DEV's own runs on the workstation and a real stick.
 4. **Launcher (1 session):** `make-stick.py --container` runs steps 2 to 9 in the builder; `--practice` works
    fully rootless; CI runs it.
 5. **Real stick (1 session):** udev rule in `setup-dev.sh --install`; steps 10 and 11 in the short container.
-6. **DEV's test:** a practice run and one real stick with `--container`.
+6. **DEV's test:** a practice run and one real stick with `--container`. Done: practice 2026-12-15; real usb64 stick PASS 2026-12-21, no password, screen locked during step 10 (step 11 waited for the unlock).
 7. **Clean-up (1 session):** after DEV's PASS, make `--container` the default; remove the sudo ticket keeper
    and the loop-device paths DEV no longer wants.
 

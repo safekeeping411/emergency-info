@@ -127,6 +127,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   SPICE also takes files dragged in. `spice-vdagent` goes into `phase2/packages-add.txt`, so every build has it
   (Q2, A1 - A); it is idle on a laptop. [GUESS: about 0.2 MB, and it does nothing without the VM's SPICE channel.]
   Rejected: clipboard on VNC only (B), SPICE plus VNC clipboard (C), spice-vdagent only in VM test builds. PR: this one.
+- **[DEV]** 2026-12-20: no clean-up of the extra "writable" partition on sticks booted before the `nopersistent`
+  fix (2026-12-13). Reason: every stick handed out is rewritten with the current build, and a make-stick write
+  replaces the whole partition table. Rejected: checking and fixing each old stick with `write-tail.sh --replace`.
+  PR: #32.
 
 ## Look (boot splash, home page, browser)
 
@@ -254,6 +258,11 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Content (manifest)
 
+- **[DEV]** 2026-12-20 (Q1, A1): an HTTP 500 gets the same one site-friendly, browser-like retry as 403, 429 and
+  503 (`fetch.REFUSED_STATUS`). Reason: nps.gov's Appalachian Trail maps page answered 500 to this program at
+  DEV's home but opened in a browser, and stopped make-stick at step 3 twice. Same PR: a failed look-up of an
+  `into:` entry whose files from the last download are still in the store is a NOTE, not a stop. Rejected:
+  leaving 500 as a plain failure. PR: #32.
 - **[DEV]** 2026-12-16: the FDA medicine labels book (`med-fda-drug-labels`) is 28 MB in the manifest, as the
   booted usb512 practice image showed, not the 300 MB guess (every profile 0.27 GB smaller). Whether 28 MB is the
   whole book is a TODO check. PR: this thread's VM-check polish PR.

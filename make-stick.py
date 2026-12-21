@@ -632,6 +632,24 @@ def candidates(drives, need_bytes, protected):
     return good, skipped
 
 
+def mounted_parts(dev, mounts="/proc/self/mounts"):
+    """The partitions of dev (/dev/sdb1, /dev/nvme0n1p2, ...) that are mounted now. The desktop mounts a
+    plugged-in stick's partitions by itself (DEV 2026-12-20: step 6 stopped on /dev/sdf3)."""
+    name = os.path.basename(dev)
+    found = []
+    try:
+        with open(mounts) as f:
+            for line in f:
+                src = line.split()[0]
+                base = os.path.basename(src)
+                if src.startswith("/dev/") and base != name and base.startswith(name) \
+                        and base[len(name):].lstrip("p").isdigit() and src not in found:
+                    found.append(src)
+    except OSError:
+        pass
+    return found
+
+
 def describe(d):
     tag = "  ** already an EMERGENCY drive **" if is_emergency(d) else ""
     return f"{d['name']:<8} {d['size'] / GB:>6.0f} GB  {d['model'] or 'unknown model'}{tag}"
@@ -1077,6 +1095,20 @@ class Build:
         return [sys.executable, str(REPO / "usb" / "probe_drive.py"), "--yes",
                 *(["--allow-loop"] if self.test_loop_drive() else []), dev]
 
+    def release_drive(self, dev):
+        """Unmount the partitions of the picked drive that the desktop mounted (without ejecting it: Eject powers
+        a stick off). The drive was picked and confirmed; nothing on it is changed."""
+        for part in mounted_parts(dev):
+            print(f"  {part} is mounted (the desktop does that when a stick is plugged in); unmounting it.")
+            if self.container:
+                rc, _ = self.run.call(["udisksctl", "unmount", "-b", part], host=True)
+            else:
+                rc, _ = self.run.call(["umount", part], root=True)
+            if rc != 0:
+                raise Failed(f"could not unmount {part} (exit code {rc}). Close any window showing the stick, "
+                             f"then run: udisksctl unmount -b {part}   (not Eject, which powers the stick off), "
+                             "and run me again.")
+
     def probe_drive(self):
         """Step 6, right after the drive is picked (DEV A33 2026-12-13): usb/probe_drive.py tests about 30 spots
         of 1 MiB from the drive's start to its end and puts their old data back, so a fake drive (smaller than
@@ -1084,6 +1116,7 @@ class Build:
         if self.stick_done("written"):
             return
         dev = self.drive["dev"]
+        self.release_drive(dev)
         print(f"Checking that {dev} really holds {self.drive['size'] / GB:.0f} GB (a few seconds; "
               "what is on it now is put back):")
         cmd = self.probe_cmd(dev)
@@ -1572,10 +1605,36 @@ class Build:
         Checked when the drive is picked, so an overnight run cannot stop at step 10 for this."""
         if not self.container or self.args.dry_run:
             return
-        if not os.access(d["dev"], os.R_OK | os.W_OK):
-            raise Failed(f"you cannot write {d['dev']} as yourself, which --container needs (no sudo). Install the "
-                         "USB rule once with:\n  bash setup-dev.sh --install --with rootless\nthen unplug the drive, "
-                         "plug it in again (log in at the desktop, not over SSH) and run again. Nothing was changed.")
+        if os.access(d["dev"], os.R_OK | os.W_OK):
+            self.had_access = True
+            return
+        if getattr(self, "had_access", False):        # it worked earlier in this run: a locked screen
+            self.wait_for_drive_access(d["dev"])
+            return
+        raise Failed(f"you cannot write {d['dev']} as yourself, which --container needs (no sudo). Install the "
+                     "USB rule once with:\n  bash setup-dev.sh --install --with rootless\nthen unplug the drive, "
+                     "plug it in again (log in at the desktop, not over SSH) and run again. Nothing was changed.")
+
+    def wait_for_drive_access(self, dev, poll=15):
+        """--container, steps 10 and 11: the desktop's access to the drive (udev uaccess) is taken away while
+        the session is not the active one, which a locked screen causes on DEV's desktop (DEV 2026-12-20:
+        "Permission denied: '/dev/sdf'" after a long write; 2026-12-21: step 11 waited until the unlock). It was checked when the drive was picked, so here wait until it comes back
+        rather than stop an overnight run."""
+        if not self.container or self.args.dry_run or os.access(dev, os.R_OK | os.W_OK):
+            return
+        msg = (f"  You cannot reach {dev} right now (a locked screen can take the access away). Unlock the "
+               "screen and the run carries on by itself; waiting.")
+        print(msg, flush=True)
+        progress_log.log("make-stick", msg.strip())
+        start = time.monotonic()
+        while not os.access(dev, os.R_OK | os.W_OK):
+            if not os.path.exists(dev):
+                raise Failed(f"{dev} is gone (unplugged?). Plug it in again and run again; finished steps are "
+                             "skipped.")
+            time.sleep(poll)
+        took = progress_log.elapsed(time.monotonic() - start)
+        print(f"  {dev} can be reached again (waited {took}); carrying on.", flush=True)
+        progress_log.log("make-stick", f"  {dev} reachable again after {took}")
 
     def mount_p1(self, dev, readonly=False):
         p1 = part_path(dev, 1)
@@ -1771,6 +1830,7 @@ class Build:
             print("This image was written to this drive before (same serial number), so only the pieces that")
             print("changed are written: each piece is read from the drive first (DEV A1 2026-12-11).")
         self.detach_image()
+        self.release_drive(dev)
         if self.container:
             # As you, on this computer, not in the container: write_image.py's refusals (USB or removable
             # only, whole drive, not mounted anywhere, same size as the image) read this computer's own
@@ -1813,6 +1873,7 @@ class Build:
         if self.container:
             # In the builder container, which sees this one drive only; read-only: partition 1 through the
             # patched exfat-fuse at its offset, the boot partitions copied out (write-tail.sh --check --image).
+            self.drive_access(self.drive)
             self.run.devices = [dev]
             try:
                 return self.checks(dev, "<drive mount>", quick=True)

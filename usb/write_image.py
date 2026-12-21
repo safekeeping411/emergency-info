@@ -180,8 +180,9 @@ def check_device(dev, allow_loop):
             base = os.path.basename(src)
             if src.startswith("/dev/") and (base == name or (base.startswith(name) and
                                                               base[len(name):].lstrip("p").isdigit())):
-                raise Refused(f"{src} is mounted at {line.split()[1]}. Unmount it (or eject it in the file "
-                              "manager without unplugging) and try again.")
+                raise Refused(f"{src} is mounted at {line.split()[1]}. Unmount it without ejecting the stick "
+                              f"(Eject powers it off, and it is gone until you plug it in again): "
+                              f"udisksctl unmount -b {src}, then try again.")
     return name
 
 
@@ -259,14 +260,16 @@ def read_chunk(fd, buf, off, n):
     return os.pread(fd, n, off)
 
 
-def write_ranges(src_fd, dst_fd, copy, zero, total, out=None, compare=None):
+def write_ranges(src_fd, dst_fd, copy, zero, total, out=None, compare=None, reader=None):
     """Copy the copy ranges from src to dst and zero the zero ranges on dst; returns, per chunk in drive
     order, the SHA-256 of what was written (ZERO_DIGEST for a zeroed chunk).
     compare (the drive's path): read each chunk from the drive first and leave it alone when it already
-    matches (SAME in the list: nothing to read back)."""
+    matches (SAME in the list: nothing to read back). reader: an open_for_reading result to compare with
+    (left open), instead of opening compare."""
     digests, since_sync, written = [], 0, 0
     prog = Progress("Comparing and writing" if compare else "Writing", total, out)
-    rfd, rbuf = open_for_reading(compare) if compare else (None, None)
+    own = bool(compare) and reader is None
+    rfd, rbuf = open_for_reading(compare) if own else (reader if compare else (None, None))
     try:
         for off, n, is_copy in jobs(copy, zero):
             if is_copy:
@@ -293,7 +296,7 @@ def write_ranges(src_fd, dst_fd, copy, zero, total, out=None, compare=None):
                 since_sync = 0
             prog.add(n)
     finally:
-        if rfd is not None:
+        if own:
             os.close(rfd)
             if rbuf is not None:
                 rbuf.close()
@@ -321,12 +324,18 @@ def open_for_reading(path):
     return fd, None
 
 
-def verify_ranges(path, copy, zero, digests, total=None, out=None):
+def verify_ranges(path, copy, zero, digests, total=None, out=None, reader=None):
     """Read every written range back from path and compare; Mismatch names the first bad byte range.
-    Chunks marked SAME (--compare found them equal) were read already and are skipped."""
+    Chunks marked SAME (--compare found them equal) were read already and are skipped.
+    reader: an open_for_reading result opened before the write (left open), instead of opening path again."""
     todo = [(job, want) for job, want in zip(jobs(copy, zero), digests) if want is not SAME]
     total = sum(job[1] for job, _w in todo)
-    fd, buf = open_for_reading(path)
+    if reader is None:
+        fd, buf = open_for_reading(path)
+    else:
+        fd, buf = reader
+        if buf is None:
+            drop_cache(fd)                            # no O_DIRECT: make the reads come from the drive
     prog = Progress("Reading back", total, out)
     zeros = hashlib.sha256(bytes(CHUNK)).digest()
     try:
@@ -339,9 +348,10 @@ def verify_ranges(path, copy, zero, digests, total=None, out=None):
                                "different from what was written.")
             prog.add(n)
     finally:
-        os.close(fd)
-        if buf is not None:
-            buf.close()
+        if reader is None:
+            os.close(fd)
+            if buf is not None:
+                buf.close()
     prog.end()
 
 
@@ -392,15 +402,25 @@ def main(argv=None):
             except OSError as e:
                 raise Refused(f"cannot open {args.device} for writing: {e.strerror} (is it mounted or in use?)") \
                     from e
+            # The reader is opened now, not after the write: a desktop session that became inactive during
+            # a long write (a locked screen) may have lost its access to the drive by then (DEV 2026-12-20:
+            # "Permission denied: '/dev/sdf'" after 137.7 min of writing, make-stick.py --container).
+            reader = open_for_reading(args.device)
             try:
                 digests = write_ranges(src, dst, copy, zero, total,
-                                       compare=args.device if args.compare else None)
+                                       compare=args.device if args.compare else None, reader=reader)
                 drop_cache(dst)
+                # Keep the O_EXCL hold through the read-back: the desktop cannot mount a partition while it
+                # is held (DEV 2026-12-20: it mounted the fresh prepper_live, ext4 wrote its mount time into
+                # the superblock, and the read-back failed on 23 bytes at the start of that partition).
+                verify_ranges(args.device, copy, zero, digests, reader=reader)
             finally:
+                os.close(reader[0])
+                if reader[1] is not None:
+                    reader[1].close()
                 os.close(dst)
         finally:
             os.close(src)
-        verify_ranges(args.device, copy, zero, digests)
         try:
             fd = os.open(args.device, os.O_RDONLY)
             try:

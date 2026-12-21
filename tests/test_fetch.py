@@ -59,6 +59,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # "jscheck" sites answer every program with a JavaScript check page (only headless Chrome gets past).
         if ("picky" in path.parts or "private" in path.parts) and "Mozilla" not in self.headers.get("User-Agent", ""):
             return self.send_error(403)
+        # "fussy" sites answer 500 to programs but serve a browser (nps.gov at DEV's home, 2026-12-20)
+        if "fussy" in path.parts and "Mozilla" not in self.headers.get("User-Agent", ""):
+            return self.send_error(500)
         if "jscheck" in path.parts:
             body = b"<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>"
             self.send_response(403)
@@ -451,6 +454,36 @@ class FetchTest(unittest.TestCase):
         text = report.read_text()
         self.assertIn("0 problems, 1 dead links on source sites", text)
         self.assertRegex(text, r"t-midw \| en_midw_2026_bm\.pdf \| http")
+
+    def test_failed_lookup_uses_last_files_of_an_into_folder(self):
+        """DEV 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 from home and stopped make-stick at
+        step 3, though APPA_Map.pdf from the last download was in the store. An `into:` entry whose files are in
+        the item's last set is a NOTE and stays linked; an entry that never got its files still fails."""
+        self.put("a/index.html", '<a href="/a/one.pdf">1</a>')
+        self.put("a/one.pdf", PDF)
+        self.put("b/index.html", '<a href="/b/two.pdf">2</a>')
+        self.put("b/two.pdf", PDF)
+        self.item("t-np", [{"crawl": f"{self.base}/a/", "pattern": r"one\.pdf$", "into": "aa"},
+                           {"crawl": f"{self.base}/b/", "pattern": r"two\.pdf$", "into": "bb"}],
+                  dest="02-maps/parks/")
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        (self.www / "b" / "index.html").unlink()          # the site's page is gone for a while
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("FAIL t-np", out)
+        self.assertIn("NOTE t-np:", out)
+        self.assertIn("using the 1 file(s) of bb/ from the last download", out)
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(self.content("02-maps/parks/bb/two.pdf").is_symlink())
+        self.assertTrue(self.content("02-maps/parks/aa/one.pdf").is_symlink())
+        # a new entry whose page fails never had files: still a failure
+        self.item("t-np2", [{"crawl": f"{self.base}/gone/", "pattern": r"x\.pdf$", "into": "cc"}],
+                  dest="02-maps/parks2/")
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL t-np2", out)
 
     def test_crawl_folders_exclude_and_new_edition(self):
         for name in ("en_wtnd_2025/en_wtnd_2025_01.pdf", "en_wtnd_2025/en_wtnd_2025_02.pdf",
@@ -974,6 +1007,18 @@ class FetchTest(unittest.TestCase):
         self.assertIn("asking once more the way a browser does", out)
         self.assertIn("browser-like retry: robots.txt asks programs not to fetch it", out)
         self.assertFalse(self.store("t-picky", "x.pdf").exists())
+
+    def test_server_error_500_gets_the_browser_like_retry_too(self):
+        """DEV A1 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 to this program at DEV's home but
+        opened in a browser; a 500 gets the same one site-friendly retry as 403, 429 and 503."""
+        self.put("fussy/maps.htm", '<a href="/upload/APPA_Map.pdf">Map</a>')
+        self.put("upload/APPA_Map.pdf", PDF)       # the file itself is served (curl retries a 500 for a minute)
+        self.item("t-fussy", [{"crawl": f"{self.base}/fussy/maps.htm", "pattern": r"/APPA_Map\.pdf$",
+                               "into": "appa"}], dest="02-maps/parks/")
+        with mock.patch.object(fetch, "POLITE_WAIT", 0):
+            rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.store("t-fussy", "appa", "APPA_Map.pdf").read_bytes(), PDF)
 
     def test_javascript_check_page_is_read_with_headless_chrome(self):
         self.put("jscheck/index.html", "never served")

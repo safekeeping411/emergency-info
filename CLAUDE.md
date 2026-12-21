@@ -153,7 +153,7 @@ INFO_PREPPER_PODMAN_TEST=1 python3 -m unittest tests.test_make_stick.ContainerPr
   and English sources only, no Portuguese-language ZIMs. The laptop shows its own clock (no fixed time zone).
 - `stage.py` never writes to a USB; its `usb` command only prints commands. Fetchers must not log in, fill
   forms, answer CAPTCHAs or get past paywalls. Requests use the honest User-Agent (`fetch.USER_AGENT`) first;
-  a site that refuses it (403/429/503) may be asked once more in a **site-friendly** way (DEV, 2026-12-07):
+  a site that refuses it (403/429/500/503; 500 since 2026-12-20) may be asked once more in a **site-friendly** way (DEV, 2026-12-07):
   only where robots.txt allows, after a pause, within `fetch.LIMITS`, with a browser User-Agent, Accept,
   Referer and cookies, and headless Chrome for a JavaScript check page (`fetch.polite_text`,
   `polite_download`). Never hammer a site. Still refused: the file becomes a `guide` step. Kiwix file names change,
