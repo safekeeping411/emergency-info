@@ -421,6 +421,41 @@ class Flow(Base):
         self.assertIn("cancelled. Nothing was changed.", out)
         self.assertFalse(any("make-usb" in c for c in r.cmds))
 
+    def backup_disk(self):
+        p = part("sdb1", label="Backup", mountpoint="/media/dev/Backup")
+        p.update(fstype="ext4", fsused=str(812 * GB))
+        return disk("sdb", 1000, model="WD Elements 25A3", serial="wd", children=[p])
+
+    def test_drive_with_data_needs_its_model_name_typed(self):
+        """DEV A1 2026-12-21: a drive that is not empty and not an EMERGENCY drive (a backup disk plugged in by
+        mistake) shows what is on it, and typing just its name (sdb) cancels."""
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=[self.backup_disk()])
+        rc, out = self.build(["--profile", "usb128"], r, answers="sdb\n")
+        self.assertEqual(rc, 1)
+        self.assertIn("sdb is not empty and not an EMERGENCY drive", out)
+        self.assertIn('sdb1: ext4 "Backup", 1.0 GB, 812.0 GB used, mounted at /media/dev/Backup', out)
+        self.assertIn("Type the drive's model name (WD Elements 25A3)", out)
+        self.assertIn("cancelled. Nothing was changed.", out)
+        self.assertFalse(any("probe_drive" in c or "udisksctl" in c or "umount" in c for c in r.cmds), r.cmds)
+
+    def test_drive_with_data_goes_on_with_its_model_name(self):
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=[self.backup_disk()])
+        rc, out = self.build(["--profile", "usb128"], r, answers="wd elements  25a3\n")
+        self.assertNotIn("cancelled", out)
+        self.assertTrue(any("probe_drive" in c for c in r.cmds), out)
+
+    def test_holds_data_rules(self):
+        self.assertFalse(ms.holds_data({"labels": [], "partlabels": [], "parts": [], "fstype": ""}))
+        self.assertTrue(ms.holds_data({"labels": [], "partlabels": [], "parts": [], "fstype": "vfat"}))
+        self.assertTrue(ms.holds_data({"labels": ["Backup"], "partlabels": [], "parts": [{"name": "sdb1"}],
+                                       "fstype": ""}))
+        self.assertFalse(ms.holds_data({"labels": ["EMERGENCY"], "partlabels": ["info_partition"],
+                                        "parts": [{"name": "sdb1"}], "fstype": ""}))
+
     def test_drive_list_rules(self):
         self.staging(size=10)
         self.mark_done("tools", "download:{p}", "stage:{p}", "build")
