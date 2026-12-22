@@ -572,7 +572,8 @@ class ContainerRunner(Runner):
 def list_drives(runner):
     """Whole disks from lsblk, as dicts: dev, name, size, model, serial, removable, usb, labels, mounts."""
     out = runner.query(["lsblk", "-J", "-b", "-o",
-                        "NAME,PATH,SIZE,TYPE,TRAN,RM,VENDOR,MODEL,SERIAL,LABEL,PARTLABEL,MOUNTPOINT,LOG-SEC"])
+                        "NAME,PATH,SIZE,TYPE,TRAN,RM,VENDOR,MODEL,SERIAL,LABEL,PARTLABEL,MOUNTPOINT,LOG-SEC,"
+                        "FSTYPE,FSUSED"])
     try:
         devices = json.loads(out or "{}").get("blockdevices", [])
     except ValueError:
@@ -601,8 +602,33 @@ def list_drives(runner):
             "labels": [k.get("label") for k in kids if k.get("label")],
             "partlabels": [k.get("partlabel") for k in kids if k.get("partlabel")],
             "mounts": [m for m in [d.get("mountpoint")] + [k.get("mountpoint") for k in kids] if m],
+            "fstype": d.get("fstype") or "",
+            "parts": [{"name": k.get("name") or "", "size": int(k.get("size") or 0),
+                       "fstype": k.get("fstype") or "", "label": k.get("label") or k.get("partlabel") or "",
+                       "used": int(k["fsused"]) if str(k.get("fsused") or "").isdigit() else None,
+                       "mount": k.get("mountpoint") or ""}
+                      for k in kids if k.get("type") in ("part", None)],
         })
     return drives
+
+
+def holds_data(drive):
+    """DEV A1 2026-12-21: a drive that is neither empty nor an emergency-info drive (it has partitions or a
+    file system: a backup disk plugged in by mistake, say) needs its model name typed, not just sdX."""
+    return not is_emergency(drive) and bool(drive.get("parts") or drive.get("fstype"))
+
+
+def contents(drive):
+    """Lines that say what is on a drive now: each partition's file system, label, size and used space."""
+    lines = []
+    for p in drive.get("parts") or []:
+        what = " ".join(x for x in (p["fstype"] or "no file system", f"\"{p['label']}\"" if p["label"] else "") if x)
+        used = (f", {human(p['used'])} used" if p["used"] is not None else
+                ", used space unknown (not mounted)" if p["fstype"] else "")
+        lines.append(f"{p['name']}: {what}, {human(p['size'])}{used}" + (f", mounted at {p['mount']}" if p["mount"] else ""))
+    if not lines and drive.get("fstype"):
+        lines.append(f"{drive['name']}: {drive['fstype']} on the whole drive (no partitions)")
+    return lines
 
 
 def is_emergency(drive):
@@ -1352,7 +1378,16 @@ class Build:
         print("(It is written only at step 10, after its image is made and checked; you can leave after this.")
         print(" Only a fake-drive check comes first: a few spots written, read back and put back as they were.)")
         self.drive_access(d)
-        if ask(f"Type the drive's name ({d['name']}) to erase it, or anything else to cancel: ") != d["name"]:
+        if holds_data(d):
+            print(f"!!! {d['name']} is not empty and not an EMERGENCY drive. It holds now:")
+            for line in contents(d):
+                print(f"!!!   {line}")
+            word = d["model"] or f"ERASE {d['name']}"
+            print("!!! If that is a backup or any drive you still need, unplug it and cancel.")
+            answer = ask(f"Type the drive's model name ({word}) to erase it, or anything else to cancel: ")
+            if " ".join(answer.split()).casefold() != " ".join(word.split()).casefold():
+                raise Failed("cancelled. Nothing was changed.")
+        elif ask(f"Type the drive's name ({d['name']}) to erase it, or anything else to cancel: ") != d["name"]:
             raise Failed("cancelled. Nothing was changed.")
         self.drive = d
         self.state["stick"] = {"profile": self.profile, "dev": d["dev"], "serial": d["serial"],

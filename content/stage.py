@@ -181,9 +181,17 @@ def pick_root(arg):
 # Network helpers (all through curl)
 
 
+# A look-up gives up after this many seconds (curl --max-time; with its retries at most twice that). DEV
+# 2026-12-21: two extension.umaine.edu pages never answered and `plan` waited 3 hours on them.
+PAGE_TIMEOUT = 120
+# A download that receives nothing for this many seconds is cut and retried (curl --speed-time).
+STALL_SECONDS = 300
+
+
 def curl_text(url):
     with fetch.LIMITS.host(url):
-        r = subprocess.run(["curl", "-fsSL", "-A", fetch.USER_AGENT, "--retry", "3", "--connect-timeout", "30", url],
+        r = subprocess.run(["curl", "-fsSL", "-A", fetch.USER_AGENT, "--retry", "3", "--connect-timeout", "30",
+                            "--max-time", str(PAGE_TIMEOUT), "--retry-max-time", str(2 * PAGE_TIMEOUT), url],
                            capture_output=True, text=True, check=False)
     if r.returncode == 0:
         return r.stdout
@@ -208,6 +216,8 @@ def curl_reason(rc, stderr):
     and a plain hint when the site refused this program (2026-12-07: ncvec.org refused at DEV's home
     while it answered in the cloud)."""
     code = curl_status(stderr)
+    if code is None and rc == 28:
+        return "curl exit 28: the site did not answer in time"
     if code is None:
         return f"curl exit {rc}"
     hint = {403: "the site refused this program",
@@ -219,7 +229,8 @@ def curl_reason(rc, stderr):
 def remote_size(url):
     """Content-Length of the final response after redirects, or None."""
     with fetch.LIMITS.host(url):
-        r = subprocess.run(["curl", "-sIL", "-A", fetch.USER_AGENT, "--connect-timeout", "30", url],
+        r = subprocess.run(["curl", "-sIL", "-A", fetch.USER_AGENT, "--connect-timeout", "30",
+                            "--max-time", str(PAGE_TIMEOUT), url],
                            capture_output=True, text=True, check=False)
     size = None
     for line in r.stdout.splitlines():
@@ -323,7 +334,7 @@ def oversized(part, size):
 def curl_download(url, part, quiet, size=None, lock_fd=None):
     progress = ["-sS"] if quiet or not sys.stderr.isatty() else ["--progress-bar"]
     cmd = ["curl", "-fL", "-A", fetch.USER_AGENT, "--retry", "5", "--retry-delay", "10", "--connect-timeout", "30",
-           "-C", "-", "-o", str(part), *progress, url]
+           "--speed-limit", "1", "--speed-time", str(STALL_SECONDS), "-C", "-", "-o", str(part), *progress, url]
     rc = run_download(cmd, part, size, lock_fd)
     if rc == 33:                             # server refused the resume: start over
         part.unlink(missing_ok=True)
@@ -1462,10 +1473,21 @@ def cmd_download(args, dry_run):
     print(f"Resolving file names and sizes ({args.jobs} at a time)...", flush=True)
 
     def lookup(it):
-        item_jobs, bad_entries = resolve(it, lay)
-        for j in item_jobs:
-            if j.size is None and j.url and not j.folder and rule_type(it) in ("kiwix", "fixed"):
-                j.size = remote_size(j.url)
+        # In the progress log (tail -f), so a slow site shows by name (DEV 2026-12-21: 3 silent hours).
+        progress_log.log("stage.py", f"  look-up {it['id']}")
+        start = time.monotonic()
+        try:
+            item_jobs, bad_entries = resolve(it, lay)
+            for j in item_jobs:
+                if j.size is None and j.url and not j.folder and rule_type(it) in ("kiwix", "fixed"):
+                    j.size = remote_size(j.url)
+        except Exception as e:
+            progress_log.log("stage.py", f"  look-up {it['id']} failed after "
+                             f"{progress_log.elapsed(time.monotonic() - start)}: {e}")
+            raise
+        took = time.monotonic() - start
+        if took >= 10:
+            progress_log.log("stage.py", f"  look-up {it['id']} took {progress_log.elapsed(took)}")
         return item_jobs, bad_entries
 
     looked_up = [None] * len(auto)                # (result, error) per item, in manifest order

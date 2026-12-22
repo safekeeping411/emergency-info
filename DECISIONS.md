@@ -131,6 +131,12 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   fix (2026-12-13). Reason: every stick handed out is rewritten with the current build, and a make-stick write
   replaces the whole partition table. Rejected: checking and fixing each old stick with `write-tail.sh --replace`.
   PR: #32.
+- **[DEV]** 2026-12-21 (Q1, A1): at step 6, a drive that is neither empty nor an emergency-info drive (it has
+  partitions or a file system) shows what is on it (each partition's file system, label, size, used space, mount)
+  and needs its model name typed (case and spaces ignored; `ERASE sdX` when it has no model) instead of `sdX`.
+  Reason: any USB disk of 58 GB to 2.2 TB is listed like a stick, and since PR #32 make-stick unmounts the picked
+  drive by itself, so "it is mounted" no longer stops a wrong pick (DEV asked what protects a backup drive).
+  Rejected: keep the `sdX` confirmation for every drive. PR: #33.
 
 ## Look (boot splash, home page, browser)
 
