@@ -172,6 +172,24 @@ Work a session can do without new decisions from DEV.
       fine). Firefox has no ePub viewer, so a book in ePub needs an offline reader page served by nginx (for
       example foliate-js or epub.js copied in, no CDN) that the links open instead. DEV A1 2026-12-20: every
       Prunelle book (`wiki-kids-prunelle`, ePubs inside its ZIM) does it; start there.
+- [ ] **Whole-US street maps with house numbers, usb128 and up** (DEV 2026-12-22; not usb64: the zoom 15 US map
+      alone would use all its free space). usb256 and up already draw every US street, and usb1tb is set to search
+      them all; house numbers cover 10 states and Portugal. Checked 2026-12-22 against the OpenAddresses run list:
+      1. `map-house-numbers`: add the other 40 states and DC, about 126 M addresses with a number, 3.8 GB to
+         download, 1.8-2.0 GB more on the drive **[GUESS: from the bytes per address of DEV's builds]**.
+         Use the statewide sources, except where there is none (AL, CA, GA, HI, IL, LA, NV), it has no house numbers
+         (NE) or it is much smaller than the county files (MI): use the county files there. FL is
+         `us/fl/statewide2` (2022; `us/fl/statewide` is from 2020), MS is three sources (east, west, partial).
+      2. `fetch.openaddresses_sources` keeps one run per source name, but OH, WV and MN list two runs under one
+         name: keep both for OH and WV, the newer one for MN. Add a test.
+      3. `street_search: [us.geojson]` on usb128, usb256 and usb512 (usb1tb has it).
+      4. usb128: `map-streets-us-z15` (17.3 GB) in place of its z13 US, Northeast and Southeast street maps.
+      5. Free space after, estimated: usb128 about 12%, usb256 13%, usb512 20.1-20.2%, usb1tb 23%, without the
+         street search files (size not measured yet). usb512's rule is 20%: measure it before writing that stick.
+      6. Known gaps: MO (1.9 M addresses for 2.8 M homes), SD (its statewide file is from 2020), KS and HI are thin;
+         the AL and LA county files cover about 85% of the people. Wisconsin: 1.1 M of 3.6 M rows fail
+         OpenAddresses' number check; look at why. Say in the docs which states are thin.
+      7. Workstation time: an hour or more for the house numbers, several hours for the street search **[GUESS]**.
 
 ## Ideas and later
 
