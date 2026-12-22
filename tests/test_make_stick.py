@@ -421,6 +421,41 @@ class Flow(Base):
         self.assertIn("cancelled. Nothing was changed.", out)
         self.assertFalse(any("make-usb" in c for c in r.cmds))
 
+    def backup_disk(self):
+        p = part("sdb1", label="Backup", mountpoint="/media/dev/Backup")
+        p.update(fstype="ext4", fsused=str(812 * GB))
+        return disk("sdb", 1000, model="WD Elements 25A3", serial="wd", children=[p])
+
+    def test_drive_with_data_needs_its_model_name_typed(self):
+        """DEV A1 2026-12-21: a drive that is not empty and not an EMERGENCY drive (a backup disk plugged in by
+        mistake) shows what is on it, and typing just its name (sdb) cancels."""
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=[self.backup_disk()])
+        rc, out = self.build(["--profile", "usb128"], r, answers="sdb\n")
+        self.assertEqual(rc, 1)
+        self.assertIn("sdb is not empty and not an EMERGENCY drive", out)
+        self.assertIn('sdb1: ext4 "Backup", 1.0 GB, 812.0 GB used, mounted at /media/dev/Backup', out)
+        self.assertIn("Type the drive's model name (WD Elements 25A3)", out)
+        self.assertIn("cancelled. Nothing was changed.", out)
+        self.assertFalse(any("probe_drive" in c or "udisksctl" in c or "umount" in c for c in r.cmds), r.cmds)
+
+    def test_drive_with_data_goes_on_with_its_model_name(self):
+        self.staging()
+        self.mark_done("tools", "download:{p}", "stage:{p}", "build")
+        r = FakeRunner(drives=[self.backup_disk()])
+        rc, out = self.build(["--profile", "usb128"], r, answers="wd elements  25a3\n")
+        self.assertNotIn("cancelled", out)
+        self.assertTrue(any("probe_drive" in c for c in r.cmds), out)
+
+    def test_holds_data_rules(self):
+        self.assertFalse(ms.holds_data({"labels": [], "partlabels": [], "parts": [], "fstype": ""}))
+        self.assertTrue(ms.holds_data({"labels": [], "partlabels": [], "parts": [], "fstype": "vfat"}))
+        self.assertTrue(ms.holds_data({"labels": ["Backup"], "partlabels": [], "parts": [{"name": "sdb1"}],
+                                       "fstype": ""}))
+        self.assertFalse(ms.holds_data({"labels": ["EMERGENCY"], "partlabels": ["info_partition"],
+                                        "parts": [{"name": "sdb1"}], "fstype": ""}))
+
     def test_drive_list_rules(self):
         self.staging(size=10)
         self.mark_done("tools", "download:{p}", "stage:{p}", "build")
@@ -456,6 +491,39 @@ class Flow(Base):
         with mock.patch.object(ms.Build, "mount_p1", lambda self, dev, readonly=False: "/mnt/x"):
             rc, out = self.build(["--profile", "usb128"], r, answers=answers)
         return rc, out, r
+
+    def test_desktop_mounted_partitions_are_unmounted_before_probe_and_write(self):
+        """DEV 2026-12-20: the desktop had mounted the stick's partitions and step 6 stopped ("could not test
+        /dev/sdf"). The picked drive's mounted partitions are unmounted first (umount as root; never Eject)."""
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1", "/dev/sdb3"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.run_to_end()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("/dev/sdb3 is mounted (the desktop does that", out)
+        probe = next(i for i, c in enumerate(r.cmds) if "probe_drive.py" in c)
+        write = next(i for i, c in enumerate(r.cmds) if "write_image.py" in c)
+        um = [i for i, c in enumerate(r.cmds) if c in ("sudo umount /dev/sdb1", "sudo umount /dev/sdb3")]
+        self.assertEqual(len(um), 4, r.cmds)                  # before the probe and again before the write
+        self.assertLess(um[1], probe)
+        self.assertLess(um[3], write)
+        self.assertLess(probe, um[2])
+
+    def test_mounted_parts_reads_the_mount_table(self):
+        mounts = Path(self.root) / "mounts"
+        mounts.parent.mkdir(parents=True, exist_ok=True)
+        mounts.write_text("/dev/sdb1 /media/u/EMERGENCY exfat rw 0 0\n/dev/sdb3 /media/u/prepper_live ext4 rw 0 0\n"
+                          "/dev/sdb10 /x ext4 rw 0 0\n/dev/sdbb1 /y ext4 rw 0 0\n/dev/sda1 / ext4 rw 0 0\n"
+                          "/dev/sdb /z ext4 rw 0 0\n/dev/nvme0n1p2 /n ext4 rw 0 0\n")
+        self.assertEqual(ms.mounted_parts("/dev/sdb", str(mounts)), ["/dev/sdb1", "/dev/sdb3", "/dev/sdb10"])
+        self.assertEqual(ms.mounted_parts("/dev/nvme0n1", str(mounts)), ["/dev/nvme0n1p2"])
+        self.assertEqual(ms.mounted_parts("/dev/sdb", str(mounts) + ".missing"), [])
+
+    def test_unmount_failure_stops_with_the_command_to_run(self):
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.run_to_end(fail={r"umount /dev/sdb1": 32})
+        self.assertNotEqual(rc, 0)
+        self.assertIn("could not unmount /dev/sdb1", out)
+        self.assertIn("udisksctl unmount -b /dev/sdb1", out)
+        self.assertFalse(any("probe_drive.py" in c for c in r.cmds), r.cmds)
 
     def test_whole_drive_flow_and_pass(self):
         """DEV A1 2026-12-11: the image (exactly the drive's size) is made and checked first; the drive is
@@ -1643,6 +1711,45 @@ class Container(Base):
             rc, out = self.build(["--profile", "usb128", "--container", "--root", str(self.root)], r,
                                  answers="sdb\n")
         return rc, out, r
+
+    def test_real_drive_rootless_unmounts_with_udisksctl(self):
+        """DEV 2026-12-20, rootless: the desktop's mounts are undone as you with udisksctl, not sudo."""
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1"] if dev == "/dev/sdb" else []):
+            rc, out, r = self.real_drive()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(r.cmds.count("HOST: udisksctl unmount -b /dev/sdb1"), 2, r.cmds)
+        self.assertNotIn("sudo", "\n".join(r.cmds))
+
+    def test_real_drive_rootless_waits_for_a_locked_screen(self):
+        """DEV 2026-12-20: after hours of building, the drive could no longer be opened as you (Permission
+        denied; the desktop takes the access away while the screen is locked). Steps 10 and 11 wait until it
+        is back instead of failing."""
+        self.staging()
+        self.mark_done("download:{p}", "stage:{p}", "build")
+        r = FakeContainerRunner(drives=[disk("sdb", 128)])
+        real_access, real_exists = os.access, os.path.exists
+        state = {"locked": False, "naps": 0}
+
+        def access(p, m):
+            if p != "/dev/sdb":
+                return real_access(p, m)
+            if any("probe_drive.py" in c for c in r.cmds) and state["naps"] == 0:
+                state["locked"] = True                # locked from after the drive check on
+            return not state["locked"]
+
+        def nap(_s):
+            state["naps"] += 1
+            state["locked"] = False                   # unlocked during the wait
+        with mock.patch.object(ms.os, "access", access), \
+                mock.patch.object(ms.os.path, "exists", lambda p: True if p == "/dev/sdb" else real_exists(p)), \
+                mock.patch.object(ms.time, "sleep", nap):
+            rc, out = self.build(["--profile", "usb128", "--container", "--root", str(self.root)], r,
+                                 answers="sdb\n")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Unlock the screen and the run carries on by itself", out)
+        self.assertIn("/dev/sdb can be reached again", out)
+        self.assertEqual(state["naps"], 1)
+        self.assertTrue(any("write_image.py" in c for c in r.cmds))
 
     def test_real_drive_rootless(self):
         """Step 5b (DEV A1 2026-12-13): no sudo anywhere; write_image.py writes the stick as you on the host

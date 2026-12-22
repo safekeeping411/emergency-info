@@ -60,12 +60,14 @@ PMTILES_SHA256="3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
 # The one udev rule of the rootless build (docs/rootless-build.md option A, DEV A1 2026-12-13):
 # whole USB disks and their partitions get TAG+="uaccess", so the user logged in at the desktop may
 # read and write them (systemd-logind's 73-seat-late.rules applies the tag, so the file sorts before 73).
+# Matched by the device path (ID_PATH has "-usb-"), not ID_BUS: a USB SSD enclosure says ID_BUS=ata
+# (DEV 2026-12-21: SSK Portable SSD 1TB, ID_PATH pci-0000:08:00.3-usb-0:2:1.0-scsi-0:0:0:0).
 # Internal (SATA, NVMe) disks never match. Remove the file to take the grant back.
 RULE_FILE="/etc/udev/rules.d/70-emergency-info-usb.rules"
 RULE_TEXT='# emergency-info (setup-dev.sh --with rootless): the user logged in at the desktop may read and
 # write USB disks, so make-stick.py --container writes the stick without sudo. Internal disks never
 # match. Delete this file (sudo rm FILE && sudo udevadm control --reload) to take it back.
-SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="disk|partition", TAG+="uaccess"'
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk|partition", ENV{ID_PATH}=="*-usb-*", TAG+="uaccess"'
 RULE_TEXT="${RULE_TEXT//FILE/$RULE_FILE}"
 
 # Programs content/fetch.py can print web pages with (its PRINTERS list); any one is enough.
@@ -135,6 +137,7 @@ ITEMS=(
     "vm|file|/usr/share/OVMF/OVMF_CODE_4M.fd|ovmf|vm-test.sh UEFI firmware"
     "vm|cmd|mount.exfat-fuse|exfat-fuse|vm-test.sh copies sample content; make-stick.py when the kernel has no exFAT"
     "vm|cmd|pnmtopng|netpbm|vm-test.sh screenshots as PNG (else PPM)"
+    "vm|cmd|remote-viewer|virt-viewer|vm-test.sh --interactive: SPICE window with copy and paste between the VM and your desktop"
     "container|cmd|podman|podman|phase2/test-container.sh page tests"
     "rootless|cmd|podman|podman|make-stick.py --container runs the build in the builder image"
     "rootless|cmd|newuidmap|uidmap|rootless podman: user namespaces with many user ids"

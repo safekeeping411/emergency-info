@@ -126,7 +126,7 @@ python3 usb/self_test.py --quick /media/$USER/EMERGENCY                  # skip 
 | Folders | `00-apps/` and `01-medical/` .. `05-wikipedia/` all exist (from `folders` in `content/manifest.yaml`). An empty folder is a WARN. |
 | START-HERE.pdf, PROFILES.pdf | Each is at the top of the drive, starts with `%PDF-`, ends with `%%EOF`, and `pdfinfo` can read it (if `poppler-utils` is installed). |
 | PERMISSIONS.txt | It is at the top of the drive and starts with `ABOUT PERMISSIONS` (written by `stage.py link`, which `download` runs). Missing: run `stage.py link --profile <profile>` and copy again. |
-| Checksums | Every file in `CHECKSUMS.sha256` is there and matches. Reuses `stage.py verify`. Reads every byte, so it can take an hour or more on a full drive **[GUESS]**. Files not in the list are noted. |
+| Checksums | Every file in `CHECKSUMS.sha256` is there and matches. Reuses `stage.py verify`. Reads every byte, so it takes hours on a full drive: 349.5 GB of usb512 took 2 h 56 min (33 MB/s on average, about 115 MB/s at the end) on DEV's workstation, 2026-12-19. Files not in the list are noted. |
 | Same as staging | Only with `--staging` (one profile's staging folder, `$STAGING`, which is `<root>/staging/<profile>`): the drive's `CHECKSUMS.sha256` is identical to `<staging>/info_partition/CHECKSUMS.sha256`. |
 | Free space | At least 10% of the drive is free; less is a WARN, not a FAIL (DEV confirmed 2026-12-02). |
 

@@ -54,6 +54,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from html import unescape as html_unescape
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
@@ -180,9 +181,17 @@ def pick_root(arg):
 # Network helpers (all through curl)
 
 
+# A look-up gives up after this many seconds (curl --max-time; with its retries at most twice that). DEV
+# 2026-12-21: two extension.umaine.edu pages never answered and `plan` waited 3 hours on them.
+PAGE_TIMEOUT = 120
+# A download that receives nothing for this many seconds is cut and retried (curl --speed-time).
+STALL_SECONDS = 300
+
+
 def curl_text(url):
     with fetch.LIMITS.host(url):
-        r = subprocess.run(["curl", "-fsSL", "-A", fetch.USER_AGENT, "--retry", "3", "--connect-timeout", "30", url],
+        r = subprocess.run(["curl", "-fsSL", "-A", fetch.USER_AGENT, "--retry", "3", "--connect-timeout", "30",
+                            "--max-time", str(PAGE_TIMEOUT), "--retry-max-time", str(2 * PAGE_TIMEOUT), url],
                            capture_output=True, text=True, check=False)
     if r.returncode == 0:
         return r.stdout
@@ -207,6 +216,8 @@ def curl_reason(rc, stderr):
     and a plain hint when the site refused this program (2026-12-07: ncvec.org refused at DEV's home
     while it answered in the cloud)."""
     code = curl_status(stderr)
+    if code is None and rc == 28:
+        return "curl exit 28: the site did not answer in time"
     if code is None:
         return f"curl exit {rc}"
     hint = {403: "the site refused this program",
@@ -218,7 +229,8 @@ def curl_reason(rc, stderr):
 def remote_size(url):
     """Content-Length of the final response after redirects, or None."""
     with fetch.LIMITS.host(url):
-        r = subprocess.run(["curl", "-sIL", "-A", fetch.USER_AGENT, "--connect-timeout", "30", url],
+        r = subprocess.run(["curl", "-sIL", "-A", fetch.USER_AGENT, "--connect-timeout", "30",
+                            "--max-time", str(PAGE_TIMEOUT), url],
                            capture_output=True, text=True, check=False)
     size = None
     for line in r.stdout.splitlines():
@@ -322,7 +334,7 @@ def oversized(part, size):
 def curl_download(url, part, quiet, size=None, lock_fd=None):
     progress = ["-sS"] if quiet or not sys.stderr.isatty() else ["--progress-bar"]
     cmd = ["curl", "-fL", "-A", fetch.USER_AGENT, "--retry", "5", "--retry-delay", "10", "--connect-timeout", "30",
-           "-C", "-", "-o", str(part), *progress, url]
+           "--speed-limit", "1", "--speed-time", str(STALL_SECONDS), "-C", "-", "-o", str(part), *progress, url]
     rc = run_download(cmd, part, size, lock_fd)
     if rc == 33:                             # server refused the resume: start over
         part.unlink(missing_ok=True)
@@ -883,6 +895,17 @@ def item_store_files(item, store, state=None):
     return out
 
 
+def kept_into_files(lay, state, it, entry):
+    """For a fetch entry with `into:` whose look-up failed: the files of that folder in the item's last complete
+    set (store.json "sets") that are still in the store, so a site that is down for a while does not stop a
+    build that already has them. [] for an entry that never got its files (a new one still fails)."""
+    into = str(entry.get("into") or "").strip("/")
+    if not into:
+        return []
+    names = state.data.get("sets", {}).get(it["id"]) or []
+    return [n for n in names if n.startswith(into + "/") and (lay.store / it["id"] / n).is_file()]
+
+
 def in_names(rel, names):
     """Is rel one of names, or inside one of them (a folder job's name)?"""
     return any(rel == n or rel.startswith(n + "/") for n in names)
@@ -957,7 +980,7 @@ def link_profile(layout, data, profile, state):
             print(f"  {it['id']:<34} {how}")
     write_permissions(content, select_items(data, profile, None))
     write_start_here_lists(content, data, select_items(data, profile, None), layout.store, state)
-    write_titles_lists(content, data, select_items(data, profile, None), layout.store, state)
+    write_titles_lists(content, data, select_items(data, profile, None), layout.store, state, layout.root / "work")
     problems += write_map_viewer(content, data.get("map_page") or {})
     if not write_start_here(content):
         problems.append(f"{START_HERE_SRC} is missing, so {START_HERE} is not in the staging folder; "
@@ -1164,17 +1187,171 @@ def pdf_title(path):
     return ""
 
 
-def write_titles_lists(content, data, items, store, state=None):
+LINK_TITLE_JUNK = re.compile(r"^(download|pdf|here|click|view|open|read|link|file|more)\b|https?://|\.pdf$", re.I)
+
+
+def chapter_title(text):
+    """A file's title as the pages show it (DEV A1 2026-12-19, Q5): Hesperian's bare chapter number becomes
+    "Chapter 3: A woman's body in pregnancy"; gov.uk's "Chapter 1: first aid" gets a capital after the colon."""
+    text = " ".join(str(text or "").split())
+    text = re.sub(r"^Chap\w*\.?\s+(?=\d)", "Chapter ", text, flags=re.I)       # gov.uk's "Chapeter 11"
+    m = re.match(r"^(\d{1,3}(?:\.\d+)?)\s+([A-Za-z].*)$", text)
+    if m:
+        text = f"Chapter {m.group(1)}: {m.group(2)}"
+    m = re.match(r"^(Chapter \d+(?:\.\d+)?):\s*(.+)$", text)
+    if m:
+        text = f"{m.group(1)}: {m.group(2)[:1].upper()}{m.group(2)[1:]}"
+    return text
+
+
+def good_link_title(text):
+    """A link's text on a listing page names the file: 3 to 160 characters with letters, not "Download"."""
+    text = " ".join(str(text or "").split())
+    return 3 <= len(text) <= 160 and sum(ch.isalpha() for ch in text) >= 3 and not LINK_TITLE_JUNK.search(text)
+
+
+def first_page_heading(path):
+    """The biggest words on a PDF's first page (pdftotext -bbox-layout, poppler-utils), when they stand out from
+    the rest of the page, as a title; "" when there are none. The last way to name a PDF (DEV A1 2026-12-19, Q1)."""
+    try:
+        proc = subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-bbox-layout", str(path), "-"],
+                              capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    lines = []
+    for m in re.finditer(r'<line xMin="[^"]*" yMin="([^"]+)" xMax="[^"]*" yMax="([^"]+)">(.*?)</line>',
+                         proc.stdout.decode("utf-8", "replace"), re.S):
+        words = [html_unescape(w) for w in re.findall(r"<word[^>]*>(.*?)</word>", m.group(3), re.S)]
+        text = " ".join(" ".join(words).split())
+        if sum(ch.isalpha() for ch in text) >= 2:
+            lines.append((float(m.group(2)) - float(m.group(1)), text))
+    if len(lines) < 2:
+        return ""
+    sizes = sorted(h for h, _ in lines)
+    top, middle = sizes[-1], sizes[len(sizes) // 2]
+    if top < middle * 1.3:                       # nothing stands out: no heading to read
+        return ""
+    big = []
+    for h, text in lines:
+        if h >= top * 0.9:
+            big.append(text)
+        elif big:
+            break
+    title = " ".join(" ".join(big[:2]).split())
+    return title if 4 <= len(title) <= 120 and sum(ch.isalpha() for ch in title) >= 4 else ""
+
+
+def record_labels(state, item, jobs, keep_old=False):
+    """Keep the names a `fetch` item's files have on the pages they came from in store.json "labels"
+    (DEV A1 2026-12-19): {"titles": {file: [title, "manifest"|"link"]}, "groups": {folder: heading},
+    "order": [files in the page's order]}. keep_old: some entries failed, so their old names stay.
+    Returns True if anything changed."""
+    titles = {j.name: [j.title, j.title_from] for j in jobs if getattr(j, "title", "")}
+    groups = {}
+    for j in jobs:
+        if getattr(j, "group", "") and "/" in j.name:
+            groups.setdefault(j.name.split("/")[0], j.group)
+    order = [j.name for j in jobs]
+    labels = state.data.setdefault("labels", {})
+    old = labels.get(item["id"]) or {}
+    if keep_old and old:
+        titles = {**old.get("titles", {}), **titles}
+        groups = {**old.get("groups", {}), **groups}
+        order += [n for n in old.get("order", []) if n not in order]
+    new = {"titles": titles, "groups": groups, "order": order} if titles or groups else None
+    if new == (labels.get(item["id"]) or None):
+        return False
+    if new:
+        labels[item["id"]] = new
+    else:
+        labels.pop(item["id"], None)
+    return True
+
+
+COVERS = "covers"                            # per topic folder: small first-page pictures (DEV A1 2026-12-19, Q3)
+COVER_PX = 96                                # long side; the pages show them at 48 px (sharp on 2x screens)
+
+
+def write_covers(topic, content, work, jobs=None):
+    """A small JPEG of the first page of every PDF under topic (pdftoppm, poppler-utils), in topic/covers/,
+    made once per PDF (cached in work/covers/ by real path, size and time). Returns {drive path of the PDF:
+    drive path of its picture}; a PDF that cannot be drawn gets none (the page keeps its plain icon)."""
+    pdfs = sorted(p for p in walk_files(topic) if p.suffix.lower() == ".pdf" and p.is_file()
+                  and COVERS not in p.relative_to(topic).parts)
+    out_dir = topic / COVERS
+    if not pdfs or not shutil.which("pdftoppm"):
+        if out_dir.is_dir() and not out_dir.is_symlink():
+            shutil.rmtree(out_dir)
+        return {}
+    cache = Path(work) / "covers"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def key(pdf):
+        real = os.path.realpath(pdf)
+        st = os.stat(real)
+        return hashlib.sha256(f"{real}|{st.st_size}|{st.st_mtime_ns}|{COVER_PX}".encode()).hexdigest()[:24]
+
+    def draw(pdf):
+        name = key(pdf) + ".jpg"
+        made = cache / name
+        if not made.is_file():
+            tmp = cache / f".{name}.part"
+            try:
+                subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-singlefile", "-jpeg", "-jpegopt", "quality=80",
+                                "-scale-to", str(COVER_PX), str(pdf), str(tmp)],
+                               capture_output=True, timeout=120, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            got = Path(str(tmp) + ".jpg")
+            if got.is_file() and got.stat().st_size > 0:
+                got.replace(made)
+            else:
+                got.unlink(missing_ok=True)
+                (cache / (name + ".none")).touch()       # not drawable: do not try again every link
+                return pdf, None
+        return pdf, name
+    todo = [p for p in pdfs if not (cache / (key(p) + ".jpg")).is_file() and not (cache / (key(p) + ".jpg.none")).is_file()]
+    if todo:
+        print(f"Drawing {len(todo)} PDF cover picture(s) for {topic.name}/ (once per PDF)...", flush=True)
+    with ThreadPoolExecutor(max_workers=max(1, jobs or os.cpu_count() or 1)) as pool:
+        drawn = list(pool.map(lambda p: (p, None) if (cache / (key(p) + ".jpg.none")).is_file() else draw(p), pdfs))
+    covers, keep = {}, set()
+    out_dir.mkdir(exist_ok=True)
+    for pdf, name in drawn:
+        if not name:
+            continue
+        target = out_dir / name
+        if not (target.is_file() and not target.is_symlink() and filecmp.cmp(target, cache / name, shallow=False)):
+            target.unlink(missing_ok=True)
+            shutil.copyfile(cache / name, target)
+        keep.add(name)
+        covers[pdf.relative_to(content).as_posix()] = target.relative_to(content).as_posix()
+    for old in out_dir.iterdir():
+        if old.name not in keep:
+            old.unlink()
+    if not keep:
+        out_dir.rmdir()
+    return covers
+
+
+def write_titles_lists(content, data, items, store, state=None, work=None):
     """Write <topic folder>/titles.json for the laptop's topic pages (phase2 build_pages.py, DEV A1 2026-12-10,
-    home page idea 4): {"titles": {drive path: {"title", "about"}}}, so the pages show "Where There Is No
-    Doctor" instead of a file name. An item with one file is keyed by that file; an item with several files by
-    its folder when no other item of the profile uses that folder, and each of its PDFs also gets the PDF's own
-    title where it looks real (pdfinfo); otherwise each file is keyed with the item's about line. Items with
-    nothing in the store, or no title, are left out; a topic with none gets no file."""
+    home page idea 4): {"titles": {drive path: {"title", "about"[, "n"]}}, "covers": {drive path: picture}}, so
+    the pages show "Where There Is No Doctor" instead of a file name. An item with one file is keyed by that
+    file; an item with several files by its folder when no other item of the profile uses that folder, and each
+    of its PDFs by its own name (DEV A1 2026-12-19): the manifest entry's `title`, else the PDF's own Title where
+    it looks real and no other PDF of the item has it (pdfinfo), else its link's text on the page it came from
+    (store.json "labels"), else the biggest heading on its first page. "n" keeps the page's order when most of an
+    item's names came from the manifest or the page (chapters 1, 2, 3 ...). A `crawl` with folders also names
+    each folder by the heading above its links (Hesperian's book names). Shared folders key each file with the
+    item's about line. work: where `covers` are cached (default <root>/work); every PDF of the topic gets one."""
     folders = {cat: str(f).strip("/") for cat, f in (data.get("folders") or {}).items()}
     found = [(it, item_store_files(it, store, state)) for it in items
              if it.get("category") in folders and it.get("title")]
     found = [(it, files) for it, files in found if files]
+    labels_all = (state.data.get("labels") if state is not None else None) or {}
     users = {}
     for it, _files in found:
         users[dest_of(it)] = users.get(dest_of(it), 0) + 1
@@ -1185,23 +1362,55 @@ def write_titles_lists(content, data, items, store, state=None):
         if len(files) == 1:
             out[f"{dest_of(it)}/{files[0][0]}"] = entry
             continue
-        if users[dest_of(it)] == 1:
+        shared = users[dest_of(it)] > 1
+        if not shared:
             out[dest_of(it)] = entry
-        for sub, src in files:
-            if not sub.lower().endswith(".pdf"):
+        labels = labels_all.get(it["id"]) or {}
+        for folder, heading in (labels.get("groups") or {}).items():
+            if good_link_title(heading) and any(sub.startswith(folder + "/") for sub, _ in files):
+                out[f"{dest_of(it)}/{folder}"] = {"title": " ".join(heading.split()), "about": ""}
+        pdfs = [(sub, src) for sub, src in files if sub.lower().endswith(".pdf")]
+        own = {sub: pdf_title(src) for sub, src in pdfs}
+        seen = {}
+        for t in own.values():
+            if t:
+                seen[t.lower()] = seen.get(t.lower(), 0) + 1
+        named = {}
+        for sub, src in pdfs:
+            label, how = ((labels.get("titles") or {}).get(sub) or ["", ""])[:2]
+            if how == "manifest" and label:
+                named[sub] = (label, how)
+            elif own[sub] and seen[own[sub].lower()] == 1:
+                named[sub] = (own[sub], "pdf")
+            elif good_link_title(label):
+                named[sub] = (chapter_title(label), "link")
+            else:
+                heading = first_page_heading(src)
+                named[sub] = (heading, "page" if heading else "")
+        order = {n: i for i, n in enumerate(labels.get("order") or [])}
+        ordered = bool(order) and 2 * sum(how in ("manifest", "link") for _t, how in named.values()) >= len(pdfs)
+        for sub, _src in pdfs:
+            title, _how = named[sub]
+            if not title and not shared:
                 continue
-            own = pdf_title(src)
-            if own or users[dest_of(it)] > 1:
-                out[f"{dest_of(it)}/{sub}"] = {"title": own, "about": "" if users[dest_of(it)] == 1 else entry["about"]}
+            rec = {"title": title, "about": entry["about"] if shared else ""}
+            if ordered and sub in order:
+                rec["n"] = order[sub]
+            out[f"{dest_of(it)}/{sub}"] = rec
+    work = Path(work) if work else Path(store).parent / "work"
     for cat, folder in folders.items():
         target = content / folder / TITLES_LIST
         if target.is_symlink():
             target.unlink()
-        if not lists.get(cat):
+        covers = write_covers(content / folder, content, work) if (content / folder).is_dir() else {}
+        if not lists.get(cat) and not covers:
             if target.is_file():
                 target.unlink()
             continue
-        text = json.dumps({"titles": dict(sorted(lists[cat].items()))}, indent=1, ensure_ascii=False) + "\n"
+        body = {"titles": dict(sorted((lists.get(cat) or {}).items()))}
+        if covers:
+            body["covers"] = dict(sorted(covers.items()))
+        text = json.dumps(body, indent=1, ensure_ascii=False) + "\n"
         target.parent.mkdir(parents=True, exist_ok=True)
         if not (target.is_file() and target.read_text(encoding="utf-8") == text):
             target.write_text(text, encoding="utf-8")
@@ -1264,10 +1473,21 @@ def cmd_download(args, dry_run):
     print(f"Resolving file names and sizes ({args.jobs} at a time)...", flush=True)
 
     def lookup(it):
-        item_jobs, bad_entries = resolve(it, lay)
-        for j in item_jobs:
-            if j.size is None and j.url and not j.folder and rule_type(it) in ("kiwix", "fixed"):
-                j.size = remote_size(j.url)
+        # In the progress log (tail -f), so a slow site shows by name (DEV 2026-12-21: 3 silent hours).
+        progress_log.log("stage.py", f"  look-up {it['id']}")
+        start = time.monotonic()
+        try:
+            item_jobs, bad_entries = resolve(it, lay)
+            for j in item_jobs:
+                if j.size is None and j.url and not j.folder and rule_type(it) in ("kiwix", "fixed"):
+                    j.size = remote_size(j.url)
+        except Exception as e:
+            progress_log.log("stage.py", f"  look-up {it['id']} failed after "
+                             f"{progress_log.elapsed(time.monotonic() - start)}: {e}")
+            raise
+        took = time.monotonic() - start
+        if took >= 10:
+            progress_log.log("stage.py", f"  look-up {it['id']} took {progress_log.elapsed(took)}")
         return item_jobs, bad_entries
 
     looked_up = [None] * len(auto)                # (result, error) per item, in manifest order
@@ -1280,6 +1500,7 @@ def cmd_download(args, dry_run):
     item_size = {}                               # item id -> bytes (real size where known)
     planned = {}                                 # item id -> [job names], for store.json "sets"
     hand = {}                                    # item id -> guide steps for fetch entries that failed
+    labels_changed = False                       # store.json "labels": the files' names on their pages
     for it, (result, err) in zip(auto, looked_up):
         if err is not None:
             failures.append((it["id"], str(err)))
@@ -1292,9 +1513,16 @@ def cmd_download(args, dry_run):
             if kept:                             # fetched earlier, or saved there by hand with `guide`
                 print(f"  NOTE {it['id']}: {err}; using {entry['save_as']} already in the store")
                 continue
+            last = kept_into_files(lay, state, it, entry)
+            if last:                             # DEV 2026-12-20: nps.gov answered 500 from home, two runs running
+                print(f"  NOTE {it['id']}: {err}; using the {len(last)} file(s) of {entry['into']}/ from the last "
+                      f"download, already in the store")
+                continue
             failures.append((it["id"], err))
             hand.setdefault(it["id"], []).append(fetch.hand_step(entry, err))
             print(f"  FAIL {it['id']}: {err}")
+        if rule_type(it) == "fetch":
+            labels_changed = record_labels(state, it, item_jobs, keep_old=bool(bad_entries)) or labels_changed
         names = [j.name for j in item_jobs]
         if bad_entries:                          # keep linking what the failed entries fetched last time
             names += [n for n in state.data.get("sets", {}).get(it["id"], []) if n not in names]
@@ -1361,6 +1589,7 @@ def cmd_download(args, dry_run):
             fails = state.data.setdefault("failed", {})
             for item_id, steps in hand.items():
                 fails[item_id] = {"error": next(err for i, err in failures if i == item_id), "steps": steps}
+        if hand or labels_changed:
             state.save()
         return 1 if failures else 0
 

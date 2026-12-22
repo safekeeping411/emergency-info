@@ -43,6 +43,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 14. The hotspot that phones could not see on DEV's real laptop (Phase 3, 2026-12-17) was made on the VM's pretend
    WiFi chip, left in the boot menu by `--practice --boot`. Suggested: A14 - confirmed when `cat /proc/cmdline` on
    that stick shows `modules-load=mac80211_hwsim`, or the hotspot works with a stick written from a cleaned image.
+15. The VM clipboard (Build, 2026-12-19): with `spice-vdagent` in the next build, copy and paste work both ways in
+   `vm-test.sh --interactive`'s SPICE window, and a dropped file lands in the VM's Downloads folder; the package
+   is small and idle on a real laptop. Suggested: A15 - yes, seen in the next `--practice --boot`.
 
 ## Build (make-stick)
 
@@ -117,6 +120,23 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   `<out>/images/<profile>.img` (option A: real-stick images stay `images/<profile>-<bytes>.img`); an existing
   practice image is moved to the new name on the next run, so nothing is copied again. Rejected: one image per
   profile for practice and real runs (option B). Not built yet: after the usb512 VM checks. PR: later.
+- **[DEV + GUESS]** 2026-12-19: `vm-test.sh --interactive` shares the clipboard with your desktop, for copying
+  bug details out of the VM. A SPICE window (`remote-viewer`, apt `virt-viewer`, in setup-dev.sh's `vm` group) is
+  the default when there is a desktop and QEMU has SPICE (Q1, A1 - A); GTK, SDL and VNC stay with `--display` and
+  have no clipboard. Reason: QEMU leaves its GTK clipboard out of standard builds ("experimental, may hang"), and
+  SPICE also takes files dragged in. `spice-vdagent` goes into `phase2/packages-add.txt`, so every build has it
+  (Q2, A1 - A); it is idle on a laptop. [GUESS: about 0.2 MB, and it does nothing without the VM's SPICE channel.]
+  Rejected: clipboard on VNC only (B), SPICE plus VNC clipboard (C), spice-vdagent only in VM test builds. PR: this one.
+- **[DEV]** 2026-12-20: no clean-up of the extra "writable" partition on sticks booted before the `nopersistent`
+  fix (2026-12-13). Reason: every stick handed out is rewritten with the current build, and a make-stick write
+  replaces the whole partition table. Rejected: checking and fixing each old stick with `write-tail.sh --replace`.
+  PR: #32.
+- **[DEV]** 2026-12-21 (Q1, A1): at step 6, a drive that is neither empty nor an emergency-info drive (it has
+  partitions or a file system) shows what is on it (each partition's file system, label, size, used space, mount)
+  and needs its model name typed (case and spaces ignored; `ERASE sdX` when it has no model) instead of `sdX`.
+  Reason: any USB disk of 58 GB to 2.2 TB is listed like a stick, and since PR #32 make-stick unmounts the picked
+  drive by itself, so "it is mounted" no longer stops a wrong pick (DEV asked what protects a backup drive).
+  Rejected: keep the `sdX` confirmation for every drive. PR: #33.
 
 ## Look (boot splash, home page, browser)
 
@@ -181,6 +201,21 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   and Simple English books have the same Kiwix landing page as the full one.] Rejected: keeping Kiwix's names
   and pictures as they are. PR: this thread's VM-check polish PR.
 
+- **[DEV]** 2026-12-19 (DEV's answers A1 to Q1-Q5 on PDF titles): PDFs without a real Title of their own get one
+  from the page they were downloaded from: the link's text (Hesperian, gov.uk), and with `folders` the heading above
+  the links names each folder ("en dvc 2025" becomes "Disabled Village Children"); kept in `work/store.json`
+  (`labels`) by `stage.py download` and `plan`, which re-read the listing pages without downloading again. A `get` or
+  `print` entry may carry `title` (the 8 USDA canning PDFs); else the biggest heading on the first page. Hesperian's
+  "3 A woman's body" shows as "Chapter 3: A woman's body", and a book's PDFs keep the page's order (front matter,
+  chapters, glossary, index) when most of them were named from the page or manifest; others stay A to Z (Q5 A).
+  A folder of 3 or more PDFs is folded under its heading and description ("Show the 27 PDFs"), on the topic pages
+  and the All PDF guides page; typing in the filter box opens a folded list that has a match and clearing it folds
+  it again (Q2 A). Every PDF row and folder heading shows a small picture of the first page, drawn once per PDF by
+  `stage.py link` with `pdftoppm` into `<topic>/covers/` (Q3 C). The PDF search shows "Chapter 3: A woman's body
+  in pregnancy · A Book for Midwives, page 12" (Q4 A). Rejected: titles only from the first page (Q1 B), every
+  title by hand in the manifest (Q1 C), covers for folder headings only (Q3 A), A to Z chapters. PR: this thread's
+  PDF titles PR.
+
 ## Working method
 
 - **[DEV]** 2026-12-15: TODO.md lists DEV's hand tests by where they run: on the workstation, on a laptop booted
@@ -229,6 +264,11 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 
 ## Content (manifest)
 
+- **[DEV]** 2026-12-20 (Q1, A1): an HTTP 500 gets the same one site-friendly, browser-like retry as 403, 429 and
+  503 (`fetch.REFUSED_STATUS`). Reason: nps.gov's Appalachian Trail maps page answered 500 to this program at
+  DEV's home but opened in a browser, and stopped make-stick at step 3 twice. Same PR: a failed look-up of an
+  `into:` entry whose files from the last download are still in the store is a NOTE, not a stop. Rejected:
+  leaving 500 as a plain failure. PR: #32.
 - **[DEV]** 2026-12-16: the FDA medicine labels book (`med-fda-drug-labels`) is 28 MB in the manifest, as the
   booted usb512 practice image showed, not the 300 MB guess (every profile 0.27 GB smaller). Whether 28 MB is the
   whole book is a TODO check. PR: this thread's VM-check polish PR.

@@ -59,6 +59,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # "jscheck" sites answer every program with a JavaScript check page (only headless Chrome gets past).
         if ("picky" in path.parts or "private" in path.parts) and "Mozilla" not in self.headers.get("User-Agent", ""):
             return self.send_error(403)
+        # "fussy" sites answer 500 to programs but serve a browser (nps.gov at DEV's home, 2026-12-20)
+        if "fussy" in path.parts and "Mozilla" not in self.headers.get("User-Agent", ""):
+            return self.send_error(500)
+        # "silent" sites take the connection but answer only much later (extension.umaine.edu at DEV's home,
+        # 2026-12-21: `plan` waited 3 hours)
+        if "silent" in path.parts:
+            time.sleep(8)
         if "jscheck" in path.parts:
             body = b"<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>"
             self.send_response(403)
@@ -170,6 +177,8 @@ class FetchTest(unittest.TestCase):
     def write_manifest(self):
         data = {"profiles": {"usb128": {"usb_gb": 128, "info_partition_gb": 96, "usable_gb": 93}},
                 "items": self.items}
+        if getattr(self, "folders", None):
+            data["folders"] = self.folders
         self.manifest.write_text(yaml.safe_dump(data))
 
     def run_stage(self, *args, answers=None, on_input=None):
@@ -450,6 +459,36 @@ class FetchTest(unittest.TestCase):
         self.assertIn("0 problems, 1 dead links on source sites", text)
         self.assertRegex(text, r"t-midw \| en_midw_2026_bm\.pdf \| http")
 
+    def test_failed_lookup_uses_last_files_of_an_into_folder(self):
+        """DEV 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 from home and stopped make-stick at
+        step 3, though APPA_Map.pdf from the last download was in the store. An `into:` entry whose files are in
+        the item's last set is a NOTE and stays linked; an entry that never got its files still fails."""
+        self.put("a/index.html", '<a href="/a/one.pdf">1</a>')
+        self.put("a/one.pdf", PDF)
+        self.put("b/index.html", '<a href="/b/two.pdf">2</a>')
+        self.put("b/two.pdf", PDF)
+        self.item("t-np", [{"crawl": f"{self.base}/a/", "pattern": r"one\.pdf$", "into": "aa"},
+                           {"crawl": f"{self.base}/b/", "pattern": r"two\.pdf$", "into": "bb"}],
+                  dest="02-maps/parks/")
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        (self.www / "b" / "index.html").unlink()          # the site's page is gone for a while
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("FAIL t-np", out)
+        self.assertIn("NOTE t-np:", out)
+        self.assertIn("using the 1 file(s) of bb/ from the last download", out)
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(self.content("02-maps/parks/bb/two.pdf").is_symlink())
+        self.assertTrue(self.content("02-maps/parks/aa/one.pdf").is_symlink())
+        # a new entry whose page fails never had files: still a failure
+        self.item("t-np2", [{"crawl": f"{self.base}/gone/", "pattern": r"x\.pdf$", "into": "cc"}],
+                  dest="02-maps/parks2/")
+        rc, out = self.run_stage("plan")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL t-np2", out)
+
     def test_crawl_folders_exclude_and_new_edition(self):
         for name in ("en_wtnd_2025/en_wtnd_2025_01.pdf", "en_wtnd_2025/en_wtnd_2025_02.pdf",
                      "en_dvc_2025/en_dvc_2025_01.pdf", "en_cgeh_2012/en_cgeh_2012_01.pdf"):
@@ -494,6 +533,58 @@ class FetchTest(unittest.TestCase):
             stage.main(["--manifest", str(self.manifest), "--root", str(self.root), "cleanup"])
         self.assertIn("downloads/t-wtnd/en_wtnd_2025_01.pdf  (not a current file of its item)", out.getvalue())
         self.assertNotIn("extra.pdf", out.getvalue())
+
+    def test_crawl_link_texts_name_the_pdfs(self):
+        # DEV A1 2026-12-19 (Q1, Q5): a PDF without a real Title of its own is named by its link's text on the
+        # page it came from ("1 Words to midwives" -> "Chapter 1: Words to midwives"), in the page's order; a
+        # `folders` crawl names each folder by the heading above its links; a `get` entry by its `title`.
+        names = ("en_midw_2026/en_midw_2026_fm.pdf", "en_midw_2026/en_midw_2026_01.pdf",
+                 "en_midw_2026/en_midw_2026_02.pdf", "en_dvc_2025/en_dvc_2025_01.pdf", "en_dvc_2025/en_dvc_2025_02.pdf")
+        for name in names:
+            self.put(f"pdf/{name}", PDF)
+        self.put("guide/GUIDE01.pdf", PDF2)
+        self.put("list/index.html",
+                 '<h2>A Book for Midwives</h2><ul>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_fm.pdf"><img src="c.png"></a>'
+                 '<a href="/pdf/en_midw_2026/en_midw_2026_fm.pdf">Front Matter &amp; Contents</a></li>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_02.pdf">2 Treating   health problems</a></li>'
+                 '<li><a href="/pdf/en_midw_2026/en_midw_2026_01.pdf">1 Words to <b>midwives</b></a></li></ul>'
+                 '<h2>Disabled <i>Village</i> Children</h2>'
+                 '<a href="/pdf/en_dvc_2025/en_dvc_2025_01.pdf">1 Introduction</a>'
+                 '<a href="/pdf/en_dvc_2025/en_dvc_2025_02.pdf">Download</a>')        # not a name: none kept
+        self.folders = {"medical": "01-medical/", "food": "04-food/"}
+        self.item("t-midw", [{"crawl": f"{self.base}/list/", "pattern": r"/pdf/en_midw_\d+/[^/]+\.pdf$"}],
+                  dest="01-medical/pdf/midw/", category="medical", title="A Book for Midwives")
+        self.item("t-other", [{"crawl": f"{self.base}/list/", "pattern": r"/pdf/en_[a-z]+_\d+/[^/]+\.pdf$",
+                               "exclude": ["/pdf/en_midw_"], "folders": True}],
+                  dest="01-medical/pdf/other/", category="medical", title="More books")
+        self.item("t-can", [{"get": f"{self.base}/guide/GUIDE01.pdf", "title": "Guide 1: Principles of home canning"},
+                            {"get": f"{self.base}/pdf/en_dvc_2025/en_dvc_2025_01.pdf", "save_as": "intro.pdf",
+                             "title": "Introduction"}],
+                  dest="04-food/pdf/canning/", title="Home canning")
+        rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        med = json.loads(self.content("01-medical/titles.json").read_text())["titles"]
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_fm.pdf"], {"title": "Front Matter & Contents",
+                                                                          "about": "", "n": 0})
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_02.pdf"],
+                         {"title": "Chapter 2: Treating health problems", "about": "", "n": 1})
+        self.assertEqual(med["01-medical/pdf/midw/en_midw_2026_01.pdf"]["title"], "Chapter 1: Words to midwives")
+        self.assertEqual(med["01-medical/pdf/other/en_dvc_2025"], {"title": "Disabled Village Children", "about": ""})
+        self.assertEqual(med["01-medical/pdf/other/en_dvc_2025/en_dvc_2025_01.pdf"]["title"],
+                         "Chapter 1: Introduction")
+        self.assertNotIn("01-medical/pdf/other/en_dvc_2025/en_dvc_2025_02.pdf", med)     # the page shows its file name
+        food = json.loads(self.content("04-food/titles.json").read_text())["titles"]
+        self.assertEqual(food["04-food/pdf/canning/GUIDE01.pdf"],
+                         {"title": "Guide 1: Principles of home canning", "about": "", "n": 0})
+        self.assertEqual(food["04-food/pdf/canning/intro.pdf"]["n"], 1)
+        state = json.loads((self.root / "work" / "store.json").read_text())
+        self.assertEqual(state["labels"]["t-other"]["groups"], {"en_dvc_2025": "Disabled Village Children"})
+        # `plan` reads the page again (no download): a renamed chapter is kept in store.json at once.
+        self.put("list/index.html", '<a href="/pdf/en_midw_2026/en_midw_2026_01.pdf">1 Kind words</a>')
+        rc, out = self.run_stage("plan")
+        state = json.loads((self.root / "work" / "store.json").read_text())
+        self.assertEqual(state["labels"]["t-midw"]["titles"], {"en_midw_2026_01.pdf": ["1 Kind words", "link"]})
 
     def test_crawl_with_no_match_fails(self):
         self.put("list/index.html", "<p>nothing</p>")
@@ -920,6 +1011,35 @@ class FetchTest(unittest.TestCase):
         self.assertIn("asking once more the way a browser does", out)
         self.assertIn("browser-like retry: robots.txt asks programs not to fetch it", out)
         self.assertFalse(self.store("t-picky", "x.pdf").exists())
+
+    def test_server_error_500_gets_the_browser_like_retry_too(self):
+        """DEV A1 2026-12-20: nps.gov's Appalachian Trail page answered HTTP 500 to this program at DEV's home but
+        opened in a browser; a 500 gets the same one site-friendly retry as 403, 429 and 503."""
+        self.put("fussy/maps.htm", '<a href="/upload/APPA_Map.pdf">Map</a>')
+        self.put("upload/APPA_Map.pdf", PDF)       # the file itself is served (curl retries a 500 for a minute)
+        self.item("t-fussy", [{"crawl": f"{self.base}/fussy/maps.htm", "pattern": r"/APPA_Map\.pdf$",
+                               "into": "appa"}], dest="02-maps/parks/")
+        with mock.patch.object(fetch, "POLITE_WAIT", 0):
+            rc, out = self.run_stage("download", "--quiet")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.store("t-fussy", "appa", "APPA_Map.pdf").read_bytes(), PDF)
+
+    def test_a_page_that_never_answers_fails_in_time(self):
+        """DEV 2026-12-21: two extension.umaine.edu pages never answered and `plan` (make-stick step 3) waited 3
+        hours in silence. A look-up now gives up after stage.PAGE_TIMEOUT and the item is reported."""
+        self.put("silent/pubs.htm", '<a href="/docs/a.pdf">A</a>')
+        self.put("docs/a.pdf", PDF)
+        self.item("t-silent", [{"page": f"{self.base}/silent/pubs.htm", "pdf": r"a\.pdf$", "save_as": "a.pdf"}])
+        log = self.tmp / "progress.log"
+        start = time.monotonic()
+        with mock.patch.object(stage, "PAGE_TIMEOUT", 1), \
+                mock.patch.dict(os.environ, {"INFO_PREPPER_PROGRESS_LOG": str(log)}):
+            rc, out = self.run_stage("plan")
+        self.assertLess(time.monotonic() - start, 7, out)
+        self.assertIn("look-up t-silent", log.read_text())     # tail -f shows which item is being looked up
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL t-silent", out)
+        self.assertIn("did not answer in time", out)
 
     def test_javascript_check_page_is_read_with_headless_chrome(self):
         self.put("jscheck/index.html", "never served")

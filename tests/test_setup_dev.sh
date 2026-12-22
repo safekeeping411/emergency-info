@@ -228,7 +228,7 @@ cmd="$(printf '%s\n' "$OUT" | sed -n '/copy and run this one command/,/^Or run:/
 cmd="printf${cmd#*&& printf}"                  # only the rule's part (the apt part comes before it)
 mkdir -p "$(dirname "$RULE")" "$M/files/etc"
 (cd "$M" && PATH="$M/bin:$T/base" bash -c "${cmd//\/etc\/udev/$M/files/etc/udev}") >/dev/null 2>&1
-if [ -s "$RULE" ] && grep -qx 'SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="disk|partition", TAG+="uaccess"' "$RULE"; then
+if [ -s "$RULE" ] && grep -qxF 'SUBSYSTEM=="block", ENV{DEVTYPE}=="disk|partition", ENV{ID_PATH}=="*-usb-*", TAG+="uaccess"' "$RULE"; then
     ok "the printed command writes the rule"; else bad "the printed command writes the rule" "$(cat "$RULE" 2>&1)"; fi
 rm -f "$RULE"; : > "$M/log"
 printf 'dev:100000:65536\n' > "$M/files/etc/subuid"
@@ -239,7 +239,7 @@ grep -qE '^apt-get install -y .*podman.*uidmap.*passt' "$M/log" && ok "podman, u
 grep -q '^sudo tee .*/etc/udev/rules.d/70-emergency-info-usb.rules$' "$M/log" && ok "rule written through sudo" || bad "rule written through sudo" "$(cat "$M/log")"
 grep -q '^udevadm trigger --subsystem-match=block --action=change' "$M/log" && ok "rule applied to drives already plugged in" || bad "rule applied to drives already plugged in" "$(cat "$M/log")"
 lines="$(grep -cv '^#' "$RULE")"
-if [ "$lines" -eq 1 ] && grep -q 'ENV{ID_BUS}=="usb"' "$RULE" && ! grep -qE 'nvme|ata|GROUP|MODE' "$RULE"; then
+if [ "$lines" -eq 1 ] && grep -q 'ENV{ID_PATH}=="\*-usb-\*"' "$RULE" && ! grep -qE 'nvme|ata|ID_BUS|GROUP|MODE' "$RULE"; then
     ok "one rule line, USB disks only (no group, no mode)"; else bad "one rule line, USB disks only (no group, no mode)" "$(cat "$RULE")"; fi
 printf '%s' "$OUT" | grep -q "subuid range for dev" && printf '%s' "$OUT" | grep -qE "ok +subuid range for dev" \
     && ok "subuid range found" || bad "subuid range found" "$OUT"
