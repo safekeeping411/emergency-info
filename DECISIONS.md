@@ -347,3 +347,13 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   later ("Add it to the TODO.md for 128 GB and up"); nothing built yet. Reason for leaving out usb64: the
   zoom 15 US street map would use all its free space. Sizes, sources and known gaps are in the TODO item.
   PR: this thread's PR.
+- **[DEV]** 2026-12-23: usb512 gets 16 more Project Gutenberg subjects, picked by DEV from all 36: music (M),
+  American literature (PS), German/Dutch/Scandinavian (PT), Slavic (PG), Greek and Roman (PA), general (PN),
+  Middle Eastern (PJ), Indian and Persian (PK), East Asian/African/Pacific (PL) and Celtic (PB) literature, Native
+  American languages and Esperanto (PM), and the language classes PE, PC, PF, PD and P. The 9 already there stay:
+  25 subjects, 71.4 GB, about 31,000 titles (Project Gutenberg's catalog, not counted in the ZIMs). usb512's
+  free-space line goes from 20% to 15%, with 2.2 GB of it held for the whole-US house numbers. `totals.py`:
+  347.9 to 368.9 GB, 90.1 to 69.1 GB free (21% to 16%; 15.3% with the hold). Not picked (usb1tb only): history,
+  fine arts, English literature, general works, religion and philosophy, social sciences, French/Italian/Spanish
+  literature, bibliography, political science, law, Hungarian and Finnish literature. This replaces the 20% line
+  in the 2026-12-15 WikiHow entry above. PR: this thread's PR.

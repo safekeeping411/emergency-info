@@ -25,17 +25,17 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 |:---------------------------|-------:|-------:|-------:|-------:|-------:|
 | Kept for starting a laptop from the drive | 8 GB | 32 GB | 32 GB | 64 GB | 64 GB |
 | Space for information (about) | 54 GB | 93 GB | 219 GB | 438 GB | 917 GB |
-| Number of items | 107 | 109 | 107 | 140 | 181 |
+| Number of items | 107 | 109 | 107 | 156 | 181 |
 | Programs that open the files (`00-apps`) | 0.4 | 0.4 | 0.4 | 0.4 | 0.4 |
 | Medical help (`01-medical`) | 6.2 | 6.2 | 6.2 | 8.0 | 8.0 |
 | Maps (`02-maps`) | 9.7 | 14.7 | 26.7 | 26.7 | 26.7 |
 | Repair and skills (`03-repair`) | 12.5 | 12.5 | 12.5 | 87.8 | 96.0 |
 | Food and water (`04-food`) | 5.2 | 5.2 | 5.2 | 8.7 | 12.6 |
-| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 215.6 | 555.3 |
+| Wikipedia, books and lessons (`05-wikipedia`) | 8.2 | 33.1 | 137.2 | 236.7 | 555.3 |
 | Search files for the PDFs (with the PDFs inside) | ~0.8 | ~0.8 | ~0.8 | ~0.8 | ~0.8 |
 | Guides at the top of the drive (this file, START-HERE.pdf, lists) | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
-| **Used** | **43.1** | **72.9** | **189.0** | **347.9** | **699.8** |
-| **Free** | **10.9 (20%)** | **20.1 (22%)** | **30.0 (14%)** | **90.1 (21%)** | **217.2 (24%)** |
+| **Used** | **43.1** | **72.9** | **189.0** | **368.9** | **699.8** |
+| **Free** | **10.9 (20%)** | **20.1 (22%)** | **30.0 (14%)** | **69.1 (16%)** | **217.2 (24%)** |
 
 </div>
 
@@ -49,8 +49,8 @@ This drive was made in one of 5 sizes: 64 GB, 128 GB, 256 GB, 512 GB or 1 TB. Th
 |:-----------|:-----------------------------------------------|:-------------------------|---------:|
 | **128 GB** over 64 GB | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Wikisource (with pictures) (8.6 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); House numbers for NJ, PA, NY, CT, DE, MD, MA, NH, VT, ME and Portugal (OpenAddresses), on the street map and in its address search (414 MB) | Wikisource (no pictures) (3.9 GB); Simple English Wikipedia, with pictures (3.1 GB) | 4 in, 2 out, +29.8 GB |
 | **256 GB** over 128 GB | English Wikipedia, all articles, with pictures (127.4 GB); Street map, whole US, zoom 0-15 (replaces the zoom 0-13 file) (17.3 GB); USGS US Topo GeoPDFs, all of New Jersey (177 quads with the edges of DE, NY and PA; replaces the two-county set) (6.9 GB) | English Wikipedia, top 1 million articles, no pictures (23.3 GB); Street map, Southeast (VA, WV, NC, SC, GA, FL, KY, TN, AL, MS), zoom 0-15 (Protomaps / OpenStreetMap) (~4.5 GB); Street map, whole US, zoom 0-13 (town and highway level) (3.8 GB); Street map, 10 states + Rhode Island, zoom 0-15 (Protomaps / OpenStreetMap) (2.4 GB); USGS US Topo GeoPDFs, Camden and Burlington counties NJ (about 25-30 quads) (1.4 GB) | 3 in, 5 out, +116.1 GB |
-| **512 GB** over 256 GB | WikiHow (maxi, last build March 2023) (51.3 GB); Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB); English Wiktionary (no pictures) (14.8 GB); Project Gutenberg: Fiction and children's books (14.5 GB); Project Gutenberg: Science (12.9 GB); Project Gutenberg: Technology (building, engineering, crafts, cooking) (9.6 GB); Project Gutenberg: Geography, anthropology, recreation (6.3 GB); S2 Underground (video: communications and field radio) (5.5 GB); Electronics Q&A (4.3 GB); TED kids (videos) (4.0 GB); Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide) (3.5 GB); Project Gutenberg: Agriculture (3.4 GB); Urban Prepper (video) (2.2 GB); Project Gutenberg: Medicine (historical; follow modern medical guides first) (1.5 GB); Wikiquote (maxi): quotations (999 MB); Project Gutenberg: Military science (field skills) (906 MB); Project Gutenberg: Naval science (boats, seamanship) (812 MB); Project Gutenberg: Education (451 MB); Biology Q&A (425 MB); Chemistry Q&A (420 MB); Prunelle interactive books for children (376 MB); K-12 Education LibreTexts (school textbooks) (370 MB); Raspberry Pi Q&A (299 MB); Personal Finance & Money Q&A (254 MB); Earth Science Q&A (weather, floods, earthquakes) (133 MB); PhET interactive science and math simulations (115 MB); Pets Q&A (87 MB); Physical Fitness Q&A (80 MB); Vikidia (encyclopedia for children, maxi) (78 MB); Parenting Q&A (60 MB); Arts & Crafts Q&A (59 MB); Lifehacks Q&A (49 MB); Homebrewing Q&A (fermentation, sanitizing) (37 MB) | nothing | 33 in, 0 out, +158.9 GB |
-| **1 TB** over 512 GB | Khan Academy (English, US curriculum: videos and exercises) (180.0 GB); Project Gutenberg: History (46.9 GB); Crash Course (video lessons for teens) (24.8 GB); Project Gutenberg: Fine arts (16.7 GB); Project Gutenberg: English literature (13.0 GB); Book Dash picture books (read-aloud for young children) (11.7 GB); Project Gutenberg: American literature (11.6 GB); Project Gutenberg: General works (9.7 GB); Army Publishing Directorate (scrape of armypubs.army.mil) (8.2 GB); TED-Ed lessons (animated short lessons, video) (6.4 GB); Project Gutenberg: Philosophy, psychology, religion (5.4 GB); Wikibooks (maxi, includes the Cookbook) (4.7 GB); Project Gutenberg: Social sciences (4.1 GB); Learning Self-Reliance (video: gardening, beekeeping, homesteading) (4.0 GB); Project Gutenberg: Music and books on music (3.7 GB); Project Gutenberg: Literature (general) (3.1 GB); Project Gutenberg: French, Italian, Spanish, Portuguese literature (2.8 GB); Project Gutenberg: Bibliography, library science (2.5 GB); LibreTexts: Biology (college textbooks) (2.2 GB); LibreTexts: Chemistry (college textbooks) (2.2 GB); LibreTexts: Geology and Earth science (college textbooks) (1.2 GB); LibreTexts: Mathematics (college textbooks) (831 MB); LibreTexts: Engineering (college textbooks) (678 MB); Project Gutenberg: Germanic and Scandinavian literature (647 MB); Project Gutenberg: English language (620 MB); LibreTexts: Physics (college textbooks) (560 MB); LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) (514 MB); Project Gutenberg: Greek and Latin language and literature (503 MB); Project Gutenberg: Political science (478 MB); Project Gutenberg: Slavic, Baltic and Albanian languages (223 MB); Project Gutenberg: Law (218 MB); LibreTexts: Statistics (college textbooks) (216 MB); Project Gutenberg: Oriental languages and literatures (211 MB); Project Gutenberg: Romance languages (125 MB); Project Gutenberg: Eastern Asia, Africa, Oceania languages (100 MB); Project Gutenberg: Indo-Iranian languages and literatures (78 MB); Project Gutenberg: Modern and Celtic languages (62 MB); Project Gutenberg: Uralic and Basque languages (50 MB); Project Gutenberg: Hyperborean, Indian, and artificial languages (46 MB); Project Gutenberg: Language and literature (41 MB); Project Gutenberg: Germanic and Scandinavian languages (21 MB); Project Gutenberg: West Germanic languages (21 MB) | Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB) | 42 in, 1 out, +351.9 GB |
+| **512 GB** over 256 GB | WikiHow (maxi, last build March 2023) (51.3 GB); Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB); English Wiktionary (no pictures) (14.8 GB); Project Gutenberg: Fiction and children's books (14.5 GB); Project Gutenberg: Science (12.9 GB); Project Gutenberg: American literature (11.6 GB); Project Gutenberg: Technology (building, engineering, crafts, cooking) (9.6 GB); Project Gutenberg: Geography, anthropology, recreation (6.3 GB); S2 Underground (video: communications and field radio) (5.5 GB); Electronics Q&A (4.3 GB); TED kids (videos) (4.0 GB); Project Gutenberg: Music and books on music (3.7 GB); Wikispecies (maxi): catalog of living things (taxonomy, not an ID guide) (3.5 GB); Project Gutenberg: Agriculture (3.4 GB); Project Gutenberg: Literature (general) (3.1 GB); Urban Prepper (video) (2.2 GB); Project Gutenberg: Medicine (historical; follow modern medical guides first) (1.5 GB); Wikiquote (maxi): quotations (999 MB); Project Gutenberg: Military science (field skills) (906 MB); Project Gutenberg: Naval science (boats, seamanship) (812 MB); Project Gutenberg: Germanic and Scandinavian literature (647 MB); Project Gutenberg: English language (620 MB); Project Gutenberg: Greek and Latin language and literature (503 MB); Project Gutenberg: Education (451 MB); Biology Q&A (425 MB); Chemistry Q&A (420 MB); Prunelle interactive books for children (376 MB); K-12 Education LibreTexts (school textbooks) (370 MB); Raspberry Pi Q&A (299 MB); Personal Finance & Money Q&A (254 MB); Project Gutenberg: Slavic, Baltic and Albanian languages (223 MB); Project Gutenberg: Oriental languages and literatures (211 MB); Earth Science Q&A (weather, floods, earthquakes) (133 MB); Project Gutenberg: Romance languages (125 MB); PhET interactive science and math simulations (115 MB); Project Gutenberg: Eastern Asia, Africa, Oceania languages (100 MB); Pets Q&A (87 MB); Physical Fitness Q&A (80 MB); Project Gutenberg: Indo-Iranian languages and literatures (78 MB); Vikidia (encyclopedia for children, maxi) (78 MB); Project Gutenberg: Modern and Celtic languages (62 MB); Parenting Q&A (60 MB); Arts & Crafts Q&A (59 MB); Lifehacks Q&A (49 MB); Project Gutenberg: Hyperborean, Indian, and artificial languages (46 MB); Project Gutenberg: Language and literature (41 MB); Homebrewing Q&A (fermentation, sanitizing) (37 MB); Project Gutenberg: Germanic and Scandinavian languages (21 MB); Project Gutenberg: West Germanic languages (21 MB) | nothing | 49 in, 0 out, +180.0 GB |
+| **1 TB** over 512 GB | Khan Academy (English, US curriculum: videos and exercises) (180.0 GB); Project Gutenberg: History (46.9 GB); Crash Course (video lessons for teens) (24.8 GB); Project Gutenberg: Fine arts (16.7 GB); Project Gutenberg: English literature (13.0 GB); Book Dash picture books (read-aloud for young children) (11.7 GB); Project Gutenberg: General works (9.7 GB); Army Publishing Directorate (scrape of armypubs.army.mil) (8.2 GB); TED-Ed lessons (animated short lessons, video) (6.4 GB); Project Gutenberg: Philosophy, psychology, religion (5.4 GB); Wikibooks (maxi, includes the Cookbook) (4.7 GB); Project Gutenberg: Social sciences (4.1 GB); Learning Self-Reliance (video: gardening, beekeeping, homesteading) (4.0 GB); Project Gutenberg: French, Italian, Spanish, Portuguese literature (2.8 GB); Project Gutenberg: Bibliography, library science (2.5 GB); LibreTexts: Biology (college textbooks) (2.2 GB); LibreTexts: Chemistry (college textbooks) (2.2 GB); LibreTexts: Geology and Earth science (college textbooks) (1.2 GB); LibreTexts: Mathematics (college textbooks) (831 MB); LibreTexts: Engineering (college textbooks) (678 MB); LibreTexts: Physics (college textbooks) (560 MB); LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) (514 MB); Project Gutenberg: Political science (478 MB); Project Gutenberg: Law (218 MB); LibreTexts: Statistics (college textbooks) (216 MB); Project Gutenberg: Uralic and Basque languages (50 MB) | Khan Academy, household pick: K-8 math and reading, high school math, science and history, money skills (videos and exercises) (19.2 GB) | 26 in, 1 out, +330.8 GB |
 
 </div>
 
@@ -231,10 +231,26 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | K-12 Education LibreTexts (school textbooks) | ZIM | 370 MB |  |  |  | ✓ | ✓ |
 | Personal Finance & Money Q&A | ZIM | 254 MB |  |  |  | ✓ | ✓ |
 | PhET interactive science and math simulations | ZIM | 115 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: American literature | ZIM | 11.6 GB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Eastern Asia, Africa, Oceania languages | ZIM | 100 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Education | ZIM | 451 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: English language | ZIM | 620 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Fiction and children's books | ZIM | 14.5 GB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Geography, anthropology, recreation | ZIM | 6.3 GB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Germanic and Scandinavian languages | ZIM | 21 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Germanic and Scandinavian literature | ZIM | 647 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Greek and Latin language and literature | ZIM | 503 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Hyperborean, Indian, and artificial languages | ZIM | 46 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Indo-Iranian languages and literatures | ZIM | 78 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Language and literature | ZIM | 41 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Literature (general) | ZIM | 3.1 GB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Modern and Celtic languages | ZIM | 62 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Music and books on music | ZIM | 3.7 GB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Oriental languages and literatures | ZIM | 211 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Romance languages | ZIM | 125 MB |  |  |  | ✓ | ✓ |
 | Project Gutenberg: Science | ZIM | 12.9 GB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: Slavic, Baltic and Albanian languages | ZIM | 223 MB |  |  |  | ✓ | ✓ |
+| Project Gutenberg: West Germanic languages | ZIM | 21 MB |  |  |  | ✓ | ✓ |
 | Prunelle interactive books for children | ZIM | 376 MB |  |  |  | ✓ | ✓ |
 | TED kids (videos) | ZIM | 4.0 GB |  |  |  | ✓ | ✓ |
 | Vikidia (encyclopedia for children, maxi) | ZIM | 78 MB |  |  |  | ✓ | ✓ |
@@ -252,36 +268,20 @@ A ✓ means the item is on that size of drive. Folders are at the top of the dri
 | LibreTexts: Physics (college textbooks) | ZIM | 560 MB |  |  |  |  | ✓ |
 | LibreTexts: Statistics (college textbooks) | ZIM | 216 MB |  |  |  |  | ✓ |
 | LibreTexts: Workforce (trades: welding, electrical, automotive, HVAC, construction) (college textbooks) | ZIM | 514 MB |  |  |  |  | ✓ |
-| Project Gutenberg: American literature | ZIM | 11.6 GB |  |  |  |  | ✓ |
 | Project Gutenberg: Bibliography, library science | ZIM | 2.5 GB |  |  |  |  | ✓ |
-| Project Gutenberg: Eastern Asia, Africa, Oceania languages | ZIM | 100 MB |  |  |  |  | ✓ |
-| Project Gutenberg: English language | ZIM | 620 MB |  |  |  |  | ✓ |
 | Project Gutenberg: English literature | ZIM | 13.0 GB |  |  |  |  | ✓ |
 | Project Gutenberg: Fine arts | ZIM | 16.7 GB |  |  |  |  | ✓ |
 | Project Gutenberg: French, Italian, Spanish, Portuguese literature | ZIM | 2.8 GB |  |  |  |  | ✓ |
 | Project Gutenberg: General works | ZIM | 9.7 GB |  |  |  |  | ✓ |
-| Project Gutenberg: Germanic and Scandinavian languages | ZIM | 21 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Germanic and Scandinavian literature | ZIM | 647 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Greek and Latin language and literature | ZIM | 503 MB |  |  |  |  | ✓ |
 | Project Gutenberg: History | ZIM | 46.9 GB |  |  |  |  | ✓ |
-| Project Gutenberg: Hyperborean, Indian, and artificial languages | ZIM | 46 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Indo-Iranian languages and literatures | ZIM | 78 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Language and literature | ZIM | 41 MB |  |  |  |  | ✓ |
 | Project Gutenberg: Law | ZIM | 218 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Literature (general) | ZIM | 3.1 GB |  |  |  |  | ✓ |
-| Project Gutenberg: Modern and Celtic languages | ZIM | 62 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Music and books on music | ZIM | 3.7 GB |  |  |  |  | ✓ |
-| Project Gutenberg: Oriental languages and literatures | ZIM | 211 MB |  |  |  |  | ✓ |
 | Project Gutenberg: Philosophy, psychology, religion | ZIM | 5.4 GB |  |  |  |  | ✓ |
 | Project Gutenberg: Political science | ZIM | 478 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Romance languages | ZIM | 125 MB |  |  |  |  | ✓ |
-| Project Gutenberg: Slavic, Baltic and Albanian languages | ZIM | 223 MB |  |  |  |  | ✓ |
 | Project Gutenberg: Social sciences | ZIM | 4.1 GB |  |  |  |  | ✓ |
 | Project Gutenberg: Uralic and Basque languages | ZIM | 50 MB |  |  |  |  | ✓ |
-| Project Gutenberg: West Germanic languages | ZIM | 21 MB |  |  |  |  | ✓ |
 | TED-Ed lessons (animated short lessons, video) | ZIM | 6.4 GB |  |  |  |  | ✓ |
 | Wikibooks (maxi, includes the Cookbook) | ZIM | 4.7 GB |  |  |  |  | ✓ |
-| **Total** |  |  | **8.2** | **33.1** | **137.2** | **215.6** | **555.3** |
+| **Total** |  |  | **8.2** | **33.1** | **137.2** | **236.7** | **555.3** |
 
 ### Search files for the PDFs
 

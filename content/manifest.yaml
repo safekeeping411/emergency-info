@@ -2980,6 +2980,7 @@ items:
 # 7. USB1TB ADDITIONS  (DEV A1, 2026-12-06: the thread's pick in research/usb1tb-sources.md: the rest of
 #    Project Gutenberg, the Khan Academy ZIM, Crash Course, Wikisource with pictures in place of no pictures,
 #    plus Wikibooks, Army Publishing Directorate and Learning Self-Reliance, listed above). Catalog sizes 2026-12-06.
+#    16 of the Gutenberg subjects below are on usb512 too (DEV picked them, 2026-12-23).
 # ---------------------------------------------------------------------------------------------
 
   - id: wiki-gutenberg-lcc-cdef
@@ -3037,7 +3038,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: American literature"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-ps_<date>.zim
@@ -3105,7 +3106,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Music and books on music"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-m_<date>.zim
@@ -3122,7 +3123,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Literature (general)"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pn_<date>.zim
@@ -3173,7 +3174,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Germanic and Scandinavian literature"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pt_<date>.zim
@@ -3190,7 +3191,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: English language"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pe_<date>.zim
@@ -3207,7 +3208,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Greek and Latin language and literature"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pa_<date>.zim
@@ -3258,7 +3259,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Slavic, Baltic and Albanian languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pg_<date>.zim
@@ -3275,7 +3276,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Oriental languages and literatures"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pj_<date>.zim
@@ -3292,7 +3293,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Romance languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pc_<date>.zim
@@ -3309,7 +3310,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Eastern Asia, Africa, Oceania languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pl_<date>.zim
@@ -3326,7 +3327,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Indo-Iranian languages and literatures"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pk_<date>.zim
@@ -3343,7 +3344,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Modern and Celtic languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pb_<date>.zim
@@ -3377,7 +3378,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Hyperborean, Indian, and artificial languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pm_<date>.zim
@@ -3394,7 +3395,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Language and literature"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-p_<date>.zim
@@ -3411,7 +3412,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: West Germanic languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pf_<date>.zim
@@ -3428,7 +3429,7 @@ items:
     category: wikipedia
     name: "Project Gutenberg: Germanic and Scandinavian languages"
     tier: nice
-    profiles: [usb1tb]
+    profiles: [usb512, usb1tb]
     format: ZIM
     url: https://download.kiwix.org/zim/books/
     file_name: gutenberg_en_lcc-pd_<date>.zim

@@ -582,16 +582,18 @@ rounding **[GUESS]**.
 
 **usb512** (512 GB stick, DEV 2026-12-06): 64 GB tail, 448 GB info_partition, about 438 GB usable. Everything
 on usb256, plus full English Wiktionary (14.8 GB), Wikiquote and Wikispecies with pictures
-(6.7 GB), 9 Project Gutenberg classes (agriculture, technology, medicine, science, military, naval,
-geography and recreation, education, children's fiction; 50.4 GB), 12 more Stack Exchange sites (6.2 GB),
+(6.7 GB), 25 Project Gutenberg classes (agriculture, technology, medicine, science, military, naval,
+geography and recreation, education, children's fiction; since 2026-12-23 also music, American literature,
+literature in general, German/Scandinavian, Slavic, Greek and Latin, Oriental, Indo-Iranian, East Asian/African and
+Celtic literature, and the language classes PM, PE, PC, PF, PD and P; 71.4 GB), 12 more Stack Exchange sites (6.2 GB),
 a Kiwix kids pack (TED kids, PhET, LibreTexts K-12, Vikidia, Prunelle; 5.0 GB; TED-Ed and Book Dash moved to
 usb1tb to make room for Khan, DEV A1 (c) 2026-12-10), a Khan Academy household pick (19.2 GB, measured 2026-12-20, see
 "The Khan Academy pick") and WikiHow (51.3 GB, last built March 2023, from the Kiwix archive). `mdwiki_en_all` was skipped. Research and
 sizes: project files `research/usb512-sources.md`. Urban Prepper and S2 Underground videos (7.7 GB, copyrighted, in
-PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **347.9 GB, 90.1 GB (21%) free** for growth (real map sizes 2026-12-15; real Khan Academy, NJ topo, Portugal and small-item sizes 2026-12-20).
+PERMISSIONS.txt) were added on usb512 and usb1tb only (DEV A1, 2026-12-06). Total **368.9 GB, 69.1 GB (16%) free** for growth (real map sizes 2026-12-15; real Khan Academy, NJ topo, Portugal and small-item sizes 2026-12-20).
 
 **usb1tb** ("1 TB" stick, 1000 GB, DEV A1 2026-12-06): 64 GB tail, 936 GB info_partition, about 917 GB
-usable. Everything on usb512, plus all other Project Gutenberg classes (27 more, 122.8 GB; all 36 classes
+usable. Everything on usb512, plus all other Project Gutenberg classes (11 more, 101.8 GB; all 36 classes
 together), the Khan Academy ZIM (180.0 GB, 2023 build), Crash Course videos (24.8 GB), 8 LibreTexts college
 textbooks (biology, chemistry, physics, math, statistics, engineering, geology, workforce; 8.4 GB), Wikibooks (4.7 GB), Army Publishing Directorate (8.2 GB) and
 Learning Self-Reliance video (4.0 GB). 181 items, **699.8 GB, 217.2 GB (24%) free** (real map sizes 2026-12-15; real Portugal and other sizes 2026-12-20). Research: project files
@@ -618,6 +620,10 @@ Output of `totals.py` (GB):
 
 Map sizes are real since 2026-12-15 (measured in DEV's build folder; Portugal's since 2026-12-20), except the
 Southeast street map.
+
+(Updated 2026-12-23, DEV: 16 more Project Gutenberg classes on usb512 (M, PS, PT, PG, PA, PN, PJ, PK, PL, PB, PM,
+PE, PC, PF, PD, P; +21.1 GB). usb512 is now 368.9 GB (16% free) and its free-space line is 15%, not 20%; the other
+profiles are unchanged.)
 
 (Updated 2026-12-20, DEV's workstation: the real store sizes of 30 items that were guesses (Hesperian books,
 Portugal street map 588 MB and terrain 252 MB, house numbers 414 MB, phrasebooks, UMaine prints, police
@@ -712,8 +718,8 @@ which is why maps "must" looks smaller there.)
   Wikipedia research suggested (real map sizes, 2026-12-15, took 4.1 GB more than the guesses). The full English Wiktionary (14.8 GB) was dropped to get there (DEV,
   2026-12-02). The full English Wikipedia grows about 4 to 8 GB a year **[GUESS]**; 2.1 GB of the sizes
   are still estimates.
-- **usb512 fits** with 20.4% free (348.8 of 438 GB, 1.6 GB above the 20% line; `tests/test_totals.py` keeps
-  it at 20% or more). WikiHow is the first to drop if it runs short.
+- **usb512 fits** with 15.8% free (368.9 of 438 GB), 15.3% with the 2.2 GB held for the whole-US house numbers
+  (DEV 2026-12-23; `tests/test_totals.py` keeps it at 15% or more with that held). WikiHow is the first to drop if it runs short.
 - **usb1tb fits** with 24% free (`tests/test_totals.py` keeps it at 20% or more). The Khan Academy ZIM is
   the first to drop if it runs short.
 - The **large optional items** from the 2026-12-02 research are no longer in "no profile": Electronics Q&A,
