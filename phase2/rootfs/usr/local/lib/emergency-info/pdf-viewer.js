@@ -1,7 +1,8 @@
 // pdf-viewer.js: the phone PDF reader (pdf.html, written at boot by build_pages.py).
 //
 // Many phone browsers offer to download a PDF instead of showing it. On the phones' WiFi, nginx sends a
-// phone that opens /files/....pdf here instead (etc/nginx/conf.d/emergency-info-pdf.conf), as
+// phone that opens /files/....pdf, or a PDF inside a Kiwix library (/kiwix/content/<library>/....pdf),
+// here instead (etc/nginx/conf.d/emergency-info-pdf.conf), as
 // /pdf.html?file=/files/....pdf, keeping "#page=N". This page draws the PDF's pages with PDF.js
 // (Ubuntu package libjs-pdf, served at /pdfjs/), only the pages near the screen, so a 500-page book
 // opens quickly and does not use up a phone's memory. PDF.js reads the file with HTTP Range requests.
@@ -25,9 +26,9 @@
     status.hidden = false;
   }
 
-  // Only PDFs on this laptop's drive: /files/....pdf, nothing from another site.
+  // Only PDFs on this laptop's drive: /files/....pdf or /kiwix/content/....pdf, nothing from another site.
   var file = new URLSearchParams(window.location.search).get("file") || "";
-  if (!/^\/files\/.+\.pdf$/i.test(file) || file.split("/").indexOf("..") !== -1) {
+  if (!/^\/(files|kiwix\/content)\/.+\.pdf$/i.test(file) || file.split("/").indexOf("..") !== -1) {
     show("No PDF was chosen. Go back and pick a guide.");
     save.hidden = true;
     return;

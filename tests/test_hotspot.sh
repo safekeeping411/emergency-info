@@ -247,12 +247,20 @@ EOF
     if command -v curl >/dev/null; then
         mkdir -p "$NGTMP/info/01-medical" "$NGTMP/www" "$NGTMP/pdfjs/build"
         printf '%%PDF-1.4\n%%sample\n' >"$NGTMP/info/01-medical/a b.pdf"
+        # A stand-in for kiwix-serve: a library with a PDF inside, as in A Library of Knots.
+        KNOTS="$NGTMP/kiwix/kiwix/content/zimgit-knots_en_2024-08"
+        mkdir -p "$KNOTS/files"
+        cp "$NGTMP/info/01-medical/a b.pdf" "$KNOTS/files/Knots (1).pdf"
+        echo home >"$KNOTS/home.html"
         echo reader >"$NGTMP/www/pdf.html"
         echo "// pdf.js" >"$NGTMP/pdfjs/build/pdf.js"
         # As root, nginx's workers run as "nobody" and must be able to read the temp folder.
         [ "$(id -u)" -ne 0 ] || chmod -R a+rX "$TMP"
         sed -i -e "s|/srv/info/|$NGTMP/info/|" -e "s|/run/emergency-info/www|$NGTMP/www|" \
-            -e "s|/usr/share/javascript/pdf/|$NGTMP/pdfjs/|" "$NGTMP/site.conf"
+            -e "s|/usr/share/javascript/pdf/|$NGTMP/pdfjs/|" \
+            -e "s|proxy_pass http://127.0.0.1:8080;|proxy_pass http://127.0.0.2:18081;|" "$NGTMP/site.conf"
+        sed -i "\$i\\    include $NGTMP/mime.types; server { listen 127.0.0.2:18081; root $NGTMP/kiwix; }" \
+            "$NGTMP/nginx-portal.conf"
         nginx -p "$NGTMP" -c "$NGTMP/nginx-portal.conf" 2>"$NGTMP/start.log"
         sleep 0.5
         ask() {   # ask ACCEPT PATH: "status location content-type content-disposition"
@@ -270,6 +278,20 @@ EOF
         check "the reader can read parts of the PDF (HTTP Range, 206)" '[ "$got" = 206 ]' "$got"
         got=$(ask "text/html" "$PDF?download=1")
         check "Save link (?download=1) downloads the PDF" '[ "$got" = "200  application/pdf attachment" ]' "$got"
+        # PDFs inside a Kiwix library (DEV's phone test 2026-12-23: Knots and Post Disaster did not open).
+        KPDF="/kiwix/content/zimgit-knots_en_2024-08/files/Knots%20(1).pdf"
+        got=$(ask "text/html,application/xhtml+xml,*/*;q=0.8" "$KPDF")
+        check "phone opening a PDF inside a Kiwix library is sent to the reader page" \
+            '[ "$got" = "302 http://info.lan:18080/pdf.html?file=$KPDF text/html " ]' "$got"
+        got=$(ask "*/*" "$KPDF")
+        check "the reader gets the PDF inside a Kiwix library itself" '[ "$got" = "200  application/pdf " ]' "$got"
+        got=$(ask "text/html" "$KPDF?download=1")
+        check "Save link downloads the PDF inside a Kiwix library" \
+            '[ "$got" = "200  application/pdf attachment" ]' "$got"
+        got=$(curl -s -D - -o /dev/null -H "Host: info.lan" "http://127.0.0.2:18080$KPDF" | tr -d '\r')
+        check "PDF answers from a Kiwix library vary by Accept" 'grep -qx "Vary: Accept" <<<"$got"' "$got"
+        got=$(ask "text/html" "/kiwix/content/zimgit-knots_en_2024-08/home.html")
+        check "other pages of a Kiwix library open as before" '[ "$got" = "200  text/html " ]' "$got"
         got=$(ask "text/html" "/pdfjs/build/pdf.js")
         check "PDF.js is served at /pdfjs/" '[ "${got%% *}" = 200 ]' "$got"
         got=$(curl -s -D - -o /dev/null -H "Host: info.lan" "http://127.0.0.2:18080$PDF" | tr -d '\r')
