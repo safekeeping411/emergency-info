@@ -33,6 +33,7 @@ if [ "${HOTSPOT:-0}" = 1 ]; then
     touch "$RUN/hotspot-running"
     "$LIB/hotspot.sh" render "$RUN/hotspot-files" --address 127.0.0.2
     cp "$RUN/hotspot-files/nginx-hotspot.conf" "$RUN/nginx-hotspot.conf"
+    install -d -o www-data "$RUN/phones"     # "Use my web browser" (hotspot.sh start makes it on the laptop)
     nginx -t
 fi
 

@@ -124,7 +124,13 @@ check "short name and address serve the pages" 'grep -q "server_name info.lan 10
 check "a phone opening a PDF is sent to the reader page" \
     'grep -qF "if (\$info_prepper_pdf_viewer) { return 302 \$info_prepper_pdf_viewer; }" "$NG"'
 check "any other name goes to the home page (portal, the default)" \
-    'grep -q "return 302 http://info.lan/;" "$NG" && ! grep -q generate_204 "$NG"'
+    'grep -q "return 302 http://info.lan/;" "$NG" && ! grep -q "^ *return 204;" "$NG"'
+check "folder for phones that tapped \"Use my web browser\" is made, empty" \
+    '[ -d "$CASE/run/phones" ] && [ -z "$(ls -A "$CASE/run/phones")" ]'
+check "dnsmasq answers IPv6 and HTTPS look-ups itself" \
+    'grep -qx "local=/#/" "$CASE/dnsmasq/emergency-info.conf" && grep -qx no-resolv "$CASE/dnsmasq/emergency-info.conf"'
+check "https is refused at once, not left to time out" \
+    'grep -q "iifname \"wlp2s0\" meta l4proto tcp reject with tcp reset" "$CASE/run/hotspot.nft"'
 
 # ---- start: no hotspot possible -----------------------------------------------------------------
 
@@ -192,7 +198,7 @@ HOTSPOT_ADDRESS="192.168.50.1"
 HOTSPOT_NAME="help.home"' run_hotspot online start
 NG="$CASE/run/nginx-hotspot.conf"
 check "HOTSPOT_PHONE_CHECK=online answers the phones' Internet checks" \
-    'grep -q "location = /generate_204 { return 204; }" "$NG" && grep -q "hotspot-detect.html" "$NG"'
+    'grep -A1 "location = /generate_204 {" "$NG" | grep -qx " *return 204;" && grep -q "hotspot-detect.html" "$NG"'
 check "address and name are settings" \
     'grep -q "listen 192.168.50.1:80" "$NG" && grep -q "return 302 http://help.home/;" "$NG" && grep -qx "address=/#/192.168.50.1" "$CASE/dnsmasq/emergency-info.conf"'
 
@@ -203,7 +209,7 @@ run_hotspot stop start
 OUT=$(PATH="$BIN:$PATH" CALLS="$CALLS" INFO_PREPPER_ETC="$CASE/etc" INFO_PREPPER_RUN="$CASE/run" \
     INFO_PREPPER_LIB="$FAKELIB" INFO_PREPPER_DNSMASQ_DIR="$CASE/dnsmasq" bash "$SCRIPT" stop 2>&1); RC=$?
 check "stop: hotspot removed, phone card hidden, pages rebuilt" \
-    '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && [ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS" && grep -qx "start.sh --pages-only" "$CALLS"' "$OUT"
+    '[ "$RC" -eq 0 ] && [ "$(status)" = off ] && [ ! -e "$CASE/run/hotspot-running" ] && [ ! -e "$CASE/run/phones" ] && [ ! -e "$CASE/run/nginx-hotspot.conf" ] && grep -q "connection delete emergency-info-hotspot" "$CALLS" && grep -qx "start.sh --pages-only" "$CALLS"' "$OUT"
 
 # ---- render, and the real nginx / nft where installed ----------------------------------------------
 
@@ -275,12 +281,53 @@ EOF
         got=$(curl -s -D - -o /dev/null -H "Host: info.lan" "http://127.0.0.2:18080$PDF" | tr -d '\r')
         check "PDF answers vary by Accept (no cached reader for the file, or file for the reader)" \
             'grep -qx "Vary: Accept" <<<"$got"' "$got"
+        # "Use my web browser" (DEV 2026-12-23: info.lan "can't be reached" in the phone's browser): the phone's
+        # Internet check leads to the home page until the button is tapped, then gets the answer it expects.
+        PHONES="$TMP/case-nginx-portal/run/phones"
+        mkdir -p "$PHONES"
+        [ "$(id -u)" -ne 0 ] || chown nobody "$PHONES"
+        probe() {   # probe HOST PATH [FROM]: "status location"
+            curl -s -o /dev/null --interface "${3:-127.0.0.1}" -H "Host: $1" -w '%{http_code} %{redirect_url}' "http://127.0.0.2:18080$2"
+        }
+        got="$(probe connectivitycheck.gstatic.com /generate_204), $(probe info.lan /phone-state)"
+        check "before the button: Internet check leads to the home page, button shown" \
+            '[ "$got" = "302 http://info.lan/, 200 " ]' "$got"
+        got=$(probe info.lan /use-browser)
+        check "the button leads to the \"phone is ready\" page" '[ "$got" = "302 http://info.lan:18080/phone-online.html" ]' "$got"
+        got="$(probe connectivitycheck.gstatic.com /generate_204), $(probe info.lan /phone-state)"
+        check "after the button: Internet check passes, button hidden" '[ "$got" = "204 , 204 " ]' "$got"
+        got=$(curl -s -H "Host: captive.apple.com" http://127.0.0.2:18080/hotspot-detect.html)
+        check "after the button: an iPhone's check passes too" 'grep -q "<BODY>Success</BODY>" <<<"$got"' "$got"
+        got=$(probe connectivitycheck.gstatic.com /generate_204 127.0.0.3)
+        check "another phone still gets the sign-in window" '[ "$got" = "302 http://info.lan/" ]' "$got"
         nginx -p "$NGTMP" -c "$NGTMP/nginx-portal.conf" -s stop 2>/dev/null || true
     else
         echo "skip  real nginx PDF checks (curl not installed)"
     fi
 else
     echo "skip  real nginx check (nginx not installed)"
+fi
+if command -v dnsmasq >/dev/null; then
+    dnsmasq --conf-file="$TMP/rendered/dnsmasq-emergency-info.conf" --no-hosts --port=15353 --listen-address=127.0.0.1 \
+        --bind-interfaces --user="$(id -un)" --pid-file="$TMP/dnsmasq.pid" 2>"$TMP/dnsmasq.log"
+    sleep 0.3
+    out=$(python3 - <<'EOF'
+import socket, struct
+def ask(name, kind):
+    q = struct.pack(">6H", 1, 0x100, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in name.split("."))
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(3)
+    s.sendto(q + b"\0" + struct.pack(">2H", kind, 1), ("127.0.0.1", 15353))
+    r = s.recv(2000)
+    return f"{r[3] & 15}/{struct.unpack('>H', r[6:8])[0]}"
+print(*(ask(n, k) for n in ("info.lan", "www.google.com") for k in (1, 28, 65)))
+EOF
+    )
+    check "real dnsmasq: an address for every name, a clean \"none\" for IPv6 and HTTPS look-ups" \
+        '[ "$out" = "0/1 0/0 0/0 0/1 0/0 0/0" ]' "$out $(cat "$TMP/dnsmasq.log")"
+    kill "$(cat "$TMP/dnsmasq.pid")" 2>/dev/null || true
+else
+    echo "skip  real dnsmasq check (dnsmasq not installed)"
 fi
 if command -v nft >/dev/null && [ "$(id -u)" -eq 0 ]; then
     out=$(nft -c -f "$TMP/rendered/hotspot.nft" 2>&1); rc=$?

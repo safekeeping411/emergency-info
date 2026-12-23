@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with:
-          apt: poppler-utils nginx-core nftables gdisk dosfstools mtools
+          apt: poppler-utils nginx-core nftables dnsmasq-base gdisk dosfstools mtools
 
       - name: Shell scripts (shellcheck)
         run: |
@@ -57,7 +57,7 @@ jobs:
       - name: Rootless builder image script (fake podman, nothing downloaded)
         run: bash tests/test_builder.sh
 
-      - name: Phase 3 hotspot script (fake nmcli; real nginx -t and nft -c)
+      - name: Phase 3 hotspot script (fake nmcli; real nginx, dnsmasq and nft -c)
         run: |
           bash tests/test_hotspot.sh
           sudo bash tests/test_hotspot.sh

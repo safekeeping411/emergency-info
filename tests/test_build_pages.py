@@ -1230,7 +1230,24 @@ console.log(JSON.stringify(out));
         self.assertIn("Join <b>Family &lt;Info&gt;</b>. There is no password.", home)
         self.build()
         self.assertFalse((self.out / "phone.html").exists())
+        self.assertFalse((self.out / "phone-online.html").exists())
         self.assertNotIn("Use this on your phone", self.read("index.html"))
+
+    def test_use_my_web_browser_button(self):
+        # DEV 2026-12-23: info.lan opened in the sign-in window but not in the phone's own browser.
+        self.build(hotspot_ssid="X", hotspot_address="http://info.lan/", hotspot_ip="10.42.0.1")
+        home = self.read("index.html")
+        self.assertIn('id="use-browser" hidden>', home)      # shown only when /phone-state says so
+        self.assertIn('href="/use-browser"', home)
+        self.assertLess(home.index('id="use-browser"'), home.index('id="by-topic"') if 'id="by-topic"' in home
+                        else len(home))
+        online = self.read("phone-online.html")
+        self.assertIn("<b>http://10.42.0.1</b> (or <b>http://info.lan</b>)", online)
+        card = self.read("phone.html")
+        for part in ("Use my web browser", "airplane mode", "Use secure DNS", 'Open http://10.42.0.1/'):
+            self.assertIn(part, card)
+        self.build()
+        self.assertNotIn('id="use-browser"', self.read("index.html"))
 
     def test_hotspot_problem_notice(self):
         """DEV A5 2026-12-15: when the hotspot could not start, the home page says why, with the adapter hint."""
@@ -1423,9 +1440,9 @@ console.log(JSON.stringify(out));
 
     def test_phone_card_shows_address_and_fallback_ip(self):
         self.build(hotspot_ssid="X", hotspot_address="http://info.lan/", hotspot_ip="10.42.0.1")
-        self.assertIn("<b>http://info.lan/</b> (or <b>10.42.0.1</b>)", self.read("phone.html"))
+        self.assertIn("<b>http://10.42.0.1</b> (or <b>http://info.lan</b>)", self.read("phone.html"))
         home = self.read("index.html")
-        self.assertIn("go to <b>http://info.lan</b>", home)
+        self.assertIn("go to <b>http://10.42.0.1</b> (or <b>http://info.lan</b>)", home)
         self.assertIn('href="/phone.html"', home)
 
 

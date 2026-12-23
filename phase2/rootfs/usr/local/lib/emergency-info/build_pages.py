@@ -562,6 +562,10 @@ h2.part .badge { display: inline-flex; width: 1.6em; height: 1.6em; margin-right
 /* Lists, PDF shelf (the next steps of the second pass restyle these) */
 .phone { margin-top: 1.2em; padding: 0.8em 1.2em; border-radius: 14px; background: var(--amber-soft);
          border: 1px solid var(--amber-line); border-left: 6px solid var(--amber); }
+.phone[hidden] { display: none; }
+#use-browser { margin: 0 0 1.2em; }
+.phone .go a { display: inline-block; padding: 0.5em 1.1em; border-radius: 10px; background: var(--accent);
+  color: var(--on-accent); font-weight: bold; text-decoration: none; }
 .phone h2 { margin: 0 0 0.3em; font-size: 1.3em; }
 .phone ol { margin: 0; padding-left: 1.4em; }
 h2.part { font-size: 1.3em; margin: 1.1em 0 0.3em; border-bottom: 2px solid var(--accent); }
@@ -981,13 +985,45 @@ def count_text(items):
     return " and ".join(parts)
 
 
-def phone_strip(ssid, address="http://info.lan/"):
+def phone_address(address, ip=None):
+    """What a phone's browser is told to open: the number first, because on DEV's phone the number opened and the
+    name did not (2026-12-23). A browser set to its own "secure DNS" never asks this laptop for the name."""
+    name = html.escape(address.rstrip("/"))
+    return f"<b>http://{html.escape(ip)}</b> (or <b>{name}</b>)" if ip else f"<b>{name}</b>"
+
+
+def phone_strip(ssid, address="http://info.lan/", ip=None):
     esc = html.escape
     return (f'<section class="phone" id="phone"><h2>Use this on your phone</h2><ol>'
             f"<li>Open the phone's <b>WiFi settings</b>.</li>"
             f"<li>Join <b>{esc(ssid)}</b>. There is no password.</li>"
-            f"<li>Open the web browser and go to <b>{esc(address.rstrip('/'))}</b>.</li></ol>"
+            f"<li>Open the web browser and go to {phone_address(address, ip)}.</li></ol>"
             f'<p><a href="/phone.html">More help for phones</a></p></section>')
+
+
+def browser_strip(address, ip=None):
+    """Top of the home page, on a phone in its "Sign in to network" window only: the phones' nginx server says so
+    (/phone-state, hotspot.sh); the laptop has no such address, so it stays hidden there. The button makes the
+    phone's Internet check pass, so its own browser uses this WiFi and finds info.lan."""
+    return ('<section class="phone" id="use-browser" hidden><h2>On a phone? Use your own web browser</h2>'
+            "<p>Tap the button. This window closes, or shows <b>Done</b> for you to tap. Then open your web browser "
+            f"and go to {phone_address(address, ip)}.</p>"
+            '<p class="go"><a href="/use-browser">Use my web browser</a></p></section>'
+            "<script>fetch('/phone-state',{cache:'no-store'}).then(function(r){return r.status===200?r.text():''})"
+            ".then(function(t){if(t==='new')document.getElementById('use-browser').hidden=false})"
+            ".catch(function(){})</script>")
+
+
+def phone_online_page(address, ip=None):
+    """phone-online.html: shown after "Use my web browser", if the phone's sign-in window stays open."""
+    body = f"""{page_head("Your phone is ready", "Now use your own web browser.", "phone", "c-amber")}
+<ol class="steps blue">
+<li>If this window has a <b>Done</b> button, tap it. If not, go back to your phone's home screen.</li>
+<li>Stay on this WiFi. If the phone says &ldquo;no Internet&rdquo;, choose <b>stay connected</b> or <b>use anyway</b>.</li>
+<li>Open your web browser and go to {phone_address(address, ip)}.</li>
+</ol>
+{BACK}"""
+    return page("Your phone is ready", body, topbar(here="phone"))
 
 
 def search_form(value="", compact=False):
@@ -1543,7 +1579,7 @@ def hotspot_notice(problem):
 
 
 def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://info.lan/", cards=(),
-              hotspot_problem=None):
+              hotspot_problem=None, hotspot_ip=None):
     """The home page (DEV 2026-12-13 redesign, after DEV's UI concept): top bar; the red Medical help banner
     (its Help now buttons are on the Medical page, DEV A1 2026-12-13); one search box with "Search everything" and "Ask a question"; then the topic
     cards, or (second button) the books grouped as Wikis, Stack Exchange, Gutenberg, lessons and websites."""
@@ -1555,6 +1591,8 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
                      "this laptop, check that the USB drive is pushed in all the way, and start it again.</p>")
     if hotspot_problem and not hotspot_ssid:
         parts.append(hotspot_notice(hotspot_problem))
+    if hotspot_ssid:
+        parts.append(browser_strip(hotspot_address, hotspot_ip))
     med = found["medical"]
     items = topic_items("medical", med, content, books) if med["present"] else []
     if cards or items:
@@ -1633,7 +1671,7 @@ def home_page(content, found, books, hotspot_ssid=None, hotspot_address="http://
     if missing:
         parts.append('<p class="notondrive">Not on this drive: ' + ", ".join(missing) + ".</p>")
     if hotspot_ssid:
-        parts.append(phone_strip(hotspot_ssid, hotspot_address))
+        parts.append(phone_strip(hotspot_ssid, hotspot_address, hotspot_ip))
     # PERMISSIONS.txt (stage.py link) lists what may not be shared outside the household (DEV 2026-12-06).
     permissions = (f' &middot; <a href="{FILES_URL}{PERMISSIONS}">About permissions</a>'
                    if (content / PERMISSIONS).is_file() else "")
@@ -2044,17 +2082,21 @@ def phone_card(ssid, address, ip=None):
     """phone.html (Phase 3 hotspot): how to reach these pages from a phone. Second pass (DEV A1 2026-12-13): the
     WiFi name in a big box, numbered steps."""
     esc = html.escape
-    alt = f" (or <b>{esc(ip)}</b>)" if ip else ""
+    name_help = (f" If <b>http://{esc(ip)}</b> opens but the name does not, just use the number. (In Chrome, "
+                 "<b>Settings, Privacy and security, Use secure DNS</b> set to Off lets the name work too.)") if ip else ""
     head = page_head("Use this on your phone", "The phone sees the same pages as this laptop.", "phone", "c-amber")
     body = f"""{head}
 <p class="wifi">WiFi name<b>{esc(ssid)}</b><span>No password</span></p>
 <ol class="steps blue">
 <li>Open the phone's <b>WiFi settings</b>.</li>
 <li>Join the WiFi named <b>{esc(ssid)}</b>. There is no password.</li>
+<li>If a <b>Sign in to network</b> window opens, tap <b>Use my web browser</b> in it.</li>
 <li>If the phone says &ldquo;no Internet&rdquo;, choose <b>stay connected</b> or <b>use anyway</b>.</li>
-<li>Open the web browser and go to any web page, or to <b>{esc(address)}</b>{alt}</li>
+<li>Open the web browser and go to {phone_address(address, ip)}.</li>
 </ol>
-{phone_qr_codes(ssid, address)}
+{phone_qr_codes(ssid, f"http://{ip}/" if ip else address)}
+<p><b>&ldquo;This site can&rsquo;t be reached&rdquo;?</b> The phone is probably using mobile data instead of this WiFi.
+Turn on <b>airplane mode</b>, then turn <b>WiFi</b> back on and try again. Type the address with <b>http://</b> in front.{name_help}</p>
 <p class="notice">Keep this laptop switched on and plugged in.</p>
 {BACK}"""
     return page("Use this on your phone", body, topbar(here="phone"))
@@ -2115,7 +2157,7 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
     _BAR["phone"] = bool(hotspot_ssid)
     _BAR["ask"] = bool(books)
     write_atomic(out / "index.html", home_page(content, found, books, hotspot_ssid, hotspot_address, cards,
-                                                  hotspot_problem))
+                                                  hotspot_problem, hotspot_ip))
     write_atomic(out / "help.html", help_page(cards, books, medical_start))
     for key, folder, title, blurb in SECTIONS:
         write_atomic(out / f"{key}.html", topic_page(key, folder, title, blurb, found[key], content, books, cards))
@@ -2154,11 +2196,13 @@ def build(content, out, kiwix_manage=None, library=None, hotspot_ssid=None,
         shutil.copyfile(PDF_VIEWER_JS, out / "pdf-viewer.js")
     else:
         log(f"PDF viewer script not found: {PDF_VIEWER_JS}")
-    phone = out / "phone.html"
+    phone, online = out / "phone.html", out / "phone-online.html"
     if hotspot_ssid:
+        write_atomic(online, phone_online_page(hotspot_address, hotspot_ip))
         write_atomic(phone, phone_card(hotspot_ssid, hotspot_address, hotspot_ip))
-    elif phone.exists():
-        phone.unlink()
+    else:
+        phone.unlink(missing_ok=True)
+        online.unlink(missing_ok=True)
     pdf_count = sum(len(found[key]["pdfs"]) for key, *_ in SECTIONS)
     log(f"pages written to {out}: {len(zims)} ZIM files ({len(books)} opened), {pdf_count} PDFs")
     log(f"timing: scan {t_scanned - t_start:.1f} s, Kiwix library {t_library - t_scanned:.1f} s, "

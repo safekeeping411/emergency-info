@@ -145,6 +145,7 @@ ITEMS=(
     "rootless|subuid|/etc/subuid|(usermod)|rootless podman: your sub-user-id range"
     "rootless|udev|$RULE_FILE|(rule)|make-stick.py --container writes the USB drive without sudo"
     "tests|cmd|nginx|nginx-core|test_hotspot.sh checks the nginx config (nginx -t; tests skip it without)"
+    "tests|cmd|dnsmasq|dnsmasq-base|test_hotspot.sh asks the hotspot's name server (tests skip it without)"
     "tests|cmd|nft|nftables|test_hotspot.sh checks the firewall rules (nft -c; tests skip it without)"
     "tests|cmd|node|nodejs|test_build_pages.py and test_map_viewer.py check the page scripts (tests skip it without)"
     "tests|file|/usr/lib/grub/i386-pc/boot.img|grub-pc-bin|test_write_tail.sh boots a test stick with a legacy BIOS (tests skip it without; binaries only, your own boot loader is not changed)"

@@ -21,6 +21,10 @@
 #   3. Firewall (nftables): from the hotspot, phones reach only DHCP, DNS and the web server (port 80),
 #      and nothing is passed on to other networks. Read-only: nginx answers only GET and HEAD.
 #   4. Adds the phones' server to nginx (/run/emergency-info/nginx-hotspot.conf) and reloads it.
+#      A phone starts in its "Sign in to network" window. Until its Internet check passes, Android keeps
+#      using mobile data for the normal browser, where info.lan does not exist ("This site can't be
+#      reached"). The home page's "Use my web browser" button (/use-browser) notes the phone's address in
+#      /run/emergency-info/phones/, and from then on that phone's checks get the answer they expect.
 #   5. Creates /run/emergency-info/hotspot-running and rebuilds the pages, so the home page shows the
 #      phone strip and phone.html (DEV A1 2026-12-04: hidden until the hotspot runs).
 # The result is written to /run/emergency-info/hotspot-status: off, no-wifi, no-ap, failed or running.
@@ -37,6 +41,7 @@ DNSMASQ_DIR=${INFO_PREPPER_DNSMASQ_DIR:-/etc/NetworkManager/dnsmasq-shared.d}
 SNIPPET=${INFO_PREPPER_NGINX_SNIPPET:-/etc/nginx/snippets/emergency-info-site.conf}
 NMCLI=${NMCLI:-nmcli}
 NGINX=${NGINX:-nginx}
+NGINX_USER=${NGINX_USER:-www-data}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 NFT=${NFT:-nft}
 RFKILL=${RFKILL:-rfkill}
@@ -44,6 +49,7 @@ WAIT_SECONDS=${HOTSPOT_WAIT_SECONDS:-30}   # how long to wait for the WiFi chip'
 READY_SECONDS=${HOTSPOT_READY_SECONDS:-30} # then how long to wait for NetworkManager to have it ready
 UP_TRIES=${HOTSPOT_UP_TRIES:-3}            # how many times to ask NetworkManager for the hotspot
 RETRY_SECONDS=${HOTSPOT_RETRY_SECONDS:-5}  # pause between those tries
+PHONES="$RUN/phones"                         # one file per phone that tapped "Use my web browser"
 PRETEND_DRIVER=mac80211_hwsim              # vm-test.sh --wifi's pretend chip
 
 CON=emergency-info-hotspot                    # NetworkManager connection name
@@ -105,8 +111,11 @@ valid_ipv4() {
 # nginx: the phones' server. Asked by the short name or the address, it serves the same pages as the
 # laptop. Any other name (a phone opening some web site, or its "is there Internet?" check) is sent to
 # the home page, or, with HOTSPOT_PHONE_CHECK=online, the phones' checks get the answer they expect.
+#
+# A phone that tapped "Use my web browser" has a file named after its address in $PHONES. nginx makes that
+# file itself: it is the access log of /use-browser, so no other program is needed.
 render_nginx() {
-    local addr=$1
+    local addr=$1 seen="-f $PHONES/\$remote_addr"
     cat <<EOF
 # Written by hotspot.sh while the emergency-info hotspot runs; removed when it stops.
 server {
@@ -114,35 +123,57 @@ server {
     server_name $HOTSPOT_NAME $addr;
     # A phone that opens a PDF gets the in-page viewer (conf.d/emergency-info-pdf.conf says why).
     if (\$info_prepper_pdf_viewer) { return 302 \$info_prepper_pdf_viewer; }
+    # The home page asks this whether to show the "Use my web browser" button: "new" is yes, 204 is no.
+    location = /phone-state {
+        add_header Cache-Control "no-store";
+        default_type text/plain;
+$(phone_waits '        ' "$seen" 204)
+        return 200 "new";
+    }
+    location = /use-browser {
+        access_log $PHONES/\$remote_addr;
+        add_header Cache-Control "no-store";
+        return 302 /phone-online.html;
+    }
     include $SNIPPET;
 }
 
 server {
     listen $addr:80 default_server;
     server_name _;
+    # The phones' Internet checks. [GUESS: list]
 EOF
-    if [ "$HOTSPOT_PHONE_CHECK" = online ]; then
-        cat <<'EOF'
-    # HOTSPOT_PHONE_CHECK=online: answer the phones' Internet checks as they expect. [GUESS: list]
-    location = /generate_204 { return 204; }                # Android, Chrome
-    location = /gen_204 { return 204; }
-    location = /hotspot-detect.html {                        # iPhone, iPad, Mac
-        default_type text/html;
-        return 200 "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>";
-    }
-    location = /library/test/success.html {
-        default_type text/html;
-        return 200 "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>";
-    }
-    location = /connecttest.txt { default_type text/plain; return 200 "Microsoft Connect Test"; }
-    location = /ncsi.txt { default_type text/plain; return 200 "Microsoft NCSI"; }
-    location = /success.txt { default_type text/plain; return 200 "success\n"; }   # Firefox
+    local path type answer
+    # Android and Chrome; iPhone, iPad and Mac (two); Windows (two); Firefox.
+    while IFS='|' read -r path type answer; do
+        echo "    location = $path {"
+        [ -z "$type" ] || echo "        default_type $type;"
+        phone_waits '        ' "$seen" "$answer"
+        [ "$HOTSPOT_PHONE_CHECK" = online ] || echo "        return 302 http://$HOTSPOT_NAME/;"
+        echo "    }"
+    done <<'EOF'
+/generate_204||204
+/gen_204||204
+/hotspot-detect.html|text/html|200 "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+/library/test/success.html|text/html|200 "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+/connecttest.txt|text/plain|200 "Microsoft Connect Test"
+/ncsi.txt|text/plain|200 "Microsoft NCSI"
+/success.txt|text/plain|200 "success\n"
 EOF
-    fi
     cat <<EOF
     location / { return 302 http://$HOTSPOT_NAME/; }
 }
 EOF
+}
+
+# phone_waits INDENT TEST ANSWER: the nginx line that gives ANSWER to a phone that tapped "Use my web
+# browser" (or, with HOTSPOT_PHONE_CHECK=online, to every phone).
+phone_waits() {
+    if [ "$HOTSPOT_PHONE_CHECK" = online ]; then
+        echo "$1return $3;"
+    else
+        echo "$1if ($2) { return $3; }"
+    fi
 }
 
 # dnsmasq (run by NetworkManager for the hotspot): every name is the laptop.
@@ -151,6 +182,10 @@ render_dnsmasq() {
     cat <<EOF
 # Written by emergency-info hotspot.sh: every name leads to this laptop while the hotspot runs.
 address=/#/$addr
+# "address" covers only IPv4 questions. Phones also ask for IPv6 and HTTPS records; dnsmasq passed those on to
+# a server that is not there, so they got an error or no answer. Now: "this name has none", at once.
+local=/#/
+no-resolv
 EOF
 }
 
@@ -166,10 +201,13 @@ table inet $NFT_TABLE {
         iifname "$iface" udp dport { 53, 67 } accept
         iifname "$iface" tcp dport { 53, 80 } accept
         iifname "$iface" icmp type echo-request accept
+        # Refuse other connections (https, secure DNS) at once, so a phone does not wait for a timeout.
+        iifname "$iface" meta l4proto tcp reject with tcp reset
         iifname "$iface" drop
     }
     chain forward {
         type filter hook forward priority -10; policy accept;
+        iifname "$iface" meta l4proto tcp reject with tcp reset
         iifname "$iface" drop
         oifname "$iface" drop
     }
@@ -266,6 +304,13 @@ reload_nginx() {
         || log "could not reload nginx"
 }
 
+# An empty folder that nginx's workers can write in: which phones tapped "Use my web browser".
+fresh_phones() {
+    rm -rf -- "$PHONES"
+    mkdir -p "$PHONES"
+    chown "$NGINX_USER" "$PHONES" 2>/dev/null || log "could not give $PHONES to $NGINX_USER"
+}
+
 remove_hotspot() {
     "$NMCLI" connection down "$CON" >/dev/null 2>&1 || true
     "$NMCLI" connection delete "$CON" >/dev/null 2>&1 || true
@@ -335,6 +380,7 @@ do_start() {
     render_nft "$AP_DEV" >"$RUN/hotspot.nft"
     "$NFT" -f "$RUN/hotspot.nft" || log "WARNING: could not load the hotspot firewall ($RUN/hotspot.nft)"
 
+    fresh_phones
     render_nginx "$HOTSPOT_ADDRESS" >"$RUN/nginx-hotspot.conf"
     if ! "$NGINX" -t >/dev/null 2>&1; then
         log "nginx refused the hotspot server ($RUN/nginx-hotspot.conf)"
@@ -355,6 +401,7 @@ do_stop() {
     load_settings
     remove_hotspot
     rm -f "$RUN/hotspot-running" "$RUN/hotspot.nft"
+    rm -rf -- "$PHONES"
     set_status off
     rebuild_pages
 }
