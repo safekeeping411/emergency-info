@@ -1751,6 +1751,17 @@ class Container(Base):
         self.assertEqual(state["naps"], 1)
         self.assertTrue(any("write_image.py" in c for c in r.cmds))
 
+    def test_check_leftover_of_a_stopped_run_is_removed(self):
+        """DEV 2026-12-23: a run stopped during step 11 left work/write-tail-sdf.tail.tmp; the next check refused
+        to start ("is in the way"), which failed the drive and dropped the resume record. make-stick removes it."""
+        left = self.root / "work" / "write-tail-sdb.tail.tmp"
+        (left / "p2.img").parent.mkdir(parents=True)
+        (left / "p2.img").write_bytes(b"x")
+        rc, out, _r = self.real_drive()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(left.exists())
+        self.assertIn(f"removing {left}", out)
+
     def test_real_drive_rootless(self):
         """Step 5b (DEV A1 2026-12-13): no sudo anywhere; write_image.py writes the stick as you on the host
         (its refusals see the host's /sys and mounts); step 11 checks it read-only in a container that sees
