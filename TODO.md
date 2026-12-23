@@ -126,6 +126,14 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
          open the home page? Repeat with an **iPhone**.
       3. Print the phone card once (Ctrl+P): are both codes sharp and do they still scan from paper?
       4. Read the new "Phones and tablets" lines at the end of section 4 of START-HERE.pdf and note anything to change.
+- [ ] **info.lan in the phone's own browser** (about 5 minutes; needs a stick or image built after 2026-12-23):
+      1. Android phone, **mobile data on**: forget `Emergency-Info` in the WiFi settings, join it again and open the
+         "Sign in to network" window. The home page should start with "On a phone? Use your own web browser".
+      2. Tap **Use my web browser**. Write down what happens to the window (closes by itself, or stays).
+      3. Open Chrome and go to `http://10.42.0.1`, then `info.lan`. If one fails, write down the small grey code on the
+         error page.
+      4. Turn the phone's WiFi off and on. Does it rejoin, what does it ask, and does `info.lan` still open?
+      5. Repeat 1 to 4 with an iPhone (the window should show **Done** after step 2).
 - [ ] **Browse Wikisource** (about 5 minutes; after the first real download and an index run). On the Wikipedia
       page, a "Browse Wikisource" row sits right under Wikisource. Open it:
       1. (Groups and the `american` filter passed in the VM, 2026-12-16.) Open "Authors by nationality", then a

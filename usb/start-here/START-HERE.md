@@ -156,8 +156,9 @@ Utility*, allow booting from external media and set *Secure Boot* to *No Securit
 <!-- GUESS: T2-chip Macs need "Allow booting from external media" plus "No Security" (or Medium) to boot
 an unsigned Linux; may also lack WiFi drivers for the hotspot. -->
 
-**Phones and tablets:** join the laptop's open WiFi **Emergency-Info** (choose **stay connected** if it
-says "no Internet"), then open **info.lan**; or scan the two codes under **Phone** on the home page. **No
+**Phones and tablets:** join the laptop's open WiFi **Emergency-Info**. In the "Sign in"
+window tap **Use my web browser** (choose **stay connected** if it says "no Internet"), then open
+**http://10.42.0.1** (or **info.lan**); or scan the two codes under **Phone** on the home page. **No
 Phone button, or a yellow "Phones cannot connect" box?** Plug in a USB WiFi adapter that can make a hotspot
 ("AP mode") and restart, or use another laptop.
 <!-- WiFi name, address and 10.42.0.1 are the defaults in phase2/rootfs/etc/emergency-info/settings. -->

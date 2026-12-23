@@ -46,6 +46,10 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
 15. The VM clipboard (Build, 2026-12-19): with `spice-vdagent` in the next build, copy and paste work both ways in
    `vm-test.sh --interactive`'s SPICE window, and a dropped file lands in the VM's Downloads folder; the package
    is small and idle on a real laptop. Suggested: A15 - yes, seen in the next `--practice --boot`.
+16. `info.lan` "can't be reached" in the phone's own browser (Phase 3, 2026-12-23) because Android keeps mobile data
+   for normal apps until the WiFi's Internet check passes; "Use my web browser" makes it pass. A second cause, for
+   the name only: Chrome's "Use secure DNS" is set to a provider on DEV's phone. Suggested: A16 -
+   yes, once the phone test in TODO.md works with mobile data on.
 
 ## Build (make-stick)
 
@@ -261,6 +265,17 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   WiFi chip to `vm-test.sh --wifi`'s pretend one (`mac80211_hwsim`), waits 30 s instead of 20 s for the chip and
   allows 360 s for the service. `packages-keep.txt` keeps `wpasupplicant`; the boot log (menu entry 3) gains
   `wifi.txt`. Rejected: a "Start WiFi" button (not needed if start-up works). PR: this thread's hotspot PR.
+- **[GUESS]** 2026-12-23: DEV reported that `info.lan` gives "This site can't be reached" in the phone's browser while
+  the sign-in window works. The home page now shows a phone a **Use my web browser** button, after which that
+  phone's Internet checks get the answer they expect (`hotspot.sh`, `/run/emergency-info/phones/`), so the phone
+  uses the WiFi for its browser. [GUESS: cause, read in Android's NetworkMonitor and CaptivePortalLogin source, not
+  yet seen on a phone.] Also: dnsmasq answers IPv6 and HTTPS look-ups with "none" instead of an error, and https is
+  refused at once. DEV's phone the same day (Private DNS Automatic): in airplane mode with WiFi on, `http://10.42.0.1`
+  opened and the name did not, so the phone pages, START-HERE.pdf and the second QR code give the number first.
+  Chrome's code was `DNS_PROBE_FINISHED_NO_INTERNET`. [GUESS: Chrome's "Use secure DNS" is set to a provider, so it
+  never asks the laptop; desktop Chromium set that way gives the same code and still opens the number. The laptop
+  cannot fix that.] Not chosen: `HOTSPOT_PHONE_CHECK=online` for every phone (no sign-in window, and Android then
+  asks whether to keep a WiFi with "limited" Internet). PR: this thread's PR.
 
 ## Content (manifest)
 

@@ -152,7 +152,10 @@ in `/etc/emergency-info/settings` it:
 4. adds the phones' nginx server (`/run/emergency-info/nginx-hotspot.conf`): `http://info.lan/` and
    `http://10.42.0.1/` serve the same pages as the laptop; any other address is sent to the home page, so
    a phone's "Sign in to network" notice opens it (`HOTSPOT_PHONE_CHECK=portal`, **[GUESS]**), or with
-   `online` the phones' Internet checks are answered so they stay on the WiFi quietly;
+   `online` the phones' Internet checks are answered so they stay on the WiFi quietly. In `portal`, the home
+   page shows a phone a **Use my web browser** button: it opens `/use-browser`, nginx notes the phone's address
+   in `/run/emergency-info/phones/`, and that phone's checks then pass. Without it Android keeps using mobile
+   data for the normal browser, which then cannot find `info.lan`;
 5. shows the phone strip and phone card.
 
 `HOTSPOT="off"` in the settings never starts it. All values are **[GUESS]** until DEV confirms them.
