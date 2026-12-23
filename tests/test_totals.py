@@ -1,4 +1,5 @@
 """Tests for content/totals.py: profile checks and the fit of every profile (offline)."""
+import re
 import subprocess
 import sys
 import tempfile
@@ -93,12 +94,24 @@ class TotalsTest(unittest.TestCase):
                      "rep-wikihow", "rep-electronics-se", "wiki-kids-khan-household", "food-gutenberg-agriculture"):
             self.assertIn(want, ids)
 
-    def test_usb512_keeps_twenty_percent_free(self):
-        # DEV wants generous room for Wikipedia growth (about 4-8 GB a year) on usb512.
+    def test_usb512_keeps_fifteen_percent_free(self):
+        # DEV wants room for Wikipedia growth (about 4-8 GB a year) on usb512: 20% until 2026-12-23, then 15%
+        # to fit 16 more Project Gutenberg subjects. 2.2 GB of it is held for the whole-US house numbers (TODO.md).
         data = yaml.safe_load(MANIFEST.read_text())
-        used = totals.profile_total_mb(data, "usb512") / 1000
+        held = 2.2
+        used = totals.profile_total_mb(data, "usb512") / 1000 + held
         usable = data["profiles"]["usb512"]["usable_gb"]
-        self.assertGreaterEqual(1 - used / usable, 0.20, f"usb512 uses {used:.1f} of {usable} GB")
+        self.assertGreaterEqual(1 - used / usable, 0.15, f"usb512 uses {used:.1f} of {usable} GB, {held} GB held")
+
+    def test_usb512_gutenberg_subjects(self):
+        # The 25 subjects DEV picked, 2026-12-23. usb1tb has all 36.
+        data = yaml.safe_load(MANIFEST.read_text())
+
+        def subjects(profile):
+            return {m.group(1) for it in data["items"] if profile in it["profiles"]
+                    for m in [re.match(r"gutenberg_en_lcc-([a-z]+)_", str(it.get("file_name")))] if m}
+        self.assertEqual(subjects("usb512"), set("s t r u v q g l pz m ps pt pg pa pn pj pk pl pb pm pe pc pf pd p".split()))
+        self.assertEqual(len(subjects("usb1tb")), 36)
 
     def test_tail_rule_by_drive_size(self):
         sys.path.insert(0, str(REPO / "content"))

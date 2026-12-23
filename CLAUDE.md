@@ -143,9 +143,9 @@ INFO_PREPPER_PODMAN_TEST=1 python3 -m unittest tests.test_make_stick.ContainerPr
   A finished stick's content can be updated in place (`make-stick.py --update`).
 - **Profiles:** `usb64` (Simple English Wikipedia only), `usb128` (English Wikipedia top 1M, no pictures)
   and `usb256` (full English Wikipedia with pictures). Simple English Wikipedia is on usb64 only (DEV 2026-12-13). `usb512` is usb256
-  plus Wiktionary, Wikiquote/Wikispecies, Gutenberg classes, more Stack Exchange, a Kiwix kids pack (TED-Ed and
-  Book Dash on usb1tb only), a trimmed Khan Academy (household pick, 19.6 GB) and WikiHow (keep at least 20% free
-  there for growth); `usb1tb` is usb512 plus all of Gutenberg, the Khan Academy ZIM,
+  plus Wiktionary, Wikiquote/Wikispecies, 25 Gutenberg classes, more Stack Exchange, a Kiwix kids pack (TED-Ed and
+  Book Dash on usb1tb only), a trimmed Khan Academy (household pick, 19.6 GB) and WikiHow (keep at least 15% free
+  there for growth, DEV 2026-12-23); `usb1tb` is usb512 plus all of Gutenberg, the Khan Academy ZIM,
   Crash Course, Wikibooks, 8 LibreTexts college textbooks, Army pubs and Learning Self-Reliance (20% free too). Wikisource is the picture
   (maxi) build on usb128 and up, no pictures on usb64; no Wikiversity anywhere (DEV A1 2026-12-10).
   Keep about 10% of usable space free.

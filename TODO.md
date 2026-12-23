@@ -211,8 +211,10 @@ Work a session can do without new decisions from DEV.
          name: keep both for OH and WV, the newer one for MN. Add a test.
       3. `street_search: [us.geojson]` on usb128, usb256 and usb512 (usb1tb has it).
       4. usb128: `map-streets-us-z15` (17.3 GB) in place of its z13 US, Northeast and Southeast street maps.
-      5. Free space after, estimated: usb128 about 12%, usb256 13%, usb512 20.1-20.2%, usb1tb 23%, without the
-         street search files (size not measured yet). usb512's rule is 20%: measure it before writing that stick.
+      5. Free space after, estimated: usb128 about 12%, usb256 13%, usb512 15.3%, usb1tb 23%, without the
+         street search files (size not measured yet). usb512's rule is 15% (DEV 2026-12-23, 2.2 GB held for this;
+         `test_usb512_keeps_fifteen_percent_free` counts it, so take the hold out there when this is built):
+         measure it before writing that stick.
       6. Known gaps: MO (1.9 M addresses for 2.8 M homes), SD (its statewide file is from 2020), KS and HI are thin;
          the AL and LA county files cover about 85% of the people. Wisconsin: 1.1 M of 3.6 M rows fail
          OpenAddresses' number check; look at why. Say in the docs which states are thin.
