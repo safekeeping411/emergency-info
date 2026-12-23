@@ -328,3 +328,7 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   free, usb64 19%, usb128 21%, usb256 13%, usb1tb 24%. Rejected: a separate Portugal build; Portuguese
   Wikipedia and other Portuguese ZIMs (2-25 GB, not readable for the household); house numbers on usb64; a
   Lisbon start view. PR: this thread's Portugal PR.
+- **[DEV]** 2026-12-22: whole-US street maps with house numbers are wanted on usb128 and up, as a TODO.md item for
+  later ("Add it to the TODO.md for 128 GB and up"); nothing built yet. Reason for leaving out usb64: the
+  zoom 15 US street map would use all its free space. Sizes, sources and known gaps are in the TODO item.
+  PR: this thread's PR.
