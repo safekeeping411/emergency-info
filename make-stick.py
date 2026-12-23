@@ -6,6 +6,7 @@
     ./make-stick.py --profile usb64 --practice     # the whole flow on a disk image, not a real drive
     ./make-stick.py --profile usb64 --practice --boot   # ... then start that image in a virtual machine
     ./make-stick.py --profile usb64 --practice --fresh-image   # practice on a new image, not the kept one
+    ./make-stick.py --profile usb128 --update      # quick update: only changed content, onto a finished stick
 
 Steps (it stops at the first one that fails, and prints the one command that carries on):
   1. Build folder: print the one in use (INFO_PREPPER_ROOT). The first run asks for it and saves it in
@@ -79,6 +80,12 @@ With --practice --boot, a practice drive that passed step 9 is then started in a
 showing what a laptop booted from the drive shows, with working mouse and keyboard. Close it (Shut down
 on its desktop) to finish; the practice image is kept for the next practice run. Needs QEMU
 (and OVMF for UEFI).
+--update (DEV 2026-12-23, docs/update-stick.md) updates the content of a finished stick in place, without an
+image: steps 1 to 4 as above, then it copies only the files whose checksum differs from the stick's own
+CHECKSUMS.sha256 straight onto the stick, deletes the files this profile no longer has, and reads every copied
+file back. Nothing is formatted, the boot system is not touched, and files you put on the stick yourself stay.
+--refresh ITEMS (with or without --update) makes step 3 fetch those items again although the store has files of
+the same name.
 Run it as yourself, not with sudo: it asks for your password once, before the downloads, for the steps
 that need root (5 to 11: the Mint build, the image, the drive). Steps 1 to 4 run no command as root;
 only step 6's fake-drive check runs as root before the downloads, right after the drive is picked.
@@ -148,6 +155,12 @@ STEP_TITLES = {
     6: "Choose the USB drive", 7: "Make the drive image", 8: "Write the boot system into the image",
     9: "Check the image", 10: "Write the image to the drive", 11: "Check the drive",
 }
+UPDATE_TITLES = {                    # --update
+    1: "Build folder", 2: "Workstation check", 3: "Downloads", 4: "Staging", 5: "Choose the stick to update",
+    6: "Copy what changed to the stick", 7: "Check the stick",
+}
+UPDATE_TEMP = ".emergency-info-update"      # on the stick, while files are copied (then renamed into place)
+UPDATE_SPARE = 50 * MIB                     # room kept free on the stick during an update
 WITH_P1 = REPO / "phase2" / "builder" / "with-p1.sh"   # --container: run a command with partition 1 mounted
 BOOT_SYSTEM_BYTES = 3 * GB           # room for the boot system in the image (squashfs ~2.1 GB, EFI files ~0.1 GB)
 NO_SPARSE_FS = {"vfat", "msdos", "exfat", "fuseblk", "ntfs", "ntfs3"}   # image there = the drive's full size
@@ -631,6 +644,27 @@ def contents(drive):
     return lines
 
 
+def read_sums(text):
+    """CHECKSUMS.sha256 as {path: sha256}. The stick's own list is only data: a path that would leave the
+    stick is dropped, since --update deletes files by this list."""
+    out = {}
+    for line in text.splitlines():
+        digest, sep, rel = line.partition("  ")
+        if sep and rel and not rel.startswith("/") and ".." not in rel.split("/"):
+            out[rel] = digest
+    return out
+
+
+def undated(rel):
+    """A path without the dates in it, so wiki_2026-10.zim and wiki_2026-12.zim are the same book."""
+    return re.sub(r"\d{4}-\d{2}(-\d{2})?[a-z]?|\d{6,8}", "DATE", rel)
+
+
+def is_finished_stick(drive):
+    """--update: partition 1 and the label are ours (is_emergency takes either one)."""
+    return "EMERGENCY" in drive["labels"] and INFO_NAME in drive["partlabels"]
+
+
 def is_emergency(drive):
     return "EMERGENCY" in drive["labels"] or "info_partition" in drive["partlabels"]
 
@@ -706,6 +740,12 @@ class Build:
         self.chosen_early = False       # the drive was picked before the downloads (questions_first)
         self.container = getattr(args, "container", False)   # --container: rootless, in the builder container
         self.heartbeat = None           # the progress log's "still running" lines (DEV 2026-12-14)
+        self.update = getattr(args, "update", False)         # --update: changed files straight onto a stick
+        self.titles = UPDATE_TITLES if self.update else STEP_TITLES
+        self.udisks_part = None         # --update --container: the partition udisksctl mounted
+        self.will_go = 0                # --update: bytes on the stick you agreed to delete
+        self.changes = {}               # --update: what step 6 copied and deleted
+        self.updated = False            # --update: step 7 passed
 
     # ---- bookkeeping ----
 
@@ -734,11 +774,11 @@ class Build:
         self.save_state()
 
     def header(self, n, extra=""):
-        print(f"\n=== Step {n} of {len(STEP_TITLES)}: {STEP_TITLES[n]}{extra} ===", flush=True)
+        print(f"\n=== Step {n} of {len(self.titles)}: {self.titles[n]}{extra} ===", flush=True)
         if NOW["step"] != "starting":
             progress_log.log("make-stick", f"--- end of {NOW['step']} after "
                              f"{progress_log.elapsed(time.monotonic() - NOW['step_start'])}")
-        NOW["step"], NOW["step_start"] = f"step {n} of {len(STEP_TITLES)} ({STEP_TITLES[n]})", time.monotonic()
+        NOW["step"], NOW["step_start"] = f"step {n} of {len(self.titles)} ({self.titles[n]})", time.monotonic()
         progress_log.log("make-stick", f"=== {NOW['step']}{extra}")
 
     def skip(self, n, key):
@@ -756,11 +796,27 @@ class Build:
                 cmd += ["--size", size or self.args.size]
         if self.args.full_check:
             cmd.append("--full-check")
+        if self.update:
+            cmd.append("--update")
+        if self.args.refresh:
+            cmd += ["--refresh", self.args.refresh]
         if self.args.boot:
             cmd += ["--boot", "--firmware", self.args.firmware]
         if self.container:
             cmd.append("--container")
         return shlex.join(cmd)
+
+    def key(self, step):
+        """state.json's name for a finished step 3 or 4: an --update or --refresh run keeps its own."""
+        return f"{step}:{self.profile}" + (":update" if self.update else "") \
+            + (f":refresh={self.args.refresh}" if self.args.refresh else "")
+
+    def refresh_args(self):
+        return ["--refresh", self.args.refresh] if self.args.refresh else []
+
+    def on_host(self, cmd, **kw):
+        """Run cmd as you on this computer, with --container too (the builder container cannot see the stick)."""
+        return self.run.call(cmd, host=True, **kw) if self.container else self.run.call(cmd, **kw)
 
     def stage_cmd(self, *rest):
         manifest = [] if self.args.manifest == ms_default_manifest() else ["--manifest", self.args.manifest]
@@ -1037,7 +1093,7 @@ class Build:
     def download_plan(self):
         """Run `stage.py plan`, show its summary lines, save the full list. Returns (exit code, output)."""
         print("Working out what to download (one look-up per file; this takes a few minutes)...")
-        rc, out = self.run.call(self.stage_cmd("plan", "--profile", self.profile), capture=True)
+        rc, out = self.run.call(self.stage_cmd("plan", "--profile", self.profile, *self.refresh_args()), capture=True)
         report = self.root / "work" / "make-stick" / f"plan-{self.profile}.txt"
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(out)
@@ -1053,17 +1109,18 @@ class Build:
         """Step 3, first half: look up the downloads, show size and time, and ask "Continue? y/n" only when the
         download is bigger than --ask-above GB (DEV 2026-12-16: a small one just goes on). Returns True when
         there is something to download (the second half, step_download, then downloads it)."""
-        key = f"download:{self.profile}"
+        key = self.key("download")
         if self.is_done(key):
             self.skip(3, key)
             return False
         self.header(3)
-        plan = self.stage_cmd("download", "--profile", self.profile)
+        plan = self.stage_cmd("download", "--profile", self.profile, *self.refresh_args())
         if self.args.dry_run:
             print(f"Would show the download size and time, ask \"Continue? y/n\" only above {self.args.ask_above:g} GB, "
                   "then run (as you, no sudo):")
             print("  $ " + shlex.join(plan))
-            print("(The Linux Mint ISO is downloaded by the boot system build, step 5.)")
+            if not self.update:
+                print("(The Linux Mint ISO is downloaded by the boot system build, step 5.)")
             return False
         rc, out = self.download_plan()
         if rc == 1:
@@ -1085,6 +1142,8 @@ class Build:
         m = re.search(r"Still to download: ([\d.]+) (MB|GB)", out)
         todo = float(m.group(1)) * (GB if m.group(2) == "GB" else 1e6) if m else 0
         iso_done = (self.root / "phase2" / "cache" / "linuxmint-22.3-xfce-64bit.iso.done").exists()
+        if self.update:
+            iso_done = True             # the boot system is not built
         if not iso_done:
             todo += MINT_ISO_GB * GB
         est = ", ".join(f"{hours(todo, s)} at {s} Mbit/s" for s in SPEEDS_MBIT)
@@ -1101,10 +1160,13 @@ class Build:
     def step_download(self):
         """Step 3, second half: the content downloads, as you (no sudo: DEV A1 2026-12-11 keeps every root
         command in steps 5 to 9). The Linux Mint ISO comes with the boot system build (step 5)."""
-        print(f"\n=== Step 3 of {len(STEP_TITLES)}: {STEP_TITLES[3]} (downloading) ===", flush=True)
+        print(f"\n=== Step 3 of {len(self.titles)}: {self.titles[3]} (downloading) ===", flush=True)
         with self.run.host_podman(self.root / "work" / "make-stick" / "podman-service.log"):
-            self.must(self.stage_cmd("download", "--profile", self.profile), "downloading the content")
-        self.mark(f"download:{self.profile}")
+            self.must(self.stage_cmd("download", "--profile", self.profile, *self.refresh_args()), "downloading the content")
+        self.state["done"].pop(self.key("stage"), None)       # new downloads: link and index again
+        if self.args.refresh and self.state.get("stick"):
+            self.state["stick"]["done"] = []                  # and a stick written before them is written again
+        self.mark(self.key("download"))
 
     def questions_first(self, downloading):
         """Ask everything a real run needs from you before the long part (DEV A1 2026-12-11), so it can run
@@ -1164,7 +1226,7 @@ class Build:
     # ---- step 4 ----
 
     def step_stage(self):
-        key = f"stage:{self.profile}"
+        key = self.key("stage")
         if self.is_done(key):
             return self.skip(4, key)
         self.header(4)
@@ -1174,9 +1236,12 @@ class Build:
         index = self.stage_cmd("index", "--profile", self.profile)
         if self.args.dry_run:
             print("  $ " + shlex.join(link))
-            print("  $ " + shlex.join(index) + f"   (in the background; messages go to {self.index_log()})")
+            print("  $ " + shlex.join(index) + ("" if self.update else f"   (in the background; messages go to {self.index_log()})"))
             return None
         self.must(link, "linking the staging folder")
+        if self.update:                 # nothing else to do meanwhile
+            self.must(index, "making the PDFs and the street map searchable")
+            return self.mark(key)
         # DEV A1 2026-12-13: index (OCR, ZIMs, map search) runs while the boot system build starts and the
         # content is copied into the image; step 7 waits for it before its last copy.
         print("Making the PDFs and the street map searchable runs in the background; step 7 waits for it.")
@@ -1373,7 +1438,7 @@ class Build:
         print()
         if is_emergency(d):
             print(f"!!! {d['name']} is ALREADY an emergency-info EMERGENCY drive. Making it again ERASES its content")
-            print("!!! and boot system, and builds it fresh from this build folder (no in-place update).")
+            print("!!! and boot system, and builds it fresh. (To change only its content in place: --update.)")
         print(f"!!! EVERYTHING ON {d['dev']} ({describe(d).strip()}) WILL BE ERASED. !!!")
         print("(It is written only at step 10, after its image is made and checked; you can leave after this.")
         print(" Only a fake-drive check comes first: a few spots written, read back and put back as they were.)")
@@ -1397,18 +1462,21 @@ class Build:
             self.prepare_image(d["size"], need, f"exactly the size of {d['name']} ({d['size']:,} bytes)")
         return d
 
+    def same_drive(self, was):
+        """The drives plugged in now that match one picked earlier: serial and size, else name, size and model."""
+        drives = list_drives(self.run)
+        if was["serial"]:
+            return [d for d in drives if d["serial"] == was["serial"] and d["size"] == was["size"]]
+        return [d for d in drives if d["dev"] == was["dev"] and d["size"] == was["size"]
+                and d["model"] == was["model"]]
+
     def recheck_drive(self):
         """Step 6 when the drive was picked at the start: hours later, make sure the same drive (serial and
         size; device name, size and model if it has no serial) is still plugged in and still allowed, before
         its image is made and anything is written. Its /dev name may have changed if it was plugged in again."""
         self.header(6, " (picked at the start; checking it is still the same drive)")
         was = self.drive
-        drives = list_drives(self.run)
-        if was["serial"]:
-            same = [d for d in drives if d["serial"] == was["serial"] and d["size"] == was["size"]]
-        else:
-            same = [d for d in drives if d["dev"] == was["dev"] and d["size"] == was["size"]
-                    and d["model"] == was["model"]]
+        same = self.same_drive(was)
         if len(same) != 1:
             self.state.pop("stick", None)
             self.save_state()
@@ -1671,7 +1739,7 @@ class Build:
         print(f"  {dev} can be reached again (waited {took}); carrying on.", flush=True)
         progress_log.log("make-stick", f"  {dev} reachable again after {took}")
 
-    def mount_p1(self, dev, readonly=False):
+    def mount_p1(self, dev, readonly=False, owner=False):
         p1 = part_path(dev, 1)
         for _ in range(20):
             if os.path.exists(p1):
@@ -1685,7 +1753,8 @@ class Build:
             return current
         mnt = f"/mnt/emergency-info-{os.path.basename(dev)}"
         self.must(["mkdir", "-p", mnt], "making the mount folder", root=True)
-        opts = ["-o", "ro"] if readonly else []
+        flags = (["ro"] if readonly else []) + ([f"uid={os.getuid()}", f"gid={os.getgid()}"] if owner else [])
+        opts = ["-o", ",".join(flags)] if flags else []
         rc, _ = self.run.call(["mount", "-t", "exfat", *opts, p1, mnt], root=True)
         if rc != 0:
             print("  (no exFAT in this kernel; trying exfat-fuse)")
@@ -1694,6 +1763,13 @@ class Build:
         return mnt
 
     def unmount(self):
+        if self.udisks_part:
+            part, self.udisks_part = self.udisks_part, None
+            self.on_host(["sync"])
+            rc, _ = self.on_host(["udisksctl", "unmount", "-b", part])
+            if rc != 0:
+                raise Failed(f"could not unmount {part}. Close any window showing the stick, then run: "
+                             f"udisksctl unmount -b {part}")
         if self.mounted_by_us:
             mnt, self.mounted_by_us = self.mounted_by_us, None
             self.run.call(["sync"])
@@ -1931,6 +2007,228 @@ class Build:
             self.run.call(["partx", "-u", dev], root=True)
         return self.checks(dev, "<drive mount>", quick=True, loop=self.test_loop_drive())
 
+    # ---- --update: changed files straight onto a finished stick (DEV 2026-12-23) ----
+
+    def mount_stick(self, readonly):
+        """Partition 1 of the picked stick, mounted for you to read (and write). Whatever the desktop mounted is
+        unmounted first, so step 7 reads the stick itself, not this computer's memory of it."""
+        dev = self.drive["dev"]
+        self.release_drive(dev)
+        if not self.container:
+            return Path(self.mount_p1(dev, readonly=readonly, owner=True))
+        part = part_path(dev, 1)
+        rc, out = self.on_host(["udisksctl", "mount", "-b", part, *(["-o", "ro"] if readonly else [])], capture=True)
+        m = re.search(r" at (/.+?)\.?\s*$", out)
+        if rc != 0 or not m:
+            raise Failed(f"could not mount {part}: {out.strip() or f'exit code {rc}'}\nIf the screen was locked, "
+                         "unlock it and run again.")
+        self.udisks_part = part
+        return Path(m.group(1))
+
+    def staged_sums(self):
+        try:
+            return read_sums((self.staging() / "info_partition" / "CHECKSUMS.sha256").read_text())
+        except OSError:
+            return {}
+
+    def stick_sums(self, mnt):
+        try:
+            return read_sums((mnt / "CHECKSUMS.sha256").read_text())
+        except (OSError, UnicodeDecodeError):
+            raise Failed(f"{self.drive['name']} has no readable CHECKSUMS.sha256, so it is not a finished stick and "
+                         "cannot be updated. Make it with a full run (without --update).") from None
+
+    def pending_file(self):
+        """The files an update of this stick was copying, kept until it passes: an interrupted or failed update
+        copies and checks them again whatever the stick's own list says."""
+        name = re.sub(r"[^A-Za-z0-9._-]", "_", self.drive["serial"] or str(self.drive["size"]))
+        return self.root / "work" / "make-stick" / f"update-{name}.json"
+
+    def pending(self):
+        try:
+            return set(json.loads(self.pending_file().read_text()))
+        except (OSError, ValueError):
+            return set()
+
+    @staticmethod
+    def on_stick(mnt, rel):
+        """Size of a file on the stick, or None."""
+        try:
+            return (mnt / rel).stat().st_size
+        except OSError:
+            return None
+
+    def going(self, mnt, old, new):
+        """Files on the stick whose book or document this profile no longer has (a newer date is the same one)."""
+        keep = {undated(r) for r in new}
+        return {r: n for r in old if undated(r) not in keep and "/covers/" not in r and (n := self.on_stick(mnt, r)) is not None}
+
+    def step_pick_stick(self):
+        """Step 5, asked before the downloads: a finished stick, and what this profile would take away from it."""
+        self.header(5, " (asked now, so the rest needs nobody at the keyboard)")
+        good, skipped = candidates(list_drives(self.run), self.need_bytes(), self.protected_mounts())
+        for d in [d for d in good if not is_finished_stick(d)]:
+            skipped.append((d, "not a finished EMERGENCY stick; make it with a full run (without --update)"))
+        good = [d for d in good if is_finished_stick(d)]
+        for d, why in skipped:
+            print(f"  not offered: {d['name']} ({d['size'] / GB:.0f} GB, {d['model'] or 'unknown'}): {why}")
+        if self.args.dry_run:
+            for d in good:
+                print(f"  could be updated: {describe(d)}")
+            print("A real run would ask which stick, then: copy the files whose checksum differs from the stick's own "
+                  "list,\ndelete the ones this profile no longer has, and read every copied file back.")
+            return
+        if not good:
+            raise Failed("no finished EMERGENCY stick big enough for this profile is plugged in. Plug it in and run "
+                         "again.")
+        for n, d in enumerate(good, 1):
+            print(f"  {n}) {describe(d)}")
+        pick = "1" if len(good) == 1 else ask(f"Which stick? Type its number (1-{len(good)}): ")
+        if not pick.isdigit() or not 1 <= int(pick) <= len(good):
+            raise Failed("no stick picked. Nothing was changed.")
+        self.drive = d = good[int(pick) - 1]
+        self.had_access = self.container and os.access(d["dev"], os.R_OK | os.W_OK)
+        new = self.staged_sums()
+        if not new:
+            raise Failed(f"this build folder has no staging folder for {self.profile} yet, so the stick was not made from "
+                         "it. Check --profile, or make the stick with a full run (without --update).")
+        if not self.container:
+            self.run.start_sudo("Mounting the stick needs root.")
+        mnt = self.mount_stick(readonly=True)
+        try:
+            going = self.going(mnt, self.stick_sums(mnt), new)
+        finally:
+            self.unmount()
+        self.will_go = sum(going.values())
+        word = d["name"]
+        print(f"\n{d['name']} will be updated in place to profile {self.profile}. Nothing is formatted.")
+        if going:
+            print(f"This profile does not have {len(going)} file(s) ({human(self.will_go)}) that are on the stick; "
+                  "they will be DELETED from it:")
+            for rel in sorted(going, key=going.get, reverse=True)[:8]:
+                print(f"  {human(going[rel])}  {rel}")
+            if self.will_go > d["size"] // 20:
+                word = "DELETE"
+                print(f"!!! That is a lot. Is {self.profile} really this stick's profile?")
+        if ask(f"Type {word} to update it, or anything else to cancel: ") != word:
+            raise Failed("cancelled. Nothing was changed.")
+
+    def update_plan(self, mnt):
+        """{"copy": {file: (new size, size on the stick or None)}, "delete": {file: size}} by the two checksum lists."""
+        src = self.staging() / "info_partition"
+        old, new, pend = self.stick_sums(mnt), self.staged_sums(), self.pending()
+        copy = {}
+        for rel, digest in new.items():
+            size, have = (src / rel).stat().st_size, self.on_stick(mnt, rel)
+            if have != size or old.get(rel) != digest or rel in pend:
+                copy[rel] = (size, have)
+        names = {r.lower() for r in new}                # exFAT: Book.pdf and book.pdf are one file
+        gone = {r: n for r in sorted(set(old) | pend) if r != "CHECKSUMS.sha256" and r.lower() not in names
+                and (n := self.on_stick(mnt, r)) is not None}
+        return {"copy": copy, "delete": gone, "old": old, "new": new}
+
+    def delete_from_stick(self, mnt, files):
+        for rel in files:
+            (mnt / rel).unlink()
+            for folder in (mnt / rel).parents:
+                if folder == mnt or folder.parent == mnt:       # the topic folders stay, even empty
+                    break
+                try:
+                    folder.rmdir()                      # only when it is empty now
+                except OSError:
+                    break
+
+    def step_copy_changes(self):
+        """Step 6. New files are complete before they replace old ones (a temporary folder on the stick), and the
+        stick's CHECKSUMS.sha256 comes last."""
+        self.header(6)
+        same = self.same_drive(self.drive)
+        if len(same) != 1:
+            raise Failed(f"the stick you picked ({describe(self.drive).strip()}) is not plugged in now. Nothing was "
+                         "changed on it. Plug it in and run again.")
+        self.drive = same[0]
+        if getattr(self, "had_access", False):
+            self.wait_for_drive_access(self.drive["dev"])       # a locked screen
+        mnt = self.mount_stick(readonly=False)
+        try:
+            shutil.rmtree(mnt / UPDATE_TEMP, ignore_errors=True)        # left by an interrupted update
+            plan = self.changes = self.update_plan(mnt)
+            copy, gone = plan["copy"], plan["delete"]
+            print(f"To copy: {len(copy)} file(s), {human(sum(n for n, _ in copy.values()))}. To delete: {len(gone)} old "
+                  f"file(s), {human(sum(gone.values()))}. Unchanged: {len(plan['new']) - len(copy)} file(s).")
+            lost = sum(self.going(mnt, plan["old"], plan["new"]).values())
+            if lost > self.will_go + GB:
+                raise Failed(f"after the downloads this would delete {human(lost)} of content that has no newer version, "
+                             f"not the {human(self.will_go)} you agreed to. Read step 4's messages above for missing "
+                             "items. Nothing was changed on the stick; run again to see the list and decide.")
+            if not copy and not gone and plan["old"] == plan["new"]:
+                return
+            free = shutil.disk_usage(mnt).free
+            need = (sum(n - (old or 0) for n, old in copy.values()) + max([old or 0 for _, old in copy.values()] or [0])
+                    + UPDATE_SPARE + MIB * len(copy) // 4)
+            if need > free + sum(gone.values()):
+                raise Failed(f"not enough room on the stick: the update needs {human(need)}, and there is {human(free)} free "
+                             f"plus {human(sum(gone.values()))} in old files. Nothing was changed on it. Remove files you put "
+                             "there yourself, or make the stick again with a full run (without --update).")
+            self.pending_file().write_text(json.dumps(sorted(self.pending() | set(copy))) + "\n")
+            if need > free:
+                print("Deleting the old files first, to make room.")
+                self.delete_from_stick(mnt, gone)
+                gone = {}
+            (mnt / UPDATE_TEMP).mkdir()
+            src = f"{self.staging() / 'info_partition'}/"
+            # --ignore-times: the checksums said what to copy; rsync would skip a new file of the old size and time
+            rsync = ["rsync", "-tOL", "--ignore-times", f"--temp-dir={UPDATE_TEMP}", "--info=progress2"]
+            if copy:
+                names = self.root / "work" / "make-stick" / "update-files.txt"
+                names.write_text("".join(f"{r}\0" for r in sorted(copy)))
+                self.copy_to_stick(rsync + ["--from0", f"--files-from={names}", src, f"{mnt}/"])
+            self.delete_from_stick(mnt, gone)
+            self.copy_to_stick(rsync + [f"{src}CHECKSUMS.sha256", f"{mnt}/"])
+            shutil.rmtree(mnt / UPDATE_TEMP, ignore_errors=True)
+        except OSError as e:
+            raise Failed(f"writing the stick failed: {e}") from None
+        finally:
+            self.unmount()
+
+    def copy_to_stick(self, cmd):
+        rc, _ = self.on_host(cmd)
+        if rc != 0:
+            raise Failed(f"copying to the stick (rsync) failed (exit code {rc}). Read its messages above.")
+
+    def step_check_stick(self):
+        """Step 7: every copied file is read back from the stick (--full-check: every file)."""
+        self.header(7)
+        log = self.root / "work" / "make-stick" / "update-copied.log"
+        log.write_text("".join(f">f+++++++++ {r}\n" for r in sorted(self.changes["copy"])))    # rsync's log format
+        mnt = self.mount_stick(readonly=True)
+        try:
+            rc, _ = self.on_host([sys.executable, str(REPO / "usb" / "self_test.py"), "--staging", str(self.staging()),
+                                  *([] if self.args.full_check else ["--only-copied", str(log)]), str(mnt)])
+        finally:
+            self.unmount()
+        if rc == 0:
+            self.pending_file().unlink(missing_ok=True)
+        return rc == 0
+
+    def update_flow(self):
+        """--update, after step 2. Yields each step's number before it runs; the last value is the result."""
+        yield 3
+        downloading = self.step_download_question()
+        yield 5
+        self.step_pick_stick()
+        yield 3
+        if downloading:
+            self.step_download()
+        yield 4
+        self.step_stage()
+        if self.args.dry_run:
+            return
+        yield 6
+        self.step_copy_changes()
+        yield 7
+        self.updated = self.step_check_stick()
+
     # ---- practice boot (--boot) ----
 
     def boot_cmd(self):
@@ -1993,8 +2291,30 @@ class Build:
 
     # ---- all of it ----
 
+    def pending_left(self):
+        return bool(self.root and self.drive and self.pending_file().exists())
+
+    def update_result(self):
+        if self.args.dry_run:
+            print("\nDRY RUN finished. Nothing was changed. Run it again without --dry-run to do it.")
+            return 0
+        name = f"{self.drive['name']} ({self.drive['model'] or 'unknown model'}, {self.drive['size'] / GB:.0f} GB)"
+        print("\n" + "=" * 60)
+        if not self.updated:
+            print(f"FAIL: stick {name} did NOT pass the checks above. Do not use it.\n"
+                  f"Run again to copy those files again:  {self.resume_cmd()}", file=sys.stderr)
+            return 1
+        for key in (self.key("download"), self.key("stage"), "tools"):
+            self.state["done"].pop(key, None)              # the next run looks for new content again
+        self.save_state()
+        print(f"PASS: stick {name} has the current {self.profile} content "
+              f"({len(self.changes['copy'])} file(s) copied, {len(self.changes['delete'])} deleted). Unplug it.")
+        print("Its boot system was not changed. After changes in phase2/, do a full run (without --update).")
+        return 0
+
     def main(self):
         mode = " (DRY RUN: nothing is changed)" if self.args.dry_run else (
+            " (UPDATE: changed content only, onto a finished stick)" if self.update else
             " (PRACTICE: on a disk image, not a real drive)" if self.args.practice else "")
         print(f"emergency-info make-stick: profile {self.profile}{mode}")
         step = 1
@@ -2005,6 +2325,11 @@ class Build:
             self.step_root()
             step = 2
             self.step_tools()
+            if self.update:
+                for step in self.update_flow():
+                    pass
+                ok = self.updated
+                return self.update_result()
             step = 3
             downloading = self.step_download_question()
             if not self.args.dry_run:
@@ -2056,9 +2381,12 @@ class Build:
             self.stop_index()
             self.stop_build()
             step = e.step or step
-            print(f"\nFAILED at step {step} ({STEP_TITLES[step]}): {e}", file=sys.stderr)
-            progress_log.log("make-stick", f"FAILED at step {step} ({STEP_TITLES[step]}): {e}")
-            if step >= 10 and not self.args.practice:
+            print(f"\nFAILED at step {step} ({self.titles[step]}): {e}", file=sys.stderr)
+            progress_log.log("make-stick", f"FAILED at step {step} ({self.titles[step]}): {e}")
+            if self.update:
+                if self.pending_left():
+                    print("The stick is only partly updated; finish the update before you use it.", file=sys.stderr)
+            elif step >= 10 and not self.args.practice:
                 print("The drive is not finished; do not use it yet.", file=sys.stderr)
             elif step >= 7 and not self.args.practice:
                 print(f"The USB drive was not changed (only its image, {self.image}).", file=sys.stderr)
@@ -2138,6 +2466,12 @@ def parse_args(argv):
                     "copy everything) instead of keeping the one from the last run of the same size")
     ap.add_argument("--full-check", action="store_true", help="step 9 reads every file's checksum, also on a "
                     "kept image (normally only the files copied since its last full check)")
+    ap.add_argument("--update", action="store_true", help="quick update of a finished stick: download and stage what is "
+                    "new, copy only changed files straight onto the plugged-in stick, delete the ones the profile no "
+                    "longer has, and read the copied files back; no image, no formatting, boot system unchanged "
+                    "(with --full-check it reads every file on the stick)")
+    ap.add_argument("--refresh", metavar="ITEMS", help="comma-separated item ids for step 3 to fetch again although the "
+                    "store has files of the same name (stage.py download --refresh)")
     ap.add_argument("--boot", action="store_true", help="with --practice: after a PASS, start the practice "
                     "drive in a virtual machine (a window, or VNC without a desktop) to see and use what a "
                     "booted laptop shows")
@@ -2155,6 +2489,8 @@ def parse_args(argv):
         ap.error("--boot goes with --practice (it starts the practice image in a virtual machine, which changes "
                  "its boot menu for the pretend WiFi chip, so a real drive's image is never booted; a real "
                  "drive is booted on a laptop)")
+    if args.update and (args.practice or args.fresh_image):
+        ap.error("--update writes to a finished stick, without an image: it does not go with --practice or --fresh-image")
     if args.ask_above < 0:
         ap.error("--ask-above takes 0 or more GB (0 always asks)")
     if args.size and not args.practice:

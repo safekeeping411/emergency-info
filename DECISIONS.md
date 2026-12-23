@@ -50,6 +50,9 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
    for normal apps until the WiFi's Internet check passes; "Use my web browser" makes it pass. A second cause, for
    the name only: Chrome's "Use secure DNS" is set to a provider on DEV's phone. Suggested: A16 -
    yes, once the phone test in TODO.md works with mobile data on.
+17. The quick update's safety rules (Build, 2026-12-23): your own files on the stick stay, DELETE is typed when more
+   than 5% of the stick would go, and a run stops if it would delete over 1 GB more than it showed. Suggested: A17 -
+   yes, as built.
 
 ## Build (make-stick)
 
@@ -141,6 +144,14 @@ developer; **[DEV + GUESS]** decided, with parts marked [GUESS] still to confirm
   Reason: any USB disk of 58 GB to 2.2 TB is listed like a stick, and since PR #32 make-stick unmounts the picked
   drive by itself, so "it is mounted" no longer stops a wrong pick (DEV asked what protects a backup drive).
   Rejected: keep the `sdX` confirmation for every drive. PR: #33.
+- **[DEV + GUESS]** 2026-12-23: updating a stick after content changes (DEV picked "refresh option, written procedure
+  and a one-command quick update"). `stage.py download --refresh ITEMS` fetches files again whose name did not change
+  (before, 57 of usb512's 140 items could stay old without a word), keeping the old copy until the new one is
+  complete. `make-stick.py --update` copies only the changed files straight onto a finished stick; the full run
+  stays the way to change the boot system. [GUESS: the checksum lists, not file times, say what changed; files you
+  added to the stick yourself stay; it asks for the stick's name before the downloads, and for the word DELETE when
+  more than 5% of the stick would go; it stops if the downloads would then delete over 1 GB more than you were
+  shown.] Rejected: the refresh option alone; written steps only. PR: this thread's stick-update PR.
 
 ## Look (boot splash, home page, browser)
 

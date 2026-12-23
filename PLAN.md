@@ -79,7 +79,8 @@ DEV builds everything on a Linux workstation.
    piece first and writes (and reads back) only the pieces that differ (DEV A1 2026-12-11).
 4. Check the drive (`self_test.py --quick`, `write-tail.sh --check`); unmount cleanly before unplugging.
 
-Rebuilding a drive from scratch is fine for now.
+To change only the content of a finished drive, `make-stick.py --update` copies the changed files straight onto it
+(DEV, 2026-12-23): see [docs/update-stick.md](docs/update-stick.md).
 
 ## START-HERE.pdf
 

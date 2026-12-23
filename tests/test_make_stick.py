@@ -11,6 +11,7 @@ self_test.py, with tiny sample content and a fake boot system build (steps 2 to 
     sudo venv/bin/python -m unittest discover -s tests -p 'test_make_stick.py' -v   # also the practice run
 """
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -1911,6 +1912,220 @@ class ContainerPracticeReal(unittest.TestCase):
         self.assertEqual(img.stat().st_uid, os.getuid())             # yours, not a sub-user id
 
 
+@unittest.skipUnless(shutil.which("rsync"), "needs rsync")
+class Update(Base):
+    """--update (DEV 2026-12-23): changed files straight onto a finished stick. The stick is a folder here: the
+    mount is faked, rsync and usb/self_test.py's checksum part are real."""
+
+    def setUp(self):
+        super().setUp()
+        self.stick = self.tmp / "stick"
+        self.content = self.root / "staging" / "usb128" / "info_partition"
+        self.put("01-medical/book.pdf", "book")
+        self.put("05-wikipedia/wiki_2026-10.zim", "october")
+        self.put("04-food/farm.pdf", "farm")
+        self.seal()
+        shutil.copytree(self.content, self.stick)
+        (self.stick / "my-notes.txt").write_text("mine")
+        self.drive = disk("sdb", 128, children=[part("sdb1", "EMERGENCY", "info_partition")])
+        self.check_fails = False
+        self.mounts = []
+
+    def put(self, rel, text):
+        f = self.content / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+
+    def seal(self):
+        sums = stage.CHECKSUMS
+        lines = [f"{stage.sha256_file(p)}  {p.relative_to(self.content).as_posix()}\n"
+                 for p in sorted(self.content.rglob("*")) if p.is_file() and p.name != sums]
+        (self.content / sums).write_text("".join(lines))
+
+    def update(self, *extra, answers="sdb\n", change=None, rsync=None):
+        """One --update run; change() is what the downloads and staging do."""
+        test = self
+        r = FakeRunner(drives=[self.drive])
+
+        def call(cmd, **kw):
+            line = " ".join(map(str, cmd))
+            if cmd[0] == "rsync":
+                r.cmds.append(line)
+                if rsync:
+                    return rsync(cmd), ""
+                return subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL).returncode, ""
+            if "self_test.py" in line:
+                r.cmds.append(line)
+                log = next((cmd[i + 1] for i, c in enumerate(cmd) if c == "--only-copied"), None)
+                names = None if log is None else {x.split(" ", 1)[1] for x in Path(log).read_text().splitlines()}
+                test.checked = names
+                _n, bad, _x = stage.verify_folder(test.stick, progress=False, only=names)
+                same = (test.stick / stage.CHECKSUMS).read_text() == (test.content / stage.CHECKSUMS).read_text()
+                return (1 if bad or not same or test.check_fails else 0), ""
+            if " link " in line and change:
+                change()
+                test.seal()
+            return FakeRunner.call(r, cmd, **kw)
+        r.call = call
+
+        def mount(build, readonly):
+            test.mounts.append(readonly)
+            return test.stick
+        with mock.patch.object(ms.Build, "mount_stick", mount):
+            rc, out = self.build(["--profile", "usb128", "--root", str(self.root), "--ask-above", "99", "--update", *extra],
+                                 r, answers)
+        return rc, out, r
+
+    def newer(self):
+        (self.content / "05-wikipedia/wiki_2026-10.zim").unlink()
+        self.put("05-wikipedia/wiki_2026-12.zim", "december")
+        self.put("01-medical/book.pdf", "BOOK")              # same name, same size
+
+    def files(self):
+        return sorted(p.relative_to(self.stick).as_posix() for p in self.stick.rglob("*") if p.is_file())
+
+    def test_copies_only_changes_deletes_old_ones_and_keeps_your_files(self):
+        rc, out, r = self.update(change=self.newer)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.files(), ["01-medical/book.pdf", "04-food/farm.pdf", "05-wikipedia/wiki_2026-12.zim",
+                                        "CHECKSUMS.sha256", "my-notes.txt"])
+        self.assertEqual((self.stick / "01-medical/book.pdf").read_text(), "BOOK")
+        self.assertEqual(self.checked, {"01-medical/book.pdf", "05-wikipedia/wiki_2026-12.zim"})   # farm.pdf not read
+        self.assertIn("2 file(s) copied, 1 deleted", out)
+        self.assertEqual(self.mounts, [True, False, True])   # looked at, written, then read back from a new mount
+        joined = "\n".join(r.cmds)
+        for never in ("make-usb.sh", "write_image.py", "write-tail.sh", "build-mint.sh", "probe_drive.py", "losetup"):
+            self.assertNotIn(never, joined)
+        self.assertEqual(list((self.root / "work" / "make-stick").glob("update-S1.json")), [])
+
+    def test_nothing_new_copies_nothing(self):
+        rc, out, r = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse([c for c in r.cmds if c.startswith("rsync")])
+        self.assertIn("To copy: 0 file(s)", out)
+
+    def test_other_file_times_copy_nothing(self):
+        """A stick written with another clock or time zone must not be copied again: checksums decide."""
+        os.utime(self.stick / "04-food/farm.pdf", (1, 1))
+        _rc, _out, r = self.update()
+        self.assertFalse([c for c in r.cmds if c.startswith("rsync")])
+
+    def test_cancel_changes_nothing(self):
+        before = self.files()
+        rc, out, r = self.update(answers="no\n", change=self.newer)
+        self.assertEqual(rc, 1)
+        self.assertIn("cancelled", out)
+        self.assertEqual(self.files(), before)
+        self.assertFalse([c for c in r.cmds if " download " in c and "plan" not in c])
+
+    def test_only_finished_sticks_are_offered(self):
+        for drive in (disk("sdb", 128), disk("sdb", 128, children=[part("sdb1", "BACKUP")]),
+                      disk("sda", 500, tran="sata", rm=False, children=[part("sda1", "EMERGENCY", "info_partition")])):
+            self.drive = drive
+            rc, out, _r = self.update(change=self.newer)
+            self.assertEqual(rc, 1)
+            self.assertIn("no finished EMERGENCY stick", out)
+        self.assertEqual(self.mounts, [])
+
+    def test_stick_without_a_checksum_list_is_refused(self):
+        (self.stick / "CHECKSUMS.sha256").unlink()
+        rc, out, _r = self.update(change=self.newer)
+        self.assertEqual(rc, 1)
+        self.assertIn("not a finished stick", out)
+
+    def test_content_lost_after_the_question_stops_before_the_stick_changes(self):
+        """A download that went missing must not delete gigabytes you were not asked about."""
+        with open(self.stick / "04-food/farm.pdf", "r+b") as f:
+            f.truncate(2 * GB)                               # sparse
+        rc, out, _r = self.update(change=lambda: (self.content / "04-food/farm.pdf").unlink())
+        self.assertEqual(rc, 1)
+        self.assertIn("you agreed to", out)
+        self.assertTrue((self.stick / "04-food/farm.pdf").exists())
+
+    def test_another_profiles_stick_needs_DELETE_typed(self):
+        self.put("05-wikipedia/other.zim", "x")
+        self.seal()
+        shutil.copy(self.content / "CHECKSUMS.sha256", self.stick)
+        with open(self.stick / "05-wikipedia/other.zim", "wb") as f:
+            f.truncate(20 * GB)
+        (self.content / "05-wikipedia/other.zim").unlink()
+        self.seal()
+        rc, out, _r = self.update()
+        self.assertEqual(rc, 1)
+        self.assertIn("really this stick's profile?", out)
+        self.assertTrue((self.stick / "05-wikipedia/other.zim").exists())
+        rc, out, _r = self.update(answers="DELETE\n")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse((self.stick / "05-wikipedia/other.zim").exists())
+
+    def test_not_enough_room_changes_nothing(self):
+        with mock.patch.object(ms, "UPDATE_SPARE", 10 ** 18):
+            rc, out, r = self.update(change=self.newer)
+        self.assertEqual(rc, 1)
+        self.assertIn("not enough room on the stick", out)
+        self.assertFalse([c for c in r.cmds if c.startswith("rsync")])
+        self.assertIn("05-wikipedia/wiki_2026-10.zim", self.files())
+
+    def test_interrupted_copy_is_finished_and_checked_by_the_next_run(self):
+        def half(_cmd):
+            (self.stick / "05-wikipedia/wiki_2026-12.zim").write_text("decembeX")      # cut off
+            return 20
+        rc, out, _r = self.update(change=self.newer, rsync=half)
+        self.assertEqual(rc, 1)
+        self.assertIn("only partly updated", out)
+        self.assertIn("--update", out.split("To carry on")[1])
+        rc, out, _r = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((self.stick / "05-wikipedia/wiki_2026-12.zim").read_text(), "december")
+        self.assertEqual(self.checked, {"01-medical/book.pdf", "05-wikipedia/wiki_2026-12.zim"})
+
+    def test_failed_check_copies_those_files_again(self):
+        self.check_fails = True
+        rc, out, _r = self.update(change=self.newer)
+        self.assertEqual(rc, 1)
+        self.assertIn("did NOT pass", out)
+        self.check_fails = False
+        rc, out, r = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertTrue([c for c in r.cmds if c.startswith("rsync")])
+        self.assertIn("2 file(s) copied", out)
+
+    def test_a_path_that_leaves_the_stick_is_never_deleted(self):
+        self.assertEqual(ms.read_sums("a  ../x\nb  /etc/x\nc  ok/x\nd  a/../../x\n"), {"ok/x": "c"})
+
+    def test_refresh_reaches_plan_and_download_and_the_resume_command(self):
+        rc, out, r = self.update("--refresh", "map-a")
+        self.assertEqual(rc, 0, out)
+        for sub in (" plan ", " download "):
+            self.assertTrue(any(sub in c and c.endswith("--refresh map-a") for c in r.cmds), r.cmds)
+        b = ms.Build(ms.parse_args(["--profile", "usb128", "--update", "--refresh", "map-a"]), r)
+        self.assertEqual(b.resume_cmd(), "./make-stick.py --profile usb128 --update --refresh map-a")
+
+    def test_dry_run_mounts_nothing(self):
+        rc, out, _r = self.update("--dry-run")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("could be updated: sdb", out)
+        self.assertEqual(self.mounts, [])
+
+    def test_does_not_go_with_practice(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ms.parse_args(["--profile", "usb128", "--update", "--practice"])
+
+    def test_container_mounts_with_udisks_and_no_sudo(self):
+        cmds = []
+        b = ms.Build(ms.parse_args(["--profile", "usb128", "--update", "--container"]), None)
+        b.drive = {"dev": "/dev/sdb", "name": "sdb"}
+        b.run = mock.Mock()
+        b.run.call = lambda cmd, **kw: (cmds.append((" ".join(cmd), kw.get("host"))),
+                                        (0, "Mounted /dev/sdb1 at /media/me/EMERGENCY.\n"))[1]
+        with mock.patch.object(ms, "mounted_parts", lambda dev: ["/dev/sdb1"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(b.mount_stick(readonly=True), Path("/media/me/EMERGENCY"))
+            b.unmount()
+        self.assertEqual(cmds, [("udisksctl unmount -b /dev/sdb1", True), ("udisksctl mount -b /dev/sdb1 -o ro", True),
+                                ("sync", True), ("udisksctl unmount -b /dev/sdb1", True)])
+
+
 @unittest.skipUnless(os.geteuid() == 0 and tools_present(),
                      "needs root and gdisk, exfatprogs, dosfstools, mtools, e2fsprogs, rsync, poppler-utils")
 class Practice(unittest.TestCase):
@@ -2029,6 +2244,68 @@ class Practice(unittest.TestCase):
         self.assertIn("replaced by a new one (--fresh-image)", log)
         self.assertIn("RESULT: PASS", log)
         self.assertIn("Checking every file", log)          # a new image: the full check
+
+    def test_update_a_finished_stick_in_place(self):
+        """--update end to end on a loop device: real mounts, rsync onto exFAT, self_test.py on a new mount."""
+        tmp, root, state, env = self.setup_build()
+        size = 64 * 10 ** 9
+        stick = tmp / "stick.bin"
+        with open(stick, "wb") as f:
+            f.truncate(size)
+        loop = subprocess.run(["losetup", "-f", "--show", str(stick)], capture_output=True, text=True,
+                              check=True).stdout.strip()
+        self.addCleanup(subprocess.run, ["losetup", "-d", loop], check=False)
+        self.addCleanup(subprocess.run, ["partx", "-d", loop], check=False, stderr=subprocess.DEVNULL)
+        subprocess.run(["partx", "-d", loop], check=False, stderr=subprocess.DEVNULL)     # an earlier loop drive's
+        name = os.path.basename(loop)
+        # Without udev (containers) lsblk does not know a loop partition's names, so a wrapper adds them.
+        fake = tmp / "bin" / "lsblk"
+        fake.parent.mkdir()
+        fake.write_text(f"""#!{sys.executable}
+import json, subprocess, sys
+out = subprocess.run([{shutil.which("lsblk")!r}, *sys.argv[1:]], capture_output=True, text=True).stdout
+if "-J" in sys.argv:
+    data = json.loads(out)
+    for d in data["blockdevices"]:
+        for c in d.get("children") or []:
+            if c.get("path") == {loop + "p1"!r}:
+                c.update(label="EMERGENCY", partlabel="info_partition")
+    out = json.dumps(data)
+print(out, end="")
+""")
+        fake.chmod(0o755)
+        env = dict(env, INFO_PREPPER_TEST_LOOP_DRIVE=loop)
+
+        def run(*extra):
+            res = subprocess.run([sys.executable, str(REPO / "make-stick.py"), "--profile", "usb64", "--root", str(root),
+                                  *extra], env=env, capture_output=True, text=True, timeout=900, input=name + "\n",
+                                 check=False)
+            return res.returncode, res.stdout + res.stderr
+        rc, log = run()
+        self.assertEqual(rc, 0, log)
+        def boot_part():                                   # the start of the boot partitions, after info_partition
+            with open(stick, "rb") as f:
+                f.seek(56 * 10 ** 9)
+                return hashlib.sha256(f.read(500 * MIB)).hexdigest()
+        tail = boot_part()
+        content, store = root / "staging" / "usb64" / "info_partition", root / "downloads" / "practice"
+        (content / "02-maps" / "practice.txt").unlink()
+        (store / "01-medical.txt").write_text("Changed practice file\n")
+        subprocess.run([sys.executable, str(REPO / "content" / "stage.py"), "--root", str(root), "checksums",
+                        "--profile", "usb64"], check=True, capture_output=True)
+        state.write_text(json.dumps({"done": {k: "2026-12-07" for k in
+                                              ("tools", "download:usb64:update", "stage:usb64:update")}}))
+        subprocess.run(["partx", "-u", loop], check=False)
+        env["PATH"] = f"{fake.parent}:{env['PATH']}"
+        rc, log = run("--update")
+        self.assertEqual(rc, 0, log)
+        self.assertIn("1 file(s) copied, 1 deleted", log)
+        self.assertIn("RESULT: PASS", log)
+        self.assertIn("Checking only the 1 file(s) copied", log)
+        self.assertEqual(boot_part(), tail)                    # the boot system is untouched
+        fsck = subprocess.run(["fsck.exfat", "-n", loop + "p1"], capture_output=True, text=True, check=False)
+        self.assertEqual(fsck.returncode, 0, fsck.stdout + fsck.stderr)
+        self.assertNotIn(loop, Path("/proc/self/mounts").read_text())
 
     def test_real_flow_writes_the_image_to_a_used_drive(self):
         """DEV A1 2026-12-11, end to end: steps 6 to 11 without --practice, with a 64 GB loop device as the
