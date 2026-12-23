@@ -1388,7 +1388,7 @@ console.log(JSON.stringify(out));
         for element in re.findall(r'getElementById\("([^"]+)"\)', js):
             self.assertIn(f'id="{element}"', page)
         # Only PDFs on the drive: a ?file= from another site is refused.
-        self.assertIn('/^\\/files\\/.+\\.pdf$/i', js)
+        self.assertIn('/^\\/(files|kiwix\\/content)\\/.+\\.pdf$/i', js)
         node = shutil.which("node")
         if node:
             subprocess.run([node, "--check", str(LIB / "pdf-viewer.js")], check=True)

@@ -114,6 +114,9 @@ Ubuntu's `libjs-pdf` (Apache-2.0, served at `/pdfjs/`; nothing from the Internet
 near the screen and reads the PDF in parts (HTTP Range), so big books open fast on a phone. `#page=N` (from
 search results) opens that page. The reader's own request (`Accept: */*`) gets the file. Every PDF on the
 topic pages and the PDF shelf also has a **Save** link (`?download=1`, `Content-Disposition: attachment`).
+PDFs **inside a Kiwix library** (`/kiwix/content/<library>/....pdf`) go to the same reader: the five "zimgit"
+libraries (Knots, Post Disaster, Medical, Water, Food for Preppers) are lists of PDFs, and in DEV's phone test of
+2026-12-23 they did not open.
 The laptop itself is not redirected: Firefox shows PDFs with its own built-in viewer. Ubuntu's PDF.js copy
 lacks the icons and English labels of PDF.js's own viewer page, which is why the reader page is ours.
 

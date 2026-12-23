@@ -2025,7 +2025,8 @@ def map_bar_script():
 
 def pdf_viewer_page():
     """The phone PDF reader: a bar with Back, page number, Smaller, Bigger and Save; pdf-viewer.js draws
-    the pages. The PDF comes from ?file=/files/....pdf, and #page=N opens that page."""
+    the pages. The PDF comes from ?file=/files/....pdf (or /kiwix/content/....pdf, inside a library), and #page=N opens
+    that page."""
     return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             f"<title>PDF guide</title>\n{ICON_LINKS}{HEAD_SCRIPT}\n<style>{CSS}{PDF_VIEWER_CSS}</style>\n</head>\n<body>\n"

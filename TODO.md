@@ -148,6 +148,12 @@ Boot a laptop from a finished stick. "Phone" means a phone on the stick's WiFi h
 - [ ] **Laptop clock, on a real laptop** (a minute; the VM showed UTC, as expected there). Look at the clock in the
       corner of the screen and write down what it shows, the real local time, and whether the laptop normally runs
       Windows (DEV A1 2026-12-16: the clock shows the laptop's own time).
+- [ ] **PDFs inside the Kiwix libraries, on a phone** (about 5 minutes; needs an image built after the 2026-12-23 fix;
+      passed in an emulated Android browser with a small test library, not on a real phone).
+      1. Phone on the hotspot, in the "Sign in to network" window: open Repair, then "A Library of Knots", and tap
+         any guide. It should open in the reader with "Page 1 of N". Press **Back**: the list of knots shows again.
+      2. The same with "Post Disaster Resource Library", and with "Water Treatment Library" on the Medical page.
+      3. Write down the phone model, and any guide that does not open.
 
 ## Waiting on DEV's decision
 
