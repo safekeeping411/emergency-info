@@ -58,6 +58,19 @@ only for the final good run. The tests below that write a real stick say so in t
          how much differed; write down its time.
       4. Send back the notes and `"$INFO_PREPPER_ROOT"/work/make-stick/progress.log` (every step's time is in
          it, which also gives the real copy, build and write times the docs still guess).
+- [ ] **Quick update on a real stick** (writes a real stick; time unknown, it depends on what is new). First real
+      run of `--update`; use a finished stick you can afford to make again.
+      1. Plug in the stick and preview (changes nothing; use the profile it was made with):
+         ```
+         ./make-stick.py --profile usb512 --update --dry-run
+         ```
+      2. Run it (add `--container` if you build that way), type the stick's name, and walk away once it downloads:
+         ```
+         ./make-stick.py --profile usb512 --update
+         ```
+      3. Write down the "To copy: ... To delete: ..." line, how long steps 6 and 7 took, and PASS or FAIL.
+      4. Boot a laptop from the stick and open one book or PDF that changed.
+      5. Send back the notes and, on a FAIL, `tail -n 60 "$INFO_PREPPER_ROOT"/work/make-stick/progress.log`.
 
 ## DEV: tests on a laptop booted from the stick
 

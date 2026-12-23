@@ -135,6 +135,10 @@ What `download` does:
   `--reserve-gb` (default 2 GB). `plan` shows the same check without refusing.
 - **Progress:** one line per file (`[n/total]`, size, running total) and curl's (or aria2c's) progress line.
 - `--only id1,id2` limits a run to some items (useful for a refresh).
+- **Same name, newer file:** a file already in the store is not fetched again, also when its site has a newer one
+  or you changed its link or map area in the manifest. `--refresh id1,id2` fetches those items again (DEV
+  2026-12-23). The old copy stays in use until the new one is complete, and also if the new download fails.
+  Kiwix books and other files with a date in their name do not need it.
 - `--profile all` (also for `plan`) refreshes every profile in the manifest in one run: each item is
   looked up and downloaded once even when several profiles use it, then every profile's links and
   `CHECKSUMS.sha256` are rebuilt, and the total is shown per profile.
@@ -378,7 +382,7 @@ made-up test of 1 million addresses in 28 s.]**
 Licences: Maine E911 says "no restrictions"; CT and MA are public domain; NJ, NY, DE, MD, NH, VT and most PA
 counties give none (public government data), so the item is `ambiguous` and listed in PERMISSIONS.txt. More
 states later: add their sources to the item. `download` builds the folder again when the list of sources
-changes (a new run of the same sources needs a refresh: delete `downloads/map-house-numbers/` first).
+changes (for a new run of the same sources, use `download --refresh map-house-numbers`).
 
 ### Browse Wikisource (`wiki-wikisource-browse`, every profile)
 

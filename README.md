@@ -47,6 +47,7 @@ bash setup-dev.sh --install                # once: installs the tools (asks for 
 ./make-stick.py --profile usb64 --practice --boot  # optional: ...then use that drive in a virtual machine
 ./make-stick.py --profile usb64 --practice --size /dev/sdb  # optional: practice at the stick's exact size; the real run then writes that image
 ./make-stick.py --profile usb128           # the real thing
+./make-stick.py --profile usb128 --update  # later: only the changed content, onto that same stick
 ```
 
 Every option of every command, with examples, is in the [Command reference](#command-reference).
@@ -192,6 +193,9 @@ SYNOPSIS
     ./make-stick.py --profile PROFILE [--root DIR] [--out DIR]
                     [--dry-run | --practice [--size BYTES|/dev/sdX|standard] [--boot [--firmware uefi|bios]]]
                     [--fresh-image] [--full-check] [--container] [--ask-above GB]
+                    [--refresh ITEMS]
+    ./make-stick.py --profile PROFILE --update [--refresh ITEMS] [--full-check] [--root DIR]
+                    [--container] [--ask-above GB] [--dry-run]
 
 DESCRIPTION
     Runs the whole build in 11 steps and stops at the first one that fails, printing the
@@ -255,6 +259,15 @@ OPTIONS
     --full-check
         Step 9 reads every file's checksum, also on a kept image (normally only the files
         copied since its last full check).
+    --update
+        Quick update of a finished stick's content, in place (docs/update-stick.md): steps 1
+        to 4, then only the files whose checksum differs from the stick's own list are copied
+        onto it, files the profile no longer has are deleted, and every copied file is read
+        back (--full-check: every file). No image, no formatting; the boot system and files
+        you added yourself are left alone. You pick the stick and type its name at the start.
+    --refresh ITEMS
+        Step 3 fetches these items again (comma-separated ids) although the store has files of
+        the same name; same as stage.py download --refresh.
     --ask-above GB
         Step 3 asks "Continue? y/n" before downloading only when there is more than GB
         to download (default 20); a smaller download just starts. 0 always asks.
@@ -305,6 +318,8 @@ EXAMPLES
     ./make-stick.py --profile usb128                 # the real thing
     ./make-stick.py --profile usb256 --out /mnt/big  # images and boot build on another disk
     ./make-stick.py --profile usb128 --fresh-image --full-check
+    ./make-stick.py --profile usb128 --update        # changed content only, onto a finished stick
+    ./make-stick.py --profile usb128 --update --refresh map-streets-us-z15   # and a new street map
 
 SEE ALSO
     setup-dev.sh(1), content/stage.py(1), phase2/build-mint.sh(8), usb/make-usb.sh(8),
@@ -396,14 +411,18 @@ GLOBAL OPTIONS
     --root DIR        Build folder holding downloads/, staging/ and work/.
 
 COMMANDS
-    plan --profile PROFILE|all [--only ITEMS] [--reserve-gb N] [--jobs N]
+    plan --profile PROFILE|all [--only ITEMS] [--refresh ITEMS] [--reserve-gb N] [--jobs N]
         Show what would be downloaded: names, sizes, free space. Same as download
         --dry-run. One web request per file.
 
-    download --profile PROFILE|all [--only ITEMS] [--dry-run] [--reserve-gb N] [--quiet]
-             [--connections N] [--jobs N]
+    download --profile PROFILE|all [--only ITEMS] [--refresh ITEMS] [--dry-run]
+             [--reserve-gb N] [--quiet] [--connections N] [--jobs N]
         Download into the store, verify, link the profile(s), write checksums. A file
-        already in the store is never fetched again.
+        already in the store is not fetched again, except with --refresh.
+        --refresh ITEMS    fetch these items again even though the store has files of the same
+                           name (street maps, PDFs, printed pages, a changed link or map
+                           area); the old copy stays until the new one is complete. Kiwix
+                           books do not need it: a new build has a new name
         --reserve-gb N     spare disk space to keep (default 2)
         --quiet            no curl progress bars
         --connections N    connections for one file of 1 GB or more, with aria2c when
@@ -486,6 +505,7 @@ EXAMPLES
     python3 content/stage.py --root ~/emergency-info-data plan --profile usb128
     python3 content/stage.py download --profile all          # every profile, shared files once
     python3 content/stage.py download --profile usb256 --only med-fda-drug-labels
+    python3 content/stage.py download --profile usb128 --refresh map-streets-us-z15,map-house-numbers
     python3 content/stage.py guide --profile usb128 --refresh food-garden-nj-rutgers
     python3 content/stage.py check --profile all --include-kiwix
     python3 content/stage.py index --profile usb128 --no-ocr

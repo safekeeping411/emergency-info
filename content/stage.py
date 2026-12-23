@@ -729,6 +729,21 @@ def select_items(data, profile, only):
     return items
 
 
+def refresh_ids(text, data, items):
+    """download --refresh ITEMS: the ids, all of them automatic items of this run (exit code 2 if not)."""
+    ids = {i.strip() for i in (text or "").split(",") if i.strip()}
+    unknown = ids - {it["id"] for it in data["items"]}
+    if unknown:
+        die(f"--refresh: unknown item id(s): {', '.join(sorted(unknown))}", 2)
+    outside = ids - {it["id"] for it in items}
+    if outside:
+        die(f"--refresh: not in this profile (or not in --only): {', '.join(sorted(outside))}", 2)
+    by_hand = ids & {it["id"] for it in items if not is_auto(it)}
+    if by_hand:
+        die(f"--refresh: fetched by hand, use `guide --refresh` for them: {', '.join(sorted(by_hand))}", 2)
+    return ids
+
+
 def is_auto(item):
     rule = item.get("latest_rule") or {}
     kind = rule.get("type")
@@ -1464,6 +1479,7 @@ def cmd_download(args, dry_run):
     state = State(lay)
     auto = [it for it in items if is_auto(it)]
     manual = [it for it in items if not is_auto(it)]
+    refresh = refresh_ids(args.refresh, data, items)
 
     which = f"All profiles ({', '.join(profiles)})" if args.profile == "all" else f"Profile {args.profile}"
     print(f"{which}: {len(items)} items ({len(auto)} automatic, {len(manual)} by hand)")
@@ -1535,13 +1551,17 @@ def cmd_download(args, dry_run):
             rel = f"{it['id']}/{job.name}" + ("/" if job.folder else "")
             size = job.size or guess
             done = target.is_dir() if job.folder else (target.is_file() and state.cached_hash(target) is not None)
+            # A published checksum (Kiwix, npm) already proves the file in the store is this version.
+            job.refresh = it["id"] in refresh and target.exists() and not job.expected
             rebuild = folder_stale(job, target)
+            again = rebuild or job.refresh
             part = lay.partial / it["id"] / (job.name + ".part")
             have = partial_bytes(part)
-            remaining = 0 if target.exists() and not rebuild else max(size - have, 0)
+            remaining = 0 if target.exists() and not again else max(size - have, 0)
             item_size[it["id"]] = item_size.get(it["id"], 0) + size
             to_fetch += remaining
-            status = (f"in store, build again ({rebuild})" if rebuild else "in store" if done else
+            status = (f"in store, build again ({rebuild})" if rebuild else
+                      "in store, fetch again" if job.refresh else "in store" if done else
                       ("in store, will verify" if target.exists() else (f"resume at {gb(have)}" if have else "download")))
             print(f"  {it['id']:<34} {gb(size):>9}  {status:<22} {dest_of(it)}/{job.name}")
             jobs.append((it, job, target, rel, size, part))
@@ -1698,15 +1718,15 @@ def fetch_one(state, it, job, target, rel, part, quiet, planned, failures, hand,
         except fetch.Missing as e:
             with state.lock:
                 dead.append((it["id"], job.name, job.url))
-                if job.name in planned.get(it["id"], []):
+                if job.name in planned.get(it["id"], []) and not job.refresh:
                     planned[it["id"]].remove(job.name)
-            print(f"  SKIPPED: {e}")
+            print(f"  SKIPPED: {e}" + ("; the copy in the store is kept" if job.refresh else ""))
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             with state.lock:
                 failures.append((it["id"], str(e)))
                 if job.entry is not None:
                     hand.setdefault(it["id"], []).append(job_hand_step(job, str(e)))
-            print(f"  FAILED: {e}")
+            print(f"  FAILED: {e}" + ("; the old copy in the store is kept" if job.refresh else ""))
         return buf.getvalue() if buf is not None else ""
 
 
@@ -1729,8 +1749,9 @@ def fetch_parallel(state, jobs, workers, planned, failures, hand, dead):
         threading.current_thread().name = f"file {n + 1}/{len(jobs)}"
         running[n] = (threading.get_ident(), time.monotonic(), rel, size, part)
         progress_log.log("stage.py", f"start {n + 1}/{len(jobs)} {rel} ({gb(size)})"
-                         + (": in the store, checksum look only" if target.exists() else ": to download"))
-        if not target.exists():              # files already in the store only get a checksum look
+                         + (": in the store, checksum look only" if target.exists() and not job.refresh
+                            else ": to download"))
+        if job.refresh or not target.exists():              # files already in the store only get a checksum look
             real.write(f"  started {n + 1:>{width}}/{len(jobs)}  {rel} ({gb(size)})\n")
             real.flush()
         try:
@@ -1845,7 +1866,9 @@ def job_hand_step(job, error):
 
 
 def folder_stale(job, target):
-    """Why a folder already in the store must be built again (its job's `stale` check), or ""."""
+    """Why a folder already in the store must be built again (--refresh, or its job's `stale` check), or ""."""
+    if job.folder and job.refresh and target.is_dir():
+        return "--refresh"
     if not (job.folder and job.stale and target.is_dir()):
         return ""
     return job.stale(target) or ""
@@ -1876,7 +1899,8 @@ def stage_one(state, it, job, target, rel, part, quiet):
                 state.data["files"].setdefault(rel, entry)
         return
     expected = job.expected
-    if target.exists():
+    fresh = job.refresh or not target.exists()
+    if not fresh:
         set_phase(f"{rel}: in the store; reading it for its checksum ({progress_log.size(target.stat().st_size)}; "
                   "quick when the saved checksum still fits)")
         digest = hash_with_cache(state, target)
@@ -1916,13 +1940,18 @@ def stage_one(state, it, job, target, rel, part, quiet):
                                f"      expected sha256: {expected} (published .sha256)\n"
                                f"      actual sha256:   {digest} ({size})")
         target.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(part, target)
+        same = job.refresh and hash_with_cache(state, target) == digest
+        if same:                             # keep the old file and its time: nothing to copy to a stick
+            part.unlink()
+            print("  fetched again: the same as the copy in the store")
+        else:
+            os.replace(part, target)         # in one step: the old copy is there until the new one is complete
         state.remember_hash(target, digest)
         print("  checksum OK (matches the published .sha256)" if expected
               else "  done; checksum recorded (no published checksum to compare)")
     with state.lock:
         record = state.data["files"].get(rel, {})
-        if expected or not record:
+        if expected or fresh or not record:
             record = {"url": job.url, "sha256": digest,
                       "checked_against": "published .sha256" if expected else "none"}
         state.data["files"][rel] = record
@@ -3190,13 +3219,20 @@ def main(argv=None):
         if only:
             p.add_argument("--only", help="comma-separated item ids (for testing or a single refresh)")
 
+    def refresh_opt(p):
+        p.add_argument("--refresh", metavar="ITEMS", help="comma-separated item ids: fetch their files again even "
+                       "though the store has files of the same name (street maps, PDFs, printed pages, a changed "
+                       "link or map area); the old copy stays until the new one is complete")
+
     p = sub.add_parser("plan", help="show what would be downloaded (same as download --dry-run)")
     profile_opts(p, all_ok=True)
+    refresh_opt(p)
     p.add_argument("--reserve-gb", type=float, default=2.0, help="spare space to keep (default 2)")
     jobs_opt(p, "items looked up")
     p = sub.add_parser("download", help="download into the store, verify, link the profile(s), write checksums")
     profile_opts(p, all_ok=True)
     p.add_argument("--dry-run", action="store_true", help="resolve and report only; write nothing")
+    refresh_opt(p)
     p.add_argument("--reserve-gb", type=float, default=2.0, help="spare space to keep (default 2)")
     p.add_argument("--quiet", action="store_true", help="no curl progress bars")
     p.add_argument("--connections", type=positive_int, default=DEFAULT_CONNECTIONS,

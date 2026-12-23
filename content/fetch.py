@@ -141,6 +141,7 @@ class Job:
         self.entry = None           # the manifest entry it came from (for a hand step if it fails)
         self.watch = None           # a folder make() fills before the file appears (progress shows its size)
         self.stale = None           # folder jobs: stale(stored folder) -> why it must be built again, or ""
+        self.refresh = False        # download --refresh: make it again although the store has it
         self.title = ""             # a person-readable name for the file: the manifest entry's `title`, or the
         self.title_from = ""        # link's text on a `crawl` page ("manifest" / "link"; DEV A1 2026-12-19)
         self.group = ""             # `crawl` with folders: the heading above the link (the book's name)

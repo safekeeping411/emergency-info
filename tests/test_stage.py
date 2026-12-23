@@ -225,6 +225,65 @@ class StageTest(unittest.TestCase):
         self.assertFalse(os.path.isabs(os.readlink(link)), os.readlink(link))
         self.assertEqual(link.resolve(), target.resolve())
 
+    def test_refresh_fetches_a_same_name_file_again(self):
+        """DEV 2026-12-23: a file whose name stays the same was never downloaded again, without a word."""
+        self.assertEqual(self.run_stage("download")[0], 0)
+        stored = self.root / "downloads" / "t-pdf" / "guide-one.pdf"
+        source = self.www / "docs" / "Guide%20One.pdf"
+        new = PDF + b"\n% newer edition\n"
+        source.write_bytes(new)
+        rc, out = self.run_stage("download")
+        self.assertEqual((rc, stored.read_bytes()), (0, PDF), out)          # as before: never fetched again
+        rc, out = self.run_stage("plan", "--refresh", "t-pdf")
+        self.assertIn("in store, fetch again", out)
+        self.assertEqual(stored.read_bytes(), PDF)
+        for jobs in ("1", "4"):
+            stored.write_bytes(PDF)
+            rc, out = self.run_stage("download", "--refresh", "t-pdf", "--jobs", jobs)
+            self.assertEqual((rc, stored.read_bytes()), (0, new), out)
+        saved = json.loads((self.root / "work" / "store.json").read_text())
+        self.assertEqual(saved["files"]["t-pdf/guide-one.pdf"]["sha256"], sha(new))
+        sums = (self.root / "staging/usb128/info_partition/CHECKSUMS.sha256").read_text()
+        self.assertIn(f"{sha(new)}  03-repair/pdf/guide-one.pdf", sums)
+        before = stored.stat().st_mtime_ns                                  # the same again: nothing to copy later
+        rc, out = self.run_stage("download", "--refresh", "t-pdf")
+        self.assertIn("the same as the copy in the store", out)
+        self.assertEqual((rc, stored.stat().st_mtime_ns), (0, before))
+
+    def test_failed_refresh_keeps_the_old_file(self):
+        self.assertEqual(self.run_stage("download")[0], 0)
+        stored = self.root / "downloads" / "t-pdf" / "guide-one.pdf"
+        (self.www / "docs" / "Guide%20One.pdf").write_bytes(HTML)           # the site now answers a web page
+        rc, out = self.run_stage("download", "--refresh", "t-pdf")
+        self.assertEqual((rc, stored.read_bytes()), (1, PDF), out)
+        self.assertIn("the old copy in the store is kept", out)
+        self.assertTrue((self.root / "staging/usb128/info_partition/03-repair/pdf/guide-one.pdf").is_file())
+
+    def test_refresh_leaves_checked_kiwix_builds_alone_and_names_wrong_ids(self):
+        self.assertEqual(self.run_stage("download")[0], 0)
+        rc, out = self.run_stage("download", "--refresh", "t-zim")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("fetch again", out)
+        for ids, why in (("nope", "unknown item"), ("t-big", "not in this profile"), ("t-manual", "guide --refresh")):
+            rc, _ = self.run_stage("download", "--refresh", ids)
+            self.assertEqual(rc, 2)
+            self.assertIn(why, self.stderr.getvalue())
+
+    def test_refresh_builds_a_folder_again(self):
+        job = stage.fetch.Job("house", lambda part, quiet: (part.mkdir(parents=True), (part / "new").write_text("n")),
+                              folder=True)
+        lay = stage.Layout(self.root)
+        target = lay.store / "t-map" / "house"
+        target.mkdir(parents=True)
+        (target / "old").write_text("o")
+        state, part = stage.State(lay), lay.partial / "t-map" / "house.part"
+        with contextlib.redirect_stdout(io.StringIO()):
+            stage.stage_one(state, {"id": "t-map"}, job, target, "t-map/house/", part, True)
+            self.assertTrue((target / "old").exists())
+            job.refresh = True
+            stage.stage_one(state, {"id": "t-map"}, job, target, "t-map/house/", part, True)
+        self.assertEqual([p.name for p in target.iterdir()], ["new"])
+
     def test_dry_run_writes_nothing(self):
         rc, out = self.run_stage("download", "--dry-run")
         self.assertEqual(rc, 0, out)
