@@ -1823,9 +1823,22 @@ class Build:
             print("  $ " + shlex.join(st))
             print("  $ " + shlex.join(chk))
             return True
+        self.clear_check_leftovers(img)
         rc1, _ = self.run.call(st)
         rc2, _ = self.run.call(chk)
         return rc1 == 0 and rc2 == 0
+
+    def clear_check_leftovers(self, img):
+        """write-tail.sh --check --image copies the boot partitions into a scratch folder and removes it when it
+        ends; a run that was stopped meanwhile leaves it, and the next check refused to start ("... is in the
+        way"), which counted as a failed drive and made make-stick forget the written stick (DEV 2026-12-23).
+        This run holds the run lock, so no other check is using it: remove it."""
+        for left in (Path(f"{img}.tail.tmp"),
+                     self.out / "work" / f"write-tail-{os.path.basename(img)}.tail.tmp"):
+            if left.exists() and not str(left).startswith("/dev/"):
+                print(f"  (removing {left}, left by an earlier run that was stopped during a check)")
+                progress_log.log("make-stick", f"  removing leftover {left}")
+                shutil.rmtree(left, ignore_errors=True)
 
     def step_check_image(self):
         """Step 9: the image before any drive is written. A kept image: only the files copied since its last
